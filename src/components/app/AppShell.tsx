@@ -154,8 +154,7 @@ const QUICK_ACTIONS = [
   { label: "Add a client", to: "/crm?new=1", icon: Building2 },
   { label: "Add a supplier", to: "/suppliers?new=1", icon: Truck },
   { label: "Record an expense", to: "/finance?new=expense", icon: Banknote },
-  { label: "Create a task", to: "/projects?new=task", icon: Check },
-  { label: "Open the live event command centre", to: "/events", icon: CircleDot },
+  { label: "Event operations", to: "/events", icon: CircleDot },
   { label: "Review approvals", to: "/admin?tab=approvals", icon: ShieldAlert },
 ];
 
@@ -547,7 +546,7 @@ function Topbar({
         {me?.demoMode && (
           <button
             type="button"
-            onClick={() => navigate("/admin?tab=data")}
+            onClick={() => navigate("/admin?tab=demo")}
             className="hidden items-center gap-1 rounded border border-[#B49A70]/50 bg-[#B49A70]/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-[#6d5733] lg:flex dark:text-[#d5bd96]"
             title="This workspace contains demonstration records. Manage it in Administration."
           >
@@ -586,13 +585,13 @@ function Topbar({
               )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => navigate("/admin?tab=profile")}>
-              <Settings2 className="size-3.5" /> Profile & preferences
+            <DropdownMenuItem onClick={() => navigate("/admin?tab=settings")}>
+              <Settings2 className="size-3.5" /> Workspace settings
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate("/admin?tab=access")}>
+            <DropdownMenuItem onClick={() => navigate("/admin?tab=users")}>
               <ShieldAlert className="size-3.5" /> Roles & permissions
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate("/admin?tab=data")}>
+            <DropdownMenuItem onClick={() => navigate("/admin?tab=demo")}>
               <Sparkles className="size-3.5" /> Workspace data
             </DropdownMenuItem>
             <DropdownMenuSeparator />

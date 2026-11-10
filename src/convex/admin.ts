@@ -4,6 +4,7 @@ import { mutation, query } from "./_generated/server";
 import { can, capabilities, requireAccess, requireAdmin, requireViewer } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { maybeSeedDemo } from "./seed";
+import { GATHER_ROLES } from "./schema";
 
 const APPROVAL_MODULES: Record<string, "finance" | "procurement" | "bd" | "contracts" | "events"> = {
   invoices: "finance",
@@ -177,6 +178,59 @@ export const clearDemo = mutation({
       action: "demo_cleared",
       entity: "workspace",
       summary: `Demonstration dataset cleared by ${viewer.name}. The workspace is now empty and in live mode.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+export const setUserRole = mutation({
+  args: { userId: v.id("users"), role: v.string() },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    if (!(GATHER_ROLES as readonly string[]).includes(args.role)) {
+      throw new ConvexError("Unknown role.");
+    }
+    if (args.userId === viewer.userId) {
+      throw new ConvexError("You cannot change your own role. Ask another administrator.");
+    }
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new ConvexError("User not found.");
+    await ctx.db.patch(args.userId, { gatherRole: args.role as never });
+    await logAudit(ctx, {
+      action: "role_changed",
+      entity: "users",
+      entityId: args.userId,
+      summary: `${target.name ?? target.email ?? "User"} role changed to ${args.role} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+export const updateSetting = mutation({
+  args: { key: v.string(), value: v.any() },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    if (!args.key.trim() || args.key.startsWith("demo_")) {
+      throw new ConvexError("This setting cannot be changed here.");
+    }
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .first();
+    if (existing) {
+      await ctx.db.patch(existing._id, { value: args.value, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("settings", { key: args.key, value: args.value, updatedAt: Date.now() });
+    }
+    await logAudit(ctx, {
+      action: "setting_updated",
+      entity: "settings",
+      entityId: args.key,
+      summary: `Setting "${args.key}" updated by ${viewer.name}.`,
       userId: viewer.userId,
       name: viewer.name,
     });

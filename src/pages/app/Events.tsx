@@ -24,7 +24,7 @@ export default function Events() {
   const [createOpen, setCreateOpen] = useState(false);
   const events = useQuery(api.records.list, { entity: "events" });
   const projects = useQuery(api.records.list, { entity: "projects" });
-  const properties = useQuery(api.records.list, { entity: "properties" });
+  const properties = useQuery(api.records.list, { entity: "eventProperties" });
   const lookups = useQuery(api.overview.lookups);
   const directory = useQuery(api.admin.directory);
   const create = useMutation(api.records.create);

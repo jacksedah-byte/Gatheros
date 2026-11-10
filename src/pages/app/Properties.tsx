@@ -21,7 +21,7 @@ import { toast } from "sonner";
 
 export default function Properties() {
   const navigate = useNavigate();
-  const properties = useQuery(api.records.list, { entity: "properties" });
+  const properties = useQuery(api.records.list, { entity: "eventProperties" });
   const editions = useQuery(api.records.list, { entity: "eventEditions" });
   const lookups = useQuery(api.overview.lookups);
   const directory = useQuery(api.admin.directory);
@@ -260,7 +260,7 @@ export default function Properties() {
         wide
         submitLabel="Register property"
         onSubmit={async (values) => {
-          await create({ entity: "properties", values });
+          await create({ entity: "eventProperties", values });
           toast.success("Event property registered");
         }}
       />
@@ -272,7 +272,7 @@ export default function Properties() {
         initialValues={selected ?? {}}
         wide
         onSubmit={async (values) => {
-          await update({ entity: "properties", id: selected?._id as string, values });
+          await update({ entity: "eventProperties", id: selected?._id as string, values });
           toast.success("Property updated");
         }}
       />

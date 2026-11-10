@@ -8,12 +8,15 @@ import { cn } from "@/lib/utils";
 import { useQuery } from "convex/react";
 import { Accessibility, Building2, MapPin, Star, Truck } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 export default function Suppliers() {
   const suppliers = useQuery(api.records.list, { entity: "suppliers" });
   const venues = useQuery(api.records.list, { entity: "venues" });
   const purchaseOrders = useQuery(api.records.list, { entity: "purchaseOrders" });
   const [compare, setCompare] = useState<string[]>([]);
+  const [searchParams] = useSearchParams();
+  const createSupplier = searchParams.get("new") === "1";
 
   const supplierFields: FormField[] = [
     { key: "name", label: "Supplier name", required: true, full: true },
@@ -87,6 +90,7 @@ export default function Suppliers() {
             plural="Suppliers"
             rows={suppliers}
             fields={supplierFields}
+            initialCreateOpen={createSupplier}
             filters={[{ field: "status", label: "Status", options: opt(["active", "inactive", "archived"]) }]}
             columns={[
               { key: "name", header: "Supplier", render: (row) => <span className="font-medium">{row.name as string}</span> },

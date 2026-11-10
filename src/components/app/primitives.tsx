@@ -545,7 +545,7 @@ export function DataTable({
 export type FormField = {
   key: string;
   label: string;
-  type?: "text" | "email" | "number" | "date" | "textarea" | "select" | "checkbox" | "tags";
+  type?: "text" | "email" | "number" | "date" | "datetime-local" | "textarea" | "select" | "checkbox" | "tags";
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
@@ -561,6 +561,14 @@ function toInputValues(fields: FormField[], values: Row) {
     const raw = values[field.key] ?? field.defaultValue;
     if (field.type === "date") {
       out[field.key] = raw ? new Date(Number(raw)).toISOString().slice(0, 10) : "";
+    } else if (field.type === "datetime-local") {
+      if (!raw) {
+        out[field.key] = "";
+      } else {
+        const d = new Date(Number(raw));
+        const pad = (n: number) => String(n).padStart(2, "0");
+        out[field.key] = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
     } else if (field.type === "tags") {
       out[field.key] = Array.isArray(raw) ? raw.join(", ") : raw ?? "";
     } else if (field.type === "checkbox") {
@@ -578,6 +586,7 @@ function toSubmitValues(fields: FormField[], values: Row) {
     const raw = values[field.key];
     if (raw === "" || raw === undefined) continue;
     if (field.type === "date") out[field.key] = new Date(`${raw}T12:00:00`).getTime();
+    else if (field.type === "datetime-local") out[field.key] = new Date(String(raw)).getTime();
     else if (field.type === "number") out[field.key] = Number(raw);
     else if (field.type === "checkbox") out[field.key] = Boolean(raw);
     else if (field.type === "tags") out[field.key] = String(raw).split(",").map((s) => s.trim()).filter(Boolean);
@@ -723,6 +732,23 @@ export function FormDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function DocumentLink({ documentId }: { documentId: string }) {
+  const url = useQuery(api.admin.documentUrl, { documentId: documentId as never });
+  if (!url) {
+    return <span className="text-[9px] text-muted-foreground">No file attached</span>;
+  }
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[10px] font-medium hover:bg-accent"
+    >
+      <Download className="size-3" /> Open
+    </a>
   );
 }
 
@@ -908,6 +934,7 @@ export type EntityManagerProps = {
   onRowClick?: (row: Row) => void;
   extraToolbar?: ReactNode;
   initialValues?: Row;
+  initialCreateOpen?: boolean;
   wideForm?: boolean;
   detailExtra?: (row: Row) => ReactNode;
 };
@@ -933,13 +960,14 @@ export function EntityManager({
   onRowClick,
   extraToolbar,
   initialValues,
+  initialCreateOpen,
   wideForm,
   detailExtra,
 }: EntityManagerProps) {
   const create = useMutation(api.records.create);
   const update = useMutation(api.records.update);
   const archive = useMutation(api.records.archive);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(Boolean(initialCreateOpen));
   const [selected, setSelected] = useState<Row | null>(null);
   const [editing, setEditing] = useState<Row | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});

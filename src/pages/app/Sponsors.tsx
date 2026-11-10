@@ -14,8 +14,9 @@ export default function Sponsors() {
   const packages = useQuery(api.records.list, { entity: "sponsorshipPackages" });
   const partners = useQuery(api.records.list, { entity: "partners" });
   const events = useQuery(api.records.list, { entity: "events" });
-  const properties = useQuery(api.records.list, { entity: "properties" });
+  const properties = useQuery(api.records.list, { entity: "eventProperties" });
   const lookups = useQuery(api.overview.lookups);
+  const directory = useQuery(api.admin.directory);
   const setDeliverable = useMutation(api.workflows.setDeliverableStatus);
 
   const sponsorOptions = (sponsors ?? []).map((s) => ({ value: s._id as string, label: s.name as string }));
@@ -56,7 +57,7 @@ export default function Sponsors() {
 
   const packageFields: FormField[] = [
     { key: "name", label: "Package name", required: true },
-    { key: "tier", label: "Tier", required: true, options: opt(["Title", "Platinum", "Gold", "Silver", "Bronze", "Supporting", "In-kind"]) },
+    { key: "tier", label: "Tier", type: "select", required: true, options: opt(["Title", "Platinum", "Gold", "Silver", "Bronze", "Supporting", "In-kind"]) },
     { key: "price", label: "Price (KES)", type: "number", required: true },
     { key: "benefits", label: "Benefits", type: "tags", required: true, full: true },
     { key: "eventId", label: "Event", type: "select", options: eventOptions },
@@ -68,7 +69,7 @@ export default function Sponsors() {
     { key: "name", label: "Partner name", required: true },
     { key: "type", label: "Partner type", type: "select", required: true, options: opt(["Government institution", "Development organisation", "Foundation", "University", "Corporate partner", "Civil society", "Media organisation", "Technology partner", "Community organisation"]) },
     { key: "mouStatus", label: "MOU status" },
-    { key: "relationshipOwnerId", label: "Relationship owner", type: "select", options: [] },
+    { key: "relationshipOwnerId", label: "Relationship owner", type: "select", options: (directory ?? []).map((user) => ({ value: user._id as string, label: user.name })) },
     { key: "startDate", label: "Relationship start", type: "date" },
     { key: "renewalDate", label: "Renewal date", type: "date" },
     { key: "status", label: "Status", type: "select", required: true, options: opt(["active", "paused", "ended"]), defaultValue: "active" },

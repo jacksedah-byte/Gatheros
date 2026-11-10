@@ -8,10 +8,12 @@ import { useQuery } from "convex/react";
 import { Building2, Contact, Download, Plus, UserRound } from "lucide-react";
 import { useState } from "react";
 import { downloadCsv } from "@/lib/format";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 export default function CRM() {
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState("organisations");
+  const createOrganisation = searchParams.get("new") === "1";
   const orgs = useQuery(api.records.list, { entity: "organisations" });
   const contacts = useQuery(api.records.list, { entity: "contacts" });
   const directory = useQuery(api.admin.directory);
@@ -89,6 +91,7 @@ export default function CRM() {
             plural="Organisations"
             rows={orgs}
             fields={orgFields}
+            initialCreateOpen={createOrganisation}
             filters={[
               { field: "accountStatus", label: "Status", options: opt(["active", "prospect", "dormant", "archived"]) },
               { field: "classification", label: "Class", options: opt(["strategic", "key", "standard"]) },

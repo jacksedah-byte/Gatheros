@@ -49,8 +49,8 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 type LineItem = { description: string; quantity: number; unitPrice: number };
@@ -67,6 +67,7 @@ export default function Finance() {
   const events = useQuery(api.records.list, { entity: "events" });
   const suppliers = useQuery(api.records.list, { entity: "suppliers" });
   const lookups = useQuery(api.overview.lookups);
+  const settings = useQuery(api.admin.settings);
   const access = useQuery(api.admin.myAccess);
   const canWrite = Boolean(access?.modules.finance.write);
   const update = useMutation(api.records.update);
@@ -88,6 +89,18 @@ export default function Finance() {
   const [paymentMethod, setPaymentMethod] = useState("bank_transfer");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("new") === "expense") setExpenseOpen(true);
+  }, [searchParams]);
+
+  useEffect(() => {
+    const configured = settings?.find((row) => row.key === "company")?.value as { defaultTaxRate?: number } | undefined;
+    if (configured?.defaultTaxRate !== undefined) {
+      setInvoiceForm((current) => current.taxRate === "" ? { ...current, taxRate: String(configured.defaultTaxRate) } : current);
+    }
+  }, [settings]);
 
   const [invoiceLines, setInvoiceLines] = useState<LineItem[]>([{ description: "", quantity: 1, unitPrice: 0 }]);
   const [invoiceForm, setInvoiceForm] = useState({
@@ -96,7 +109,7 @@ export default function Finance() {
     eventId: "",
     issueDate: new Date().toISOString().slice(0, 10),
     dueDate: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10),
-    taxRate: "16",
+    taxRate: "",
     paymentTerms: "50% on signing, balance on completion",
     issueType: "client",
     notes: "",

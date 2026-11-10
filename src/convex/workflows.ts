@@ -22,7 +22,11 @@ export const ensureProfile = mutation({
         .then((users) =>
           users.filter((u) => (u as { gatherRole?: string }).gatherRole === "super_admin"),
         );
-      updates.gatherRole = admins.length === 0 ? "super_admin" : "executive";
+      // Anonymous evaluation access must never create an administrator. The first
+      // verified email account bootstraps super admin instead, so a demo guest
+      // cannot lock the workspace owner out or manage roles.
+      const isAnonymous = Boolean((user as { isAnonymous?: boolean }).isAnonymous);
+      updates.gatherRole = !isAnonymous && admins.length === 0 ? "super_admin" : "executive";
     }
     if (!(user as { name?: string }).name && (user as { email?: string }).email) {
       updates.name = (user as { email?: string }).email!.split("@")[0];
