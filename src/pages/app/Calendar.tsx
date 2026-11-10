@@ -10,9 +10,9 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 
 const TYPE_STYLES: Record<string, string> = {
-  Event: "bg-[#76528F] text-white",
-  "Task deadline": "bg-[#B49A70] text-[#2a2114]",
-  Milestone: "bg-[#30203F] text-white",
+  Event: "bg-[#1F5F8B] text-white",
+  "Task deadline": "bg-[#2F7D5F] text-[#F4FBF7]",
+  Milestone: "bg-[#145C46] text-white",
   Meeting: "bg-sky-700 text-white",
   "Invoice due": "bg-red-700 text-white",
   Contract: "bg-amber-600 text-[#231a0b]",
@@ -125,10 +125,10 @@ export default function Calendar() {
                   className={cn(
                     "min-h-20 border-r border-b border-border p-1 text-left align-top transition-colors last:border-r-0",
                     !inMonth && "bg-muted/20 text-muted-foreground",
-                    isSelected && "bg-[#76528F]/6 ring-1 ring-inset ring-[#76528F]/40",
+                    isSelected && "bg-[#1F5F8B]/6 ring-1 ring-inset ring-[#1F5F8B]/40",
                   )}
                 >
-                  <span className={cn("inline-flex size-5 items-center justify-center text-[10px] tabular-nums", isToday && "rounded-full bg-[#30203F] font-semibold text-white dark:bg-[#B49A70] dark:text-[#201a12]")}>
+                  <span className={cn("inline-flex size-5 items-center justify-center text-[10px] tabular-nums", isToday && "rounded-full bg-[#145C46] font-semibold text-white dark:bg-[#2F7D5F] dark:text-[#082018]")}>
                     {new Date(day).getDate()}
                   </span>
                   <div className="mt-0.5 space-y-0.5">

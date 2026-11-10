@@ -366,9 +366,9 @@ export default function EventDetail() {
                   className={cn(
                     "shrink-0 rounded border px-2 py-1 text-[10px] whitespace-nowrap",
                     index === stageIndex
-                      ? "border-[#30203F] bg-[#30203F] text-[#F2F0EC]"
+                      ? "border-[#145C46] bg-[#145C46] text-[#F2F6F3]"
                       : index < stageIndex
-                        ? "border-[#76528F]/30 bg-[#76528F]/8 text-[#5c3d74] dark:text-[#c0a6d8]"
+                        ? "border-[#1F5F8B]/30 bg-[#1F5F8B]/8 text-[#174B6E] dark:text-[#A8CDEA]"
                         : "border-border text-muted-foreground hover:border-foreground/30",
                   )}
                 >
@@ -453,20 +453,20 @@ export default function EventDetail() {
               <Panel title="Connected delivery">
                 <div className="space-y-1.5 text-[11px]">
                   {projectName && (
-                    <button type="button" onClick={() => navigate(`/projects/${e.projectId}`)} className="flex w-full justify-between hover:text-[#76528F]">
+                    <button type="button" onClick={() => navigate(`/projects/${e.projectId}`)} className="flex w-full justify-between hover:text-[#1F5F8B]">
                       <span>Project</span><span className="truncate text-muted-foreground">{projectName as string} →</span>
                     </button>
                   )}
-                  <button type="button" onClick={() => navigate("/properties")} className="flex w-full justify-between hover:text-[#76528F]">
+                  <button type="button" onClick={() => navigate("/properties")} className="flex w-full justify-between hover:text-[#1F5F8B]">
                     <span>Event property</span><span className="text-muted-foreground">{e.propertyId ? "View property →" : "Not a property event"}</span>
                   </button>
-                  <button type="button" onClick={() => navigate(`/guests?event=${id}`)} className="flex w-full justify-between hover:text-[#76528F]">
+                  <button type="button" onClick={() => navigate(`/guests?event=${id}`)} className="flex w-full justify-between hover:text-[#1F5F8B]">
                     <span>Registration & check-in</span><span className="text-muted-foreground">{guestsAllowed ? `${registrations?.length ?? 0} guests →` : "Restricted"}</span>
                   </button>
-                  <button type="button" onClick={() => navigate("/suppliers")} className="flex w-full justify-between hover:text-[#76528F]">
+                  <button type="button" onClick={() => navigate("/suppliers")} className="flex w-full justify-between hover:text-[#1F5F8B]">
                     <span>Venue and suppliers</span><span className="text-muted-foreground">{venueName} →</span>
                   </button>
-                  <button type="button" onClick={() => navigate("/finance")} className="flex w-full justify-between hover:text-[#76528F]">
+                  <button type="button" onClick={() => navigate("/finance")} className="flex w-full justify-between hover:text-[#1F5F8B]">
                     <span>Event financials</span><span className="text-muted-foreground">{financeAllowed ? "Open →" : "Restricted"}</span>
                   </button>
                 </div>
@@ -606,7 +606,7 @@ export default function EventDetail() {
               </thead>
               <tbody className="divide-y divide-border">
                 {runs.map((row, index) => (
-                  <tr key={row._id as string} className={cn(row.status === "in_progress" && "bg-[#76528F]/6")}>
+                  <tr key={row._id as string} className={cn(row.status === "in_progress" && "bg-[#1F5F8B]/6")}>
                     <td className="px-2 py-2 tabular-nums">{row.sequence as number}</td>
                     <td className="px-2 py-2 whitespace-nowrap font-mono text-[10px]">{row.startTime as string}–{row.endTime as string}</td>
                     <td className="px-2 py-2 whitespace-nowrap text-muted-foreground">{duration(String(row.startTime), String(row.endTime))}</td>
@@ -922,7 +922,7 @@ export default function EventDetail() {
                     : "Evaluation records are restricted."}
                 </p>
               </div>
-              <div className="border border-[#B49A70]/40 bg-[#B49A70]/8 px-3 py-2 text-[10px] leading-5 text-[#6d5733] dark:text-[#d5bd96]">
+              <div className="border border-[#2F7D5F]/40 bg-[#2F7D5F]/8 px-3 py-2 text-[10px] leading-5 text-[#1F5F46] dark:text-[#A8D8C4]">
                 Draft report. Outcomes, lessons learned and recommendations are not inferred — add them through the evaluation and reporting workflow before submitting to a client or partner.
               </div>
             </div>

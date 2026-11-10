@@ -96,7 +96,7 @@ export default function Suppliers() {
               { key: "name", header: "Supplier", render: (row) => <span className="font-medium">{row.name as string}</span> },
               { key: "categories", header: "Categories", render: (row) => (row.categories ?? []).join(", ") },
               { key: "location", header: "Location", hideOnMobile: true },
-              { key: "rating", header: "Rating", render: (row) => row.rating ? <span className="flex items-center gap-1"><Star className="size-3 fill-[#B49A70] text-[#B49A70]" />{row.rating as number}</span> : "—" },
+              { key: "rating", header: "Rating", render: (row) => row.rating ? <span className="flex items-center gap-1"><Star className="size-3 fill-[#2F7D5F] text-[#2F7D5F]" />{row.rating as number}</span> : "—" },
               { key: "complianceStatus", header: "Compliance", render: (row) => <StatusPill value={row.complianceStatus as string} /> },
               { key: "poValue", header: "PO value", align: "right", hideOnMobile: true, render: (row) => KES(spend(row._id as string), true) },
               { key: "status", header: "Status", render: (row) => <StatusPill value={row.status as string} /> },
@@ -143,7 +143,7 @@ export default function Suppliers() {
                   }
                   className={cn(
                     "border bg-card p-3 text-left transition-colors",
-                    isCompared ? "border-[#76528F] bg-[#76528F]/4" : "border-border hover:border-foreground/25",
+                    isCompared ? "border-[#1F5F8B] bg-[#1F5F8B]/4" : "border-border hover:border-foreground/25",
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">

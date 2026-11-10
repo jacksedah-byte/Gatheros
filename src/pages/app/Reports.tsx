@@ -148,9 +148,9 @@ export default function Reports() {
         <Panel className="lg:col-span-8" title="Financial contribution" description="Invoiced revenue against approved expenditure for the selected period.">
           <div className="space-y-4">
             {[
-              { label: "Revenue invoiced", value: Number(totals?.revenue ?? 0), tone: "bg-[#76528F]" },
-              { label: "Cash collected", value: Number(totals?.collected ?? 0), tone: "bg-[#B49A70]" },
-              { label: "Approved expenditure", value: Number(totals?.expenditure ?? 0), tone: "bg-[#30203F] dark:bg-[#b79bd0]" },
+              { label: "Revenue invoiced", value: Number(totals?.revenue ?? 0), tone: "bg-[#1F5F8B]" },
+              { label: "Cash collected", value: Number(totals?.collected ?? 0), tone: "bg-[#2F7D5F]" },
+              { label: "Approved expenditure", value: Number(totals?.expenditure ?? 0), tone: "bg-[#145C46] dark:bg-[#7EB6DF]" },
             ].map((bar) => (
               <div key={bar.label}>
                 <div className="flex justify-between text-[11px]">

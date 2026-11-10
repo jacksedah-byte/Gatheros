@@ -48,14 +48,14 @@ export default function Assistant() {
 
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
-          <Panel className="border-[#76528F]/30 bg-gradient-to-br from-[#30203F] to-[#1c1324] text-[#F2F0EC]" bodyClassName="p-5">
+          <Panel className="border-[#1F5F8B]/30 bg-gradient-to-br from-[#145C46] to-[#0D3B2E] text-[#F2F6F3]" bodyClassName="p-5">
             <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#B49A70]/40 bg-[#B49A70]/15 text-[#d5bd96]">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#2F7D5F]/40 bg-[#2F7D5F]/15 text-[#A8D8C4]">
                 <Sparkles className="size-4" />
               </span>
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-semibold">What do you need to know?</h2>
-                <p className="mt-1 text-[11px] leading-5 text-[#F2F0EC]/65">
+                <p className="mt-1 text-[11px] leading-5 text-[#F2F6F3]/65">
                   Answers quote live figures from your records and link back to the source. Financial answers respect your finance permissions.
                 </p>
               </div>
@@ -71,11 +71,11 @@ export default function Assistant() {
               }}
               placeholder="e.g. What needs attention across projects this week?"
               rows={3}
-              className="mt-4 border-white/15 bg-white/5 text-[#F2F0EC] placeholder:text-[#F2F0EC]/40 focus-visible:border-[#B49A70]/60"
+              className="mt-4 border-white/15 bg-white/5 text-[#F2F6F3] placeholder:text-[#F2F6F3]/40 focus-visible:border-[#2F7D5F]/60"
             />
             <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1 text-[9px] text-[#F2F0EC]/45"><CornerDownLeft className="size-3" /> Enter to ask · Shift+Enter for a new line</span>
-              <Button size="sm" className="gap-1.5 bg-[#B49A70] text-[#211a10] hover:bg-[#c4ab83]" onClick={() => ask(input)} disabled={!input.trim()}>
+              <span className="flex items-center gap-1 text-[9px] text-[#F2F6F3]/45"><CornerDownLeft className="size-3" /> Enter to ask · Shift+Enter for a new line</span>
+              <Button size="sm" className="gap-1.5 bg-[#2F7D5F] text-[#F4FBF7] hover:bg-[#3A8F6D]" onClick={() => ask(input)} disabled={!input.trim()}>
                 <Search className="size-3.5" /> Ask GatherOS
               </Button>
             </div>
@@ -93,7 +93,7 @@ export default function Assistant() {
                       <p className="label-eyebrow mb-1.5 text-muted-foreground">Source records</p>
                       <div className="flex flex-wrap gap-1.5">
                         {result.references.map((ref) => (
-                          <Link key={`${ref.href}-${ref.label}`} to={ref.href} className="inline-flex items-center gap-1 rounded border border-border bg-muted/30 px-2 py-1 text-[10px] hover:border-[#76528F]/40">
+                          <Link key={`${ref.href}-${ref.label}`} to={ref.href} className="inline-flex items-center gap-1 rounded border border-border bg-muted/30 px-2 py-1 text-[10px] hover:border-[#1F5F8B]/40">
                             {ref.label} <ArrowUpRight className="size-2.5" />
                           </Link>
                         ))}
@@ -115,7 +115,7 @@ export default function Assistant() {
                   key={suggestion}
                   type="button"
                   onClick={() => ask(suggestion)}
-                  className="flex items-start justify-between gap-2 border border-border p-2.5 text-left text-[11px] leading-5 transition-colors hover:border-[#76528F]/40 hover:bg-[#76528F]/4"
+                  className="flex items-start justify-between gap-2 border border-border p-2.5 text-left text-[11px] leading-5 transition-colors hover:border-[#1F5F8B]/40 hover:bg-[#1F5F8B]/4"
                 >
                   {suggestion}
                   <ArrowUpRight className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
@@ -140,9 +140,9 @@ export default function Assistant() {
         <div className="space-y-4 lg:col-span-4">
           <Panel title="How answers are produced">
             <div className="space-y-3 text-[11px] leading-5 text-muted-foreground">
-              <div className="flex gap-2"><BrainCircuit className="mt-0.5 size-4 shrink-0 text-[#76528F]" /><p>Deterministic rules read current Convex records and produce a structured summary. The same question on the same data returns the same answer.</p></div>
-              <div className="flex gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#76528F]" /><p>Finance summaries require the finance permission. Event, sponsorship and property summaries are limited to modules your role can read.</p></div>
-              <div className="flex gap-2"><Sparkles className="mt-0.5 size-4 shrink-0 text-[#76528F]" /><p>No external LLM or data processor receives your records. Connecting a model provider would be a deliberate configuration change with a data-processing review.</p></div>
+              <div className="flex gap-2"><BrainCircuit className="mt-0.5 size-4 shrink-0 text-[#1F5F8B]" /><p>Deterministic rules read current Convex records and produce a structured summary. The same question on the same data returns the same answer.</p></div>
+              <div className="flex gap-2"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#1F5F8B]" /><p>Finance summaries require the finance permission. Event, sponsorship and property summaries are limited to modules your role can read.</p></div>
+              <div className="flex gap-2"><Sparkles className="mt-0.5 size-4 shrink-0 text-[#1F5F8B]" /><p>No external LLM or data processor receives your records. Connecting a model provider would be a deliberate configuration change with a data-processing review.</p></div>
             </div>
           </Panel>
 

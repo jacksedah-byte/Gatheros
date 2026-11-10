@@ -104,13 +104,18 @@ export default function Dashboard() {
   const ageing = data.ageing as { bucket: string; amount: number }[];
   const pipeline = data.pipeline as { stage: string; count: number; value: number }[];
   const budgets = data.budgetVsActual as { name: string; budget: number; actual: number; committed: number }[];
-  const production = Object.entries(data.eventStageCounts as unknown as Record<string, number>).map(([stage, count]) => ({ stage, count }));
+  // The overview query returns a ready-to-render array. Keep a defensive
+  // guard so an older deployment or partial response can never crash the page
+  // by passing an object into React children.
+  const production = Array.isArray(data.eventStageCounts)
+    ? (data.eventStageCounts as { stage: string; count: number }[])
+    : [];
   const alerts = data.alerts as { id: string; severity: string; title: string; detail: string; href: string; kind: string }[];
   const deliveries = data.upcomingDeliveries as { _id: string; title: string; startDate: number; stage: string; status: string; expectedAttendance?: number }[];
   const attention = data.attentionTasks as { _id: string; title: string; dueDate?: number; priority: string; projectId?: string; eventId?: string; status: string }[];
 
   const alertTone = (severity: string) =>
-    severity === "critical" ? "bg-red-600" : severity === "high" ? "bg-amber-500" : "bg-[#B49A70]";
+    severity === "critical" ? "bg-red-600" : severity === "high" ? "bg-amber-500" : "bg-[#2F7D5F]";
 
   const pieData = [
     { name: "On track", value: data.statusDistribution.filter((s) => s.status === "active").length },
@@ -118,7 +123,7 @@ export default function Dashboard() {
     { name: "Planning", value: data.statusDistribution.filter((s) => s.status === "planning").length },
     { name: "On hold", value: data.statusDistribution.filter((s) => s.status === "on hold").length },
   ].filter((d) => d.value > 0);
-  const pieColours = ["#76528F", "#4F6F64", "#B49A70", "#A6603F"];
+  const pieColours = ["#1F5F8B", "#5B9BD5", "#2F7D5F", "#9A6B2F"];
 
   return (
     <div className="space-y-5">
@@ -276,15 +281,15 @@ export default function Dashboard() {
                       formatter={(value: number) => KES(value)}
                       contentStyle={{ fontSize: 11, borderRadius: 4, border: "1px solid rgba(128,128,128,0.25)", background: "var(--card)", color: "var(--foreground)" }}
                     />
-                    <Bar dataKey="revenue" name="Revenue invoiced" fill="#76528F" radius={[2, 2, 0, 0]} maxBarSize={26} />
-                    <Bar dataKey="expenditure" name="Approved expenditure" fill="#B49A70" radius={[2, 2, 0, 0]} maxBarSize={26} />
+                    <Bar dataKey="revenue" name="Revenue invoiced" fill="#1F5F8B" radius={[2, 2, 0, 0]} maxBarSize={26} />
+                    <Bar dataKey="expenditure" name="Approved expenditure" fill="#2F7D5F" radius={[2, 2, 0, 0]} maxBarSize={26} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             )}
             <div className="mt-2 flex items-center gap-4 text-[10px] text-muted-foreground">
-              <span className="flex items-center gap-1.5"><span className="size-2 bg-[#76528F]" /> Invoiced revenue</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 bg-[#B49A70]" /> Approved expenditure</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 bg-[#1F5F8B]" /> Invoiced revenue</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 bg-[#2F7D5F]" /> Approved expenditure</span>
             </div>
           </Panel>
         )}
@@ -422,7 +427,7 @@ export default function Dashboard() {
                     </div>
                     <div className="mt-1 h-1.5 bg-muted">
                       <div
-                        className={cn("h-full", bucket.bucket === "Current" ? "bg-[#76528F]" : bucket.bucket === "60+ days" ? "bg-red-600" : "bg-[#B49A70]")}
+                        className={cn("h-full", bucket.bucket === "Current" ? "bg-[#1F5F8B]" : bucket.bucket === "60+ days" ? "bg-red-600" : "bg-[#2F7D5F]")}
                         style={{ width: `${width}%` }}
                       />
                     </div>
@@ -458,8 +463,8 @@ export default function Dashboard() {
                       </span>
                     </div>
                     <div className="mt-1.5 flex h-1.5 gap-px overflow-hidden bg-muted">
-                      <div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#76528F]")} style={{ width: `${Math.min(utilisation, 100)}%` }} />
-                      <div className="h-full bg-[#B49A70]/70" style={{ width: `${Math.min(100, Math.round((budget.committed / Math.max(budget.budget, 1)) * 100))}%` }} />
+                      <div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#1F5F8B]")} style={{ width: `${Math.min(utilisation, 100)}%` }} />
+                      <div className="h-full bg-[#2F7D5F]/70" style={{ width: `${Math.min(100, Math.round((budget.committed / Math.max(budget.budget, 1)) * 100))}%` }} />
                     </div>
                   </div>
                 );
@@ -506,7 +511,7 @@ export default function Dashboard() {
               <div className="flex flex-wrap gap-1.5">
                 {production.map((entry) => (
                   <span key={entry.stage} className="rounded border border-border px-1.5 py-0.5 text-[10px] capitalize">
-                    {entry.stage.replace(/_/g, " ")} · {entry.count}
+                    {String(entry.stage ?? "").replace(/_/g, " ")} · {Number(entry.count ?? 0)}
                   </span>
                 ))}
               </div>

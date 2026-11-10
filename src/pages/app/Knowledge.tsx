@@ -151,7 +151,7 @@ export default function Knowledge() {
                   </div>
                   <DocumentLink documentId={row._id as string} />
                 </div>
-                {row.externalUrl && <a href={row.externalUrl as string} target="_blank" rel="noreferrer" className="block truncate text-[10px] text-[#76528F] underline underline-offset-2">{row.externalUrl as string}</a>}
+                {row.externalUrl && <a href={row.externalUrl as string} target="_blank" rel="noreferrer" className="block truncate text-[10px] text-[#1F5F8B] underline underline-offset-2">{row.externalUrl as string}</a>}
                 <div className="grid grid-cols-2 gap-2 text-[10px]">
                   <div className="border border-border p-2"><p className="text-muted-foreground">Expiry</p><p>{date(row.expiryDate as number)}</p></div>
                   <div className="border border-border p-2"><p className="text-muted-foreground">Confidential</p><p>{row.confidential ? "Yes — restricted" : "No"}</p></div>

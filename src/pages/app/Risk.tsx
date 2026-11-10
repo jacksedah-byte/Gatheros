@@ -141,7 +141,7 @@ export default function Risk() {
                         const score = likelihood * impact;
                         const cellRisks = openRisks.filter((r) => Number(r.likelihood) === likelihood && Number(r.impact) === impact);
                         return (
-                          <td key={impact} className={cn("h-16 align-top p-1", score >= 15 ? "bg-[#b45309]/15" : score >= 9 ? "bg-[#B49A70]/20" : score >= 5 ? "bg-[#76528F]/8" : "bg-muted/40")}>
+                          <td key={impact} className={cn("h-16 align-top p-1", score >= 15 ? "bg-[#b45309]/15" : score >= 9 ? "bg-[#2F7D5F]/20" : score >= 5 ? "bg-[#1F5F8B]/8" : "bg-muted/40")}>
                             <div className="flex h-full flex-col">
                               <span className="text-left text-[9px] text-muted-foreground">{score}</span>
                               {cellRisks.slice(0, 3).map((risk) => (

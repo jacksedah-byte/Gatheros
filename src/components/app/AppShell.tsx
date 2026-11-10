@@ -1,3 +1,5 @@
+import { BrandMark } from "@/components/BrandMark";
+import { useBranding } from "@/hooks/use-branding";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -263,6 +265,7 @@ function SidebarNav({
   onToggleCollapse?: () => void;
 }) {
   const navigate = useNavigate();
+  const { appName, companyName } = useBranding();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     try {
       const stored = localStorage.getItem("gatheros:nav-groups");
@@ -287,16 +290,14 @@ function SidebarNav({
           onClick={() => { onNavigate?.(); navigate("/dashboard"); }}
           className="flex items-center gap-2.5 text-left"
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded bg-[#B49A70] font-display text-[11px] font-bold text-[#17130d]">
-            G/C
-          </span>
+          <BrandMark className="size-7 rounded" />
           {!collapsed && (
             <span>
-              <span className="font-display block text-[13px] leading-none font-semibold tracking-tight text-[#F2F0EC]">
-                GatherOS
+              <span className="font-display block text-[13px] leading-none font-semibold tracking-tight text-[#F2F6F3]">
+                {appName}
               </span>
               <span className="mt-1 block text-[9px] uppercase tracking-[0.16em] text-sidebar-foreground/45">
-                The Gathering & Co.
+                {companyName}
               </span>
             </span>
           )}
@@ -403,6 +404,7 @@ function CommandPalette({
   access?: Record<string, { read: boolean; write: boolean }>;
 }) {
   const [query, setQuery] = useState("");
+  const { appName } = useBranding();
   const navigate = useNavigate();
   const results = useQuery(
     api.overview.search,
@@ -414,7 +416,7 @@ function CommandPalette({
     navigate(to);
   };
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="GatherOS command palette">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title={`${appName} command palette`}>
       <CommandInput value={query} onValueChange={setQuery} placeholder="Search records, navigate, or start an action…" />
       <CommandList className="max-h-[420px]">
         <CommandEmpty>No matching records or commands.</CommandEmpty>
@@ -487,7 +489,7 @@ function NotificationCentre({ open, onOpenChange }: { open: boolean; onOpenChang
             <button
               key={n._id}
               type="button"
-              className={cn("block w-full px-4 py-3 text-left hover:bg-muted/60", !n.readAt && "bg-[#76528F]/4")}
+              className={cn("block w-full px-4 py-3 text-left hover:bg-muted/60", !n.readAt && "bg-[#1F5F8B]/4")}
               onClick={() => {
                 if (!n.readAt) void markRead({ id: n._id });
                 if (n.link) {
@@ -500,7 +502,7 @@ function NotificationCentre({ open, onOpenChange }: { open: boolean; onOpenChang
                 <span
                   className={cn(
                     "mt-1.5 size-1.5 shrink-0 rounded-full",
-                    n.priority === "critical" ? "bg-red-600" : n.priority === "high" ? "bg-amber-500" : n.readAt ? "bg-border" : "bg-[#76528F]",
+                    n.priority === "critical" ? "bg-red-600" : n.priority === "high" ? "bg-amber-500" : n.readAt ? "bg-border" : "bg-[#1F5F8B]",
                   )}
                 />
                 <div className="min-w-0">
@@ -538,6 +540,7 @@ function Topbar({
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const { appName } = useBranding();
   const me = useQuery(api.overview.me);
   const access = useQuery(api.admin.myAccess);
   const notifications = useQuery(api.overview.notifications);
@@ -561,7 +564,7 @@ function Topbar({
       </Button>
       <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1 text-[11px] text-muted-foreground sm:flex">
         <button type="button" onClick={() => navigate("/dashboard")} className="hover:text-foreground">
-          GatherOS
+          {appName}
         </button>
         {crumbs.slice(0, 3).map((crumb) => (
           <span key={crumb.path} className="flex min-w-0 items-center gap-1">
@@ -583,7 +586,7 @@ function Topbar({
           className="hidden h-8 items-center gap-2 rounded border border-border bg-card px-2.5 text-[11px] text-muted-foreground hover:border-foreground/20 sm:flex sm:w-56"
         >
           <Search className="size-3.5" />
-          <span className="truncate">Search GatherOS…</span>
+          <span className="truncate">Search {appName}…</span>
           <kbd className="ml-auto rounded border border-border px-1 text-[9px]">⌘K</kbd>
         </button>
         <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={onOpenPalette} aria-label="Search">
@@ -593,7 +596,7 @@ function Topbar({
           <button
             type="button"
             onClick={() => navigate("/admin?tab=demo")}
-            className="hidden items-center gap-1 rounded border border-[#B49A70]/50 bg-[#B49A70]/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-[#6d5733] lg:flex dark:text-[#d5bd96]"
+            className="hidden items-center gap-1 rounded border border-[#2F7D5F]/50 bg-[#2F7D5F]/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-[#1F5F46] lg:flex dark:text-[#A8D8C4]"
             title="This workspace contains demonstration records. Manage it in Administration."
           >
             <CircleDot className="size-2.5" /> Demo data
@@ -605,7 +608,7 @@ function Topbar({
         <Button variant="ghost" size="icon-sm" className="relative" onClick={() => setNotificationsOpen(true)} aria-label="Notifications">
           <Bell className="size-4" />
           {unread > 0 && (
-            <span className="absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full bg-[#76528F] text-[8px] font-bold text-white">
+            <span className="absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full bg-[#1F5F8B] text-[8px] font-bold text-white">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
@@ -614,7 +617,7 @@ function Topbar({
           <DropdownMenuTrigger asChild>
             <button type="button" className="ml-0.5 flex items-center gap-2 rounded-full outline-none" aria-label="Account menu">
               <Avatar className="size-7">
-                <AvatarFallback className="bg-[#30203F] text-[10px] font-semibold text-[#F2F0EC]">
+                <AvatarFallback className="bg-[#145C46] text-[10px] font-semibold text-[#F2F6F3]">
                   {initials(user?.name ?? user?.email)}
                 </AvatarFallback>
               </Avatar>
@@ -672,6 +675,7 @@ function Topbar({
 export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
   const access = useQuery(api.admin.myAccess);
+  const { appName } = useBranding();
   const me = useQuery(api.overview.me);
   const profile = useQuery(api.admin.myProfile);
   const updateProfile = useMutation(api.admin.updateProfile);
@@ -779,7 +783,7 @@ export function AppShell() {
           setDark={setDark}
         />
         {me?.demoMode && (
-          <div className="no-print flex items-center gap-2 border-b border-[#B49A70]/25 bg-[#B49A70]/8 px-4 py-1.5 text-[10px] text-[#6d5733] dark:text-[#d5bd96]">
+          <div className="no-print flex items-center gap-2 border-b border-[#2F7D5F]/25 bg-[#2F7D5F]/8 px-4 py-1.5 text-[10px] text-[#1F5F46] dark:text-[#A8D8C4]">
             <span className="font-semibold uppercase tracking-wider">Demonstration workspace</span>
             <span className="hidden sm:inline">
               Figures are derived from clearly labelled sample records — not company actuals. Clear or reset it in
@@ -798,7 +802,7 @@ export function AppShell() {
             ) : deniedModule ? (
               <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center text-center">
                 <span className="flex size-11 items-center justify-center rounded-full border border-border bg-card">
-                  <ShieldAlert className="size-5 text-[#76528F]" />
+                  <ShieldAlert className="size-5 text-[#1F5F8B]" />
                 </span>
                 <p className="mt-4 font-display text-xl font-semibold">Access restricted</p>
                 <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
@@ -817,7 +821,7 @@ export function AppShell() {
         </main>
         <footer className="no-print border-t border-border px-4 py-3 text-[10px] text-muted-foreground md:px-6">
           <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2">
-            <span>GatherOS · The Gathering & Co. · Internal operating system</span>
+            <span>{appName} · The Gathering & Co. · Internal operating system</span>
             <span className="flex items-center gap-3">
               <span>Kenya Data Protection Act — access controlled</span>
               <span className="hidden sm:inline">Server-side permissions · Audit trail active</span>

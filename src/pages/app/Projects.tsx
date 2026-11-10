@@ -131,7 +131,7 @@ export default function Projects() {
                   return (
                     <div className="flex w-24 items-center gap-1.5">
                       <div className="h-1 flex-1 bg-muted">
-                        <div className="h-full bg-[#76528F]" style={{ width: `${progress.pct}%` }} />
+                        <div className="h-full bg-[#1F5F8B]" style={{ width: `${progress.pct}%` }} />
                       </div>
                       <span className="text-[10px] tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>
                     </div>
@@ -167,7 +167,7 @@ export default function Projects() {
                         key={project._id as string}
                         type="button"
                         onClick={() => navigate(`/projects/${project._id}`)}
-                        className="w-full border border-border bg-background p-2.5 text-left hover:border-[#76528F]/40"
+                        className="w-full border border-border bg-background p-2.5 text-left hover:border-[#1F5F8B]/40"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-[11px] font-medium leading-4">{project.name as string}</p>
@@ -175,7 +175,7 @@ export default function Projects() {
                         </div>
                         <p className="mt-1 text-[10px] text-muted-foreground">{orgName(project.organisationId)}</p>
                         <div className="mt-2 h-1 bg-muted">
-                          <div className="h-full bg-[#76528F]" style={{ width: `${progress.pct}%` }} />
+                          <div className="h-full bg-[#1F5F8B]" style={{ width: `${progress.pct}%` }} />
                         </div>
                         <div className="mt-1 flex justify-between text-[9px] text-muted-foreground">
                           <span>{project.code as string}</span>
@@ -238,7 +238,7 @@ function TimelineView({ projects }: { projects: Record<string, any>[] }) {
           <div className="relative flex-1">
             <span>{date(min, "d MMM")}</span>
             <span className="absolute right-0">{date(max, "d MMM")}</span>
-            <span className="absolute left-1/2 -translate-x-1/2 text-[#76528F]">Today</span>
+            <span className="absolute left-1/2 -translate-x-1/2 text-[#1F5F8B]">Today</span>
           </div>
         </div>
         {projects.map((project) => {
@@ -259,11 +259,11 @@ function TimelineView({ projects }: { projects: Record<string, any>[] }) {
                 <div
                   className={cn(
                     "absolute top-1 h-2 rounded-sm",
-                    String(project.health) === "at_risk" || String(project.health) === "delayed" ? "bg-amber-500" : String(project.health) === "over_budget" ? "bg-red-600" : "bg-[#76528F]",
+                    String(project.health) === "at_risk" || String(project.health) === "delayed" ? "bg-amber-500" : String(project.health) === "over_budget" ? "bg-red-600" : "bg-[#1F5F8B]",
                   )}
                   style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}
                 />
-                <div className="absolute top-0 h-4 w-px bg-[#B49A70]" style={{ left: `${((Date.now() - min) / span) * 100}%` }} />
+                <div className="absolute top-0 h-4 w-px bg-[#2F7D5F]" style={{ left: `${((Date.now() - min) / span) * 100}%` }} />
               </div>
               <ChevronRight className="ml-2 size-3 text-muted-foreground/40" />
             </button>

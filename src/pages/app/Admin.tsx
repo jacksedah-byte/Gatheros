@@ -6,11 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { dateTime, KES, num, titleCase } from "@/lib/format";
 import { ROLES } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
-import { AlertOctagon, Bot, CheckCircle2, Database, Play, RefreshCcw, Settings2, ShieldCheck, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertOctagon, Bot, CheckCircle2, Database, Play, RefreshCcw, RotateCcw, Settings2, ShieldCheck, Upload, Users } from "lucide-react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
@@ -36,6 +37,7 @@ export default function Admin() {
   const auditLogs = useQuery(api.admin.auditLogs, access?.modules.admin.read ? { limit: 100 } : "skip");
   const automations = useQuery(api.admin.automationRules, access?.modules.admin.read ? {} : "skip");
   const settings = useQuery(api.admin.settings);
+  const publicBranding = useQuery(api.admin.publicBranding);
 
   const decide = useMutation(api.workflows.decideApproval);
   const setRole = useMutation(api.admin.setUserRole);
@@ -44,37 +46,26 @@ export default function Admin() {
   const resetDemo = useMutation(api.admin.resetDemo);
   const clearDemo = useMutation(api.admin.clearDemo);
   const updateSetting = useMutation(api.admin.updateSetting);
+  const updateBranding = useMutation(api.admin.updateBranding);
+  const generateBrandUploadUrl = useMutation(api.admin.generateBrandUploadUrl);
+  const setBrandAsset = useMutation(api.admin.setBrandAsset);
 
-  const [selectedApproval, setSelectedApproval] = useState<Record<string, any> | null>(null);
+  const [selectedApproval, setSelectedApproval] = useState<Doc<"approvals"> | null>(null);
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [decisionReason, setDecisionReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [demoAction, setDemoAction] = useState<"reset" | "clear" | null>(null);
-  const [company, setCompany] = useState({ name: "", country: "", baseCurrency: "", timezone: "", taxLabel: "", defaultTaxRate: 0 });
-  const [thresholds, setThresholds] = useState({ expense: 0, purchaseOrder: 0, invoice: 0 });
+  const [brandBusy, setBrandBusy] = useState<"logo" | "favicon" | "icon" | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
+  const brandFormRef = useRef<HTMLFormElement>(null);
+  const companyFormRef = useRef<HTMLFormElement>(null);
+  const thresholdFormRef = useRef<HTMLFormElement>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
+  const faviconInput = useRef<HTMLInputElement>(null);
+  const iconInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const companySetting = settings?.find((row) => row.key === "company")?.value as Record<string, any> | undefined;
-    const thresholdSetting = settings?.find((row) => row.key === "approval_thresholds")?.value as Record<string, number> | undefined;
-    if (companySetting) {
-      setCompany({
-        name: String(companySetting.name ?? ""),
-        country: String(companySetting.country ?? ""),
-        baseCurrency: String(companySetting.baseCurrency ?? ""),
-        timezone: String(companySetting.timezone ?? ""),
-        taxLabel: String(companySetting.taxLabel ?? ""),
-        defaultTaxRate: Number(companySetting.defaultTaxRate ?? 0),
-      });
-    }
-    if (thresholdSetting) {
-      setThresholds({
-        expense: Number(thresholdSetting.expense ?? 0),
-        purchaseOrder: Number(thresholdSetting.purchaseOrder ?? 0),
-        invoice: Number(thresholdSetting.invoice ?? 0),
-      });
-    }
-  }, [settings]);
+  const companySetting = settings?.find((row) => row.key === "company")?.value as Record<string, unknown> | undefined;
+  const thresholdSetting = settings?.find((row) => row.key === "approval_thresholds")?.value as Record<string, unknown> | undefined;
 
   const requester = (id: unknown) => directory?.find((d) => d._id === String(id ?? ""))?.name ?? "Team member";
   const canDecide = (recordType: string) => {
@@ -84,6 +75,95 @@ export default function Admin() {
   };
 
   const pending = (approvals ?? []).filter((a) => a.status === "pending");
+
+  const saveBrandIdentity = async () => {
+    const form = brandFormRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    setSettingsSaving(true);
+    try {
+      await updateBranding({
+        appName: String(data.get("appName") ?? ""),
+        companyName: String(data.get("companyName") ?? ""),
+        tagline: String(data.get("tagline") ?? ""),
+      });
+      toast.success("Brand identity saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save brand identity");
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  const uploadBrandAsset = async (
+    kind: "logo" | "favicon" | "icon",
+    file: File | null | undefined,
+  ) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Choose an image file (SVG, PNG, JPEG or WebP).");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Brand images must be 2 MB or smaller.");
+      return;
+    }
+    setBrandBusy(kind);
+    try {
+      const postUrl = await generateBrandUploadUrl({});
+      const response = await fetch(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!response.ok) throw new Error("The image upload failed. Try again.");
+      const body = (await response.json()) as { storageId?: string };
+      if (!body.storageId) throw new Error("The upload did not return a stored image.");
+      await setBrandAsset({ kind, storageId: body.storageId as never });
+      toast.success(`${kind === "logo" ? "Logo" : kind === "favicon" ? "Favicon" : "App icon"} updated`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not upload the image");
+    } finally {
+      setBrandBusy(null);
+    }
+  };
+
+  const resetBrandAsset = async (kind: "logo" | "favicon" | "icon") => {
+    setBrandBusy(kind);
+    try {
+      await setBrandAsset({ kind, storageId: null });
+      toast.success("Default restored");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not restore the default");
+    } finally {
+      setBrandBusy(null);
+    }
+  };
+
+  const saveCompany = async () => {
+    const form = companyFormRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    await saveSettings("company", {
+      name: String(data.get("name") ?? ""),
+      country: String(data.get("country") ?? ""),
+      baseCurrency: String(data.get("baseCurrency") ?? ""),
+      timezone: String(data.get("timezone") ?? ""),
+      taxLabel: String(data.get("taxLabel") ?? ""),
+      defaultTaxRate: Number(data.get("defaultTaxRate") ?? 0),
+    });
+  };
+
+  const saveThresholds = async () => {
+    const form = thresholdFormRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    await saveSettings("approval_thresholds", {
+      expense: Number(data.get("expense") ?? 0),
+      purchaseOrder: Number(data.get("purchaseOrder") ?? 0),
+      invoice: Number(data.get("invoice") ?? 0),
+    });
+  };
 
   const saveSettings = async (key: string, value: unknown) => {
     setSettingsSaving(true);
@@ -171,8 +251,8 @@ export default function Admin() {
                   render: (row) =>
                     row.status === "pending" && canDecide(String(row.recordType)) ? (
                       <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
-                        <Button size="sm" className="h-6 bg-emerald-700 text-[10px] text-white hover:bg-emerald-800" onClick={() => { setSelectedApproval(row); setDecision("approved"); setDecisionReason(""); }}>Approve</Button>
-                        <Button size="sm" variant="outline" className="h-6 text-[10px] text-red-700" onClick={() => { setSelectedApproval(row); setDecision("rejected"); setDecisionReason(""); }}>Reject</Button>
+                        <Button size="sm" className="h-6 bg-emerald-700 text-[10px] text-white hover:bg-emerald-800" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("approved"); setDecisionReason(""); }}>Approve</Button>
+                        <Button size="sm" variant="outline" className="h-6 text-[10px] text-red-700" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("rejected"); setDecisionReason(""); }}>Reject</Button>
                       </div>
                     ) : row.status === "pending" ? (
                       <span className="text-[10px] text-muted-foreground">Your role cannot decide this</span>
@@ -347,31 +427,103 @@ export default function Admin() {
               Workspace settings are read-only for your role. Only a super administrator can change company policy, approval thresholds or stored configuration.
             </p>
           )}
+
+          {publicBranding && (
+          <Panel title="Brand identity" description="The name, logo, browser favicon and app icon used across GatherOS. Uploads apply immediately.">
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+              <form ref={brandFormRef} className="space-y-3" onSubmit={(event) => { event.preventDefault(); void saveBrandIdentity(); }}>
+                <div className="space-y-1.5"><Label className="text-xs">Application name</Label><Input name="appName" defaultValue={publicBranding.appName} className="h-9 text-sm" maxLength={60} required /></div>
+                <div className="space-y-1.5"><Label className="text-xs">Company name</Label><Input name="companyName" defaultValue={publicBranding.companyName} className="h-9 text-sm" maxLength={80} /></div>
+                <div className="space-y-1.5"><Label className="text-xs">Tagline</Label><Input name="tagline" defaultValue={publicBranding.tagline} className="h-9 text-sm" maxLength={120} /></div>
+                <Button type="submit" size="sm" disabled={settingsSaving || !access.admin}>
+                  {settingsSaving ? "Saving…" : "Save brand identity"}
+                </Button>
+                <p className="text-[10px] leading-4 text-muted-foreground">Use an SVG or transparent PNG for the logo. Favicon and app icon work best as square images. Maximum 2 MB each.</p>
+              </form>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="border border-border p-3">
+                  <div className="flex h-24 items-center justify-center rounded bg-muted/50 p-2">
+                    <img src={publicBranding?.logoUrl ?? "/logo.svg"} alt="Current logo" className="max-h-16 max-w-full object-contain" />
+                  </div>
+                  <p className="mt-2 text-[11px] font-semibold">Logo</p>
+                  <p className="mt-0.5 text-[9px] leading-4 text-muted-foreground">Sidebar, sign-in and public site.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null} onClick={() => logoInput.current?.click()}>
+                      <Upload className="size-3" /> {brandBusy === "logo" ? "Uploading…" : "Upload"}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.logoUrl} onClick={() => void resetBrandAsset("logo")}>
+                      <RotateCcw className="size-3" /> Default
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="border border-border p-3">
+                  <div className="flex h-24 items-center justify-center rounded bg-muted/50 p-2">
+                    <img src={publicBranding?.faviconUrl ?? "/favicon-32.png"} alt="Current favicon" className="size-12 object-contain" />
+                  </div>
+                  <p className="mt-2 text-[11px] font-semibold">Browser favicon</p>
+                  <p className="mt-0.5 text-[9px] leading-4 text-muted-foreground">Browser tab and bookmarks.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null} onClick={() => faviconInput.current?.click()}>
+                      <Upload className="size-3" /> {brandBusy === "favicon" ? "Uploading…" : "Upload"}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.faviconUrl} onClick={() => void resetBrandAsset("favicon")}>
+                      <RotateCcw className="size-3" /> Default
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="border border-border p-3">
+                  <div className="flex h-24 items-center justify-center rounded bg-muted/50 p-2">
+                    <img src={publicBranding?.iconUrl ?? "/icon-512.png"} alt="Current app icon" className="size-12 object-contain" />
+                  </div>
+                  <p className="mt-2 text-[11px] font-semibold">App icon</p>
+                  <p className="mt-0.5 text-[9px] leading-4 text-muted-foreground">Installed app, home screen and print header.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null} onClick={() => iconInput.current?.click()}>
+                      <Upload className="size-3" /> {brandBusy === "icon" ? "Uploading…" : "Upload"}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.iconUrl} onClick={() => void resetBrandAsset("icon")}>
+                      <RotateCcw className="size-3" /> Default
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <input ref={logoInput} type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void uploadBrandAsset("logo", file); }} />
+            <input ref={faviconInput} type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void uploadBrandAsset("favicon", file); }} />
+            <input ref={iconInput} type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void uploadBrandAsset("icon", file); }} />
+          </Panel>
+          )}
+
+          {settings && (
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Company profile" description="Used on generated documents and operational screens.">
-              <div className="space-y-3">
-                <div className="space-y-1.5"><Label className="text-xs">Company name</Label><Input value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} className="h-9 text-sm" /></div>
+              <form ref={companyFormRef} className="space-y-3" onSubmit={(event) => { event.preventDefault(); void saveCompany(); }}>
+                <div className="space-y-1.5"><Label className="text-xs">Company name</Label><Input name="name" defaultValue={String(companySetting?.name ?? "")} className="h-9 text-sm" /></div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5"><Label className="text-xs">Country</Label><Input value={company.country} onChange={(e) => setCompany({ ...company, country: e.target.value })} className="h-9 text-sm" /></div>
-                  <div className="space-y-1.5"><Label className="text-xs">Base currency</Label><Input value={company.baseCurrency} onChange={(e) => setCompany({ ...company, baseCurrency: e.target.value })} className="h-9 text-sm" /></div>
-                  <div className="space-y-1.5"><Label className="text-xs">Timezone</Label><Input value={company.timezone} onChange={(e) => setCompany({ ...company, timezone: e.target.value })} className="h-9 text-sm" /></div>
-                  <div className="space-y-1.5"><Label className="text-xs">Tax label</Label><Input value={company.taxLabel} onChange={(e) => setCompany({ ...company, taxLabel: e.target.value })} className="h-9 text-sm" /></div>
+                  <div className="space-y-1.5"><Label className="text-xs">Country</Label><Input name="country" defaultValue={String(companySetting?.country ?? "")} className="h-9 text-sm" /></div>
+                  <div className="space-y-1.5"><Label className="text-xs">Base currency</Label><Input name="baseCurrency" defaultValue={String(companySetting?.baseCurrency ?? "")} className="h-9 text-sm" /></div>
+                  <div className="space-y-1.5"><Label className="text-xs">Timezone</Label><Input name="timezone" defaultValue={String(companySetting?.timezone ?? "")} className="h-9 text-sm" /></div>
+                  <div className="space-y-1.5"><Label className="text-xs">Tax label</Label><Input name="taxLabel" defaultValue={String(companySetting?.taxLabel ?? "")} className="h-9 text-sm" /></div>
                 </div>
-                <div className="space-y-1.5"><Label className="text-xs">Default tax rate (%)</Label><Input type="number" value={company.defaultTaxRate} onChange={(e) => setCompany({ ...company, defaultTaxRate: Number(e.target.value) })} className="h-9 text-sm" /></div>
-                <Button size="sm" disabled={settingsSaving || !access.admin} onClick={() => saveSettings("company", company)}>Save company profile</Button>
-              </div>
+                <div className="space-y-1.5"><Label className="text-xs">Default tax rate (%)</Label><Input name="defaultTaxRate" type="number" defaultValue={Number(companySetting?.defaultTaxRate ?? 0)} className="h-9 text-sm" /></div>
+                <Button type="submit" size="sm" disabled={settingsSaving || !access.admin}>Save company profile</Button>
+              </form>
             </Panel>
 
             <Panel title="Approval thresholds" description="Amounts above these values should require approval. Policy configuration, not statutory thresholds.">
-              <div className="space-y-3">
-                <div className="space-y-1.5"><Label className="text-xs">Expense approval threshold (KES)</Label><Input type="number" value={thresholds.expense} onChange={(e) => setThresholds({ ...thresholds, expense: Number(e.target.value) })} className="h-9 text-sm" /></div>
-                <div className="space-y-1.5"><Label className="text-xs">Purchase order threshold (KES)</Label><Input type="number" value={thresholds.purchaseOrder} onChange={(e) => setThresholds({ ...thresholds, purchaseOrder: Number(e.target.value) })} className="h-9 text-sm" /></div>
-                <div className="space-y-1.5"><Label className="text-xs">Invoice approval threshold (KES)</Label><Input type="number" value={thresholds.invoice} onChange={(e) => setThresholds({ ...thresholds, invoice: Number(e.target.value) })} className="h-9 text-sm" /></div>
-                <Button size="sm" disabled={settingsSaving || !access.admin} onClick={() => saveSettings("approval_thresholds", thresholds)}>Save thresholds</Button>
+              <form ref={thresholdFormRef} className="space-y-3" onSubmit={(event) => { event.preventDefault(); void saveThresholds(); }}>
+                <div className="space-y-1.5"><Label className="text-xs">Expense approval threshold (KES)</Label><Input name="expense" type="number" defaultValue={Number(thresholdSetting?.expense ?? 0)} className="h-9 text-sm" /></div>
+                <div className="space-y-1.5"><Label className="text-xs">Purchase order threshold (KES)</Label><Input name="purchaseOrder" type="number" defaultValue={Number(thresholdSetting?.purchaseOrder ?? 0)} className="h-9 text-sm" /></div>
+                <div className="space-y-1.5"><Label className="text-xs">Invoice approval threshold (KES)</Label><Input name="invoice" type="number" defaultValue={Number(thresholdSetting?.invoice ?? 0)} className="h-9 text-sm" /></div>
+                <Button type="submit" size="sm" disabled={settingsSaving || !access.admin}>Save thresholds</Button>
                 <p className="text-[10px] leading-4 text-muted-foreground">Changing thresholds affects future approval policy. Existing approvals are not retroactively altered.</p>
-              </div>
+              </form>
             </Panel>
           </div>
+          )}
 
           <Panel title="Stored configuration" description="Every workspace setting currently persisted." bodyClassName="p-0">
             <div className="divide-y divide-border">
@@ -389,7 +541,7 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="demo" className="mt-3 space-y-4">
-          <Panel className="border-[#B49A70]/40 bg-[#B49A70]/6" title="Demonstration workspace" description="Separate from live operational data.">
+          <Panel className="border-[#2F7D5F]/40 bg-[#2F7D5F]/6" title="Demonstration workspace" description="Separate from live operational data.">
             <div className="space-y-3 text-[11px] leading-5">
               <p>
                 This workspace currently contains a clearly labelled demonstration dataset spanning all modules. It exists so the system can be evaluated with realistic relationships. It is not a record of real business transactions.
@@ -458,7 +610,7 @@ export default function Admin() {
                 if (!selectedApproval) return;
                 setBusy(true);
                 try {
-                  await decide({ approvalId: selectedApproval._id, decision, reason: decisionReason.trim() || undefined });
+                  await decide({ approvalId: selectedApproval._id as never, decision, reason: decisionReason.trim() || undefined });
                   toast.success(decision === "approved" ? "Request approved" : "Request rejected");
                   setSelectedApproval(null);
                 } catch (err) {

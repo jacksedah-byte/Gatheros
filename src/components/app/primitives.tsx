@@ -149,7 +149,7 @@ export function MetricTile({
     positive: "text-emerald-700 dark:text-emerald-400",
     warning: "text-amber-700 dark:text-amber-400",
     danger: "text-red-700 dark:text-red-400",
-    accent: "text-[#76528F] dark:text-[#b79bd0]",
+    accent: "text-[#1F5F8B] dark:text-[#7EB6DF]",
   }[tone];
   return (
     <div className={cn("border border-border bg-card p-4", className)}>
@@ -181,8 +181,8 @@ export function StatusPill({
     warning: "border-amber-700/30 bg-amber-600/10 text-amber-900 dark:text-amber-400",
     danger: "border-red-700/25 bg-red-600/8 text-red-800 dark:text-red-400",
     info: "border-sky-700/20 bg-sky-600/8 text-sky-900 dark:text-sky-300",
-    purple: "border-[#76528F]/30 bg-[#76528F]/10 text-[#5c3d74] dark:text-[#c0a6d8]",
-    gold: "border-[#B49A70]/40 bg-[#B49A70]/15 text-[#6d5733] dark:text-[#d5bd96]",
+    blue: "border-[#1F5F8B]/30 bg-[#1F5F8B]/10 text-[#174B6E] dark:text-[#A8CDEA]",
+    green: "border-[#2F7D5F]/40 bg-[#2F7D5F]/15 text-[#1F5F46] dark:text-[#A8D8C4]",
   };
   return (
     <span
@@ -198,8 +198,8 @@ export function StatusPill({
         "bg-amber-500": tone === "warning",
         "bg-red-600": tone === "danger",
         "bg-sky-600": tone === "info",
-        "bg-[#76528F]": tone === "purple",
-        "bg-[#B49A70]": tone === "gold",
+        "bg-[#1F5F8B]": tone === "blue",
+        "bg-[#2F7D5F]": tone === "green",
       })} />
       {label ?? titleCase(value)}
     </span>
@@ -241,7 +241,7 @@ export function Meter({
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={cn("h-full rounded-full", {
-            "bg-[#76528F]": !tone || tone === "default",
+            "bg-[#1F5F8B]": !tone || tone === "default",
             "bg-amber-500": tone === "warning",
             "bg-red-600": tone === "danger",
           })}
@@ -416,7 +416,7 @@ export function DataTable({
       </div>
 
       {selected.length > 0 && bulkActions && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#76528F]/30 bg-[#76528F]/8 px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#1F5F8B]/30 bg-[#1F5F8B]/8 px-3 py-2 text-xs">
           <span className="font-medium">{selected.length} selected</span>
           {bulkActions(selected)}
           <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSelected([])}>
@@ -809,7 +809,7 @@ export function ActivityFeed({
       ) : (
         <ol className="space-y-3">
           {[...data.comments].map((comment) => (
-            <li key={comment._id} className="border-l-2 border-[#76528F]/40 pl-3">
+            <li key={comment._id} className="border-l-2 border-[#1F5F8B]/40 pl-3">
               <p className="text-xs font-medium">{comment.authorName ?? "Team member"} · comment</p>
               <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{comment.body}</p>
               <p className="mt-1 text-[10px] text-muted-foreground/80">{dateTime(comment.createdAt)}</p>

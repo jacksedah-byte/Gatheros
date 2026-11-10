@@ -119,7 +119,7 @@ export default function Properties() {
                 onClick={() => setSelectedId(property._id as string)}
                 className={cn(
                   "w-full border bg-card p-3 text-left transition-colors",
-                  isSelected ? "border-[#76528F] bg-[#76528F]/4" : "border-border hover:border-foreground/25",
+                  isSelected ? "border-[#1F5F8B] bg-[#1F5F8B]/4" : "border-border hover:border-foreground/25",
                 )}
               >
                 <div className="flex items-start justify-between gap-2">

@@ -315,7 +315,7 @@ export default function Finance() {
                       </div>
                       <div className="mt-1 h-2 bg-muted">
                         <div
-                          className={cn("h-full", bucket.label === "Current" ? "bg-[#76528F]" : bucket.label === "60+ days" ? "bg-red-600" : "bg-[#B49A70]")}
+                          className={cn("h-full", bucket.label === "Current" ? "bg-[#1F5F8B]" : bucket.label === "60+ days" ? "bg-red-600" : "bg-[#2F7D5F]")}
                           style={{ width: `${Math.round((bucket.total / max) * 100)}%` }}
                         />
                       </div>
@@ -349,7 +349,7 @@ export default function Finance() {
                         <span className="truncate">{budget.name as string}</span>
                         <span className={cn("tabular-nums", utilisation > 100 && "font-semibold text-red-600")}>{utilisation}%</span>
                       </div>
-                      <div className="mt-0.5 h-1 bg-muted"><div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#76528F]")} style={{ width: `${Math.min(utilisation, 100)}%` }} /></div>
+                      <div className="mt-0.5 h-1 bg-muted"><div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#1F5F8B]")} style={{ width: `${Math.min(utilisation, 100)}%` }} /></div>
                     </div>
                   );
                 })}
@@ -375,7 +375,7 @@ export default function Finance() {
               <div className="space-y-2 text-[11px]">
                 <div className="flex items-center justify-between border-b border-border pb-1.5">
                   <span>Pending approvals</span>
-                  <Link to="/admin?tab=approvals" className="font-medium text-[#76528F] hover:underline">Open queue →</Link>
+                  <Link to="/admin?tab=approvals" className="font-medium text-[#1F5F8B] hover:underline">Open queue →</Link>
                 </div>
                 <p className="text-[10px] leading-4 text-muted-foreground">
                   No user can approve a request they raised. Financial controls apply to expenses, purchase orders, invoices and contracts according to the configured approval thresholds.
@@ -469,7 +469,7 @@ export default function Finance() {
                   key={budget._id as string}
                   type="button"
                   onClick={() => setSelectedBudget(budget)}
-                  className="border border-border bg-card p-3 text-left hover:border-[#76528F]/40"
+                  className="border border-border bg-card p-3 text-left hover:border-[#1F5F8B]/40"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -484,7 +484,7 @@ export default function Finance() {
                     <div><p className="text-muted-foreground">Actual</p><p className={cn("font-medium tabular-nums", actual > Number(budget.total) && "text-red-600")}>{KES(actual, true)}</p></div>
                   </div>
                   <div className={cn("mt-2 h-1.5 bg-muted")}>
-                    <div className={cn("h-full", actual > Number(budget.total) ? "bg-red-600" : "bg-[#76528F]")} style={{ width: `${Math.min(100, Math.round((actual / Math.max(Number(budget.total), 1)) * 100))}%` }} />
+                    <div className={cn("h-full", actual > Number(budget.total) ? "bg-red-600" : "bg-[#1F5F8B]")} style={{ width: `${Math.min(100, Math.round((actual / Math.max(Number(budget.total), 1)) * 100))}%` }} />
                   </div>
                 </button>
               );

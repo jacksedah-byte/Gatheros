@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { can, capabilities, requireAccess, requireAdmin, requireViewer } from "./lib/access";
 import { logAudit } from "./lib/audit";
 import { maybeSeedDemo } from "./seed";
@@ -162,6 +162,166 @@ export const settings = query({
   },
 });
 
+const BRAND_ASSET_KEYS = {
+  logo: "logoStorageId",
+  favicon: "faviconStorageId",
+  icon: "iconStorageId",
+} as const;
+
+async function readBranding(ctx: QueryCtx) {
+  const row = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "branding"))
+    .first();
+  const value = (row?.value ?? {}) as Record<string, unknown>;
+  const companyRow = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "company"))
+    .first();
+  const company = (companyRow?.value ?? {}) as Record<string, unknown>;
+  const assetUrl = async (key: string) => {
+    const id = value[key];
+    if (typeof id !== "string") return null;
+    try {
+      return await ctx.storage.getUrl(id);
+    } catch {
+      return null;
+    }
+  };
+  return {
+    appName: typeof value.appName === "string" && value.appName.trim() ? value.appName : "GatherOS",
+    companyName:
+      typeof value.companyName === "string" && value.companyName.trim()
+        ? value.companyName
+        : typeof company.name === "string" && company.name.trim()
+          ? company.name
+          : "The Gathering & Co.",
+    tagline:
+      typeof value.tagline === "string" && value.tagline.trim()
+        ? value.tagline
+        : "Enterprise operations & event management",
+    logoUrl: await assetUrl("logoStorageId"),
+    faviconUrl: await assetUrl("faviconStorageId"),
+    iconUrl: await assetUrl("iconStorageId"),
+    updatedAt: typeof row?.updatedAt === "number" ? row.updatedAt : null,
+  };
+}
+
+/** Public identity only — no records, permissions or sensitive settings. */
+export const publicBranding = query({
+  args: {},
+  handler: async (ctx) => await readBranding(ctx),
+});
+
+export const updateBranding = mutation({
+  args: {
+    appName: v.string(),
+    companyName: v.optional(v.string()),
+    tagline: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    const appName = args.appName.trim();
+    if (!appName) throw new ConvexError("Application name is required.");
+    if (appName.length > 60) throw new ConvexError("Application name must be 60 characters or fewer.");
+    const companyName = (args.companyName ?? "The Gathering & Co.").trim();
+    const tagline = (args.tagline ?? "").trim();
+    if (companyName.length > 80) throw new ConvexError("Company name must be 80 characters or fewer.");
+    if (tagline.length > 120) throw new ConvexError("Tagline must be 120 characters or fewer.");
+
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "branding"))
+      .first();
+    const next = {
+      ...((existing?.value as Record<string, unknown> | undefined) ?? {}),
+      appName,
+      companyName,
+      tagline,
+    };
+    if (existing) {
+      await ctx.db.patch(existing._id, { value: next, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("settings", { key: "branding", value: next, updatedAt: Date.now() });
+    }
+    await logAudit(ctx, {
+      action: "branding_updated",
+      entity: "settings",
+      entityId: "branding",
+      summary: `Workspace branding updated by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return await readBranding(ctx);
+  },
+});
+
+export const generateBrandUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const setBrandAsset = mutation({
+  args: {
+    kind: v.union(v.literal("logo"), v.literal("favicon"), v.literal("icon")),
+    storageId: v.union(v.id("_storage"), v.null()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    if (args.storageId) {
+      const metadata = await ctx.db.system.get("_storage", args.storageId);
+      if (!metadata) {
+        throw new ConvexError("The uploaded image could not be found. Upload it again.");
+      }
+      if (!metadata.contentType?.startsWith("image/")) {
+        await ctx.storage.delete(args.storageId);
+        throw new ConvexError("Brand assets must be image files (SVG, PNG, JPEG or WebP).");
+      }
+      if (metadata.size > 2 * 1024 * 1024) {
+        await ctx.storage.delete(args.storageId);
+        throw new ConvexError("Brand images must be 2 MB or smaller.");
+      }
+    }
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "branding"))
+      .first();
+    const previous = (existing?.value ?? {}) as Record<string, unknown>;
+    const field = BRAND_ASSET_KEYS[args.kind];
+    const next = { ...previous };
+    if (args.storageId) next[field] = args.storageId;
+    else delete next[field];
+    if (existing) {
+      await ctx.db.patch(existing._id, { value: next, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("settings", { key: "branding", value: next, updatedAt: Date.now() });
+    }
+    const previousId = previous[field];
+    const stillReferenced =
+      previousId === args.storageId ||
+      Object.entries(next).some(([key, value]) => key !== field && value === previousId);
+    if (typeof previousId === "string" && !stillReferenced) {
+      try {
+        await ctx.storage.delete(previousId as never);
+      } catch {
+        // The previous file may already have been removed; the new brand asset is still valid.
+      }
+    }
+    await logAudit(ctx, {
+      action: args.storageId ? "branding_asset_uploaded" : "branding_asset_reset",
+      entity: "settings",
+      entityId: "branding",
+      summary: `${args.kind} ${args.storageId ? "updated" : "reset to default"} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return await readBranding(ctx);
+  },
+});
+
 const OPERATIONAL_TABLES = [
   "activities", "approvals", "assets", "auditLogs", "automationExecutions",
   "automationRules", "budgetLines", "budgets", "campaigns", "cmsEntries",
@@ -188,7 +348,8 @@ export const resetDemo = mutation({
     }
     const settings = await ctx.db.query("settings").collect();
     for (const setting of settings) {
-      if (setting.key === "company") continue;
+      // Identity and policy are workspace configuration, not demo records.
+      if (["company", "branding"].includes(setting.key)) continue;
       await ctx.db.delete(setting._id);
     }
     await maybeSeedDemo(ctx, viewer.userId);
@@ -215,7 +376,8 @@ export const clearDemo = mutation({
     }
     const settings = await ctx.db.query("settings").collect();
     for (const setting of settings) {
-      if (setting.key === "company") continue;
+      // Identity and policy are workspace configuration, not demo records.
+      if (["company", "branding"].includes(setting.key)) continue;
       await ctx.db.delete(setting._id);
     }
     await ctx.db.insert("settings", {

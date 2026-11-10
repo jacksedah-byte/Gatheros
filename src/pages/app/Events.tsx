@@ -90,9 +90,9 @@ export default function Events() {
       />
 
       {liveNow.length > 0 && (
-        <div className="border border-[#76528F]/35 bg-[#76528F]/6 p-3">
+        <div className="border border-[#1F5F8B]/35 bg-[#1F5F8B]/6 p-3">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-1.5 rounded bg-[#30203F] px-2 py-1 text-[10px] font-semibold tracking-wider text-[#F2F0EC] uppercase">
+            <span className="flex items-center gap-1.5 rounded bg-[#145C46] px-2 py-1 text-[10px] font-semibold tracking-wider text-[#F2F6F3] uppercase">
               <CircleDot className="size-3 animate-pulse" /> Live now
             </span>
             {liveNow.map((event) => (
@@ -132,7 +132,7 @@ export default function Events() {
                 <span className="flex items-center gap-1.5 whitespace-nowrap">
                   {date(row.startDate as number)}
                   {new Date(Number(row.startDate)).toDateString() === today && (
-                    <span className="rounded bg-[#76528F]/15 px-1 text-[8px] font-semibold uppercase text-[#76528F]">Today</span>
+                    <span className="rounded bg-[#1F5F8B]/15 px-1 text-[8px] font-semibold uppercase text-[#1F5F8B]">Today</span>
                   )}
                 </span>
               ),

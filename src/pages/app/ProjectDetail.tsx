@@ -283,7 +283,7 @@ export default function ProjectDetail() {
             <Panel title="Project team">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-full bg-[#30203F] text-[9px] font-semibold text-[#F2F0EC]">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-[#145C46] text-[9px] font-semibold text-[#F2F6F3]">
                     {nameFor(p.managerId).slice(0, 2).toUpperCase()}
                   </span>
                   <div>
@@ -307,13 +307,13 @@ export default function ProjectDetail() {
 
             <Panel title="Connected records">
               <div className="space-y-1.5 text-[11px]">
-                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate(`/business-development`)}>
+                <button type="button" className="flex w-full justify-between hover:text-[#1F5F8B]" onClick={() => navigate(`/business-development`)}>
                   <span>Opportunity / proposal</span><span className="text-muted-foreground">Open BD →</span>
                 </button>
-                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate("/finance")}>
+                <button type="button" className="flex w-full justify-between hover:text-[#1F5F8B]" onClick={() => navigate("/finance")}>
                   <span>Project financials</span><span className="text-muted-foreground">{financeAllowed ? `${outstandingInvoices.length} open invoices` : "Restricted"}</span>
                 </button>
-                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate("/risk")}>
+                <button type="button" className="flex w-full justify-between hover:text-[#1F5F8B]" onClick={() => navigate("/risk")}>
                   <span>Risk register</span><span className="text-muted-foreground">{openRisks.length} open</span>
                 </button>
               </div>
@@ -484,7 +484,7 @@ export default function ProjectDetail() {
                             <td className={cn("px-3 py-2 text-right tabular-nums", variance < 0 ? "text-red-600" : "")}>{KES(variance)}</td>
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-1.5">
-                                <div className="h-1 w-16 bg-muted"><div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#76528F]")} style={{ width: `${Math.min(utilisation, 100)}%` }} /></div>
+                                <div className="h-1 w-16 bg-muted"><div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#1F5F8B]")} style={{ width: `${Math.min(utilisation, 100)}%` }} /></div>
                                 <span className="text-[9px] text-muted-foreground">{utilisation}%</span>
                               </div>
                             </td>

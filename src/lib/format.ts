@@ -65,8 +65,8 @@ export const TONES = [
   "warning",
   "danger",
   "info",
-  "purple",
-  "gold",
+  "blue",
+  "green",
 ] as const;
 export type Tone = (typeof TONES)[number];
 
@@ -125,7 +125,7 @@ const STATUS_TONES: Record<string, Tone> = {
   confidential: "warning",
   standard: "neutral",
   cash: "info",
-  in_kind: "purple",
+  in_kind: "blue",
   open: "warning",
   mitigated: "info",
   upcoming: "info",
