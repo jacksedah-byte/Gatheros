@@ -30,6 +30,7 @@ export const MODULES = [
   "calendar",
   "assistant",
   "notifications",
+  "portals",
   "admin",
 ] as const;
 
@@ -59,7 +60,7 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
       "overview", "bd", "crm", "projects", "events", "properties", "procurement",
       "suppliers", "talent", "sponsors", "partners", "guests", "marketing",
       "people", "assets", "contracts", "risk", "mne", "knowledge", "cms",
-      "reports", "calendar", "assistant",
+      "reports", "calendar", "assistant", "portals",
     ],
     admin: false,
     label: "Operations Manager",
@@ -78,9 +79,9 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     read: [
       "overview", "bd", "crm", "projects", "events", "sponsors", "partners",
       "contracts", "reports", "calendar", "knowledge", "assistant", "marketing",
-      "finance",
+      "finance", "portals",
     ],
-    write: ["bd", "crm", "sponsors", "partners", "calendar", "knowledge"],
+    write: ["bd", "crm", "sponsors", "partners", "calendar", "knowledge", "portals"],
     admin: false,
     label: "Business Development Manager",
   },
@@ -88,11 +89,11 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     read: [
       "overview", "projects", "events", "talent", "suppliers", "properties",
       "contracts", "risk", "knowledge", "guests", "reports", "people",
-      "calendar", "assistant", "procurement",
+      "calendar", "assistant", "procurement", "portals",
     ],
     write: [
       "projects", "events", "talent", "risk", "knowledge", "guests",
-      "calendar", "procurement", "assets",
+      "calendar", "procurement", "assets", "portals",
     ],
     admin: false,
     label: "Project Manager",
@@ -101,7 +102,7 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     read: [
       "overview", "events", "properties", "projects", "talent", "suppliers",
       "guests", "assets", "risk", "knowledge", "marketing", "calendar",
-      "reports", "assistant",
+      "reports", "assistant", "portals",
     ],
     write: [
       "events", "properties", "talent", "guests", "assets", "risk",
@@ -141,8 +142,9 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     read: [
       "overview", "procurement", "suppliers", "finance", "projects", "events",
       "assets", "contracts", "reports", "calendar", "knowledge", "assistant",
+      "portals",
     ],
-    write: ["procurement", "suppliers", "assets", "calendar"],
+    write: ["procurement", "suppliers", "assets", "calendar", "portals"],
     admin: false,
     label: "Procurement Officer",
   },
@@ -159,7 +161,7 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     label: "External Collaborator",
   },
   reviewer: {
-    read: ALL.filter((m) => m !== "admin"),
+    read: ALL.filter((m) => m !== "admin" && m !== "portals"),
     write: [],
     admin: false,
     label: "Read-only Reviewer",

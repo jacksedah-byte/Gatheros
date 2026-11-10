@@ -1,4 +1,4 @@
-import { EmptyState, PageHeader, StatusPill } from "@/components/app/primitives";
+import { EmptyState, PageHeader, Panel, StatusPill } from "@/components/app/primitives";
 import { AccessPanel } from "@/components/controls/AccessPanel";
 import { CommunicationsPanel } from "@/components/controls/CommunicationsPanel";
 import { DataPanel } from "@/components/controls/DataPanel";
@@ -6,9 +6,10 @@ import { DocumentsPanel } from "@/components/controls/DocumentsPanel";
 import { WorkflowPanel } from "@/components/controls/WorkflowPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/convex/_generated/api";
+import { cn } from "@/lib/utils";
 import { useQuery } from "convex/react";
-import { Database, FileSignature, GitBranch, Mail, ShieldCheck } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { ArrowUpRight, Database, FileSignature, Gauge, GitBranch, Link2, Mail, ShieldCheck } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
 
 const TABS = ["access", "workflow", "communications", "documents", "data"] as const;
 
@@ -136,6 +137,63 @@ export default function Controls() {
           <DataPanel canManage={access.admin} />
         </TabsContent>
       </Tabs>
+
+      <Panel
+        title="The operating layers"
+        description="GatherOS is being delivered in three connected layers. The trust layer protects the record; the collaboration layer opens it safely; the decision layer turns it into a forward view."
+      >
+        <div className="grid gap-2 md:grid-cols-3">
+          {[
+            {
+              phase: "Phase one",
+              title: "Trust layer",
+              description: "Scoped access, approvals, communications, signing and data controls.",
+              href: "/controls",
+              icon: ShieldCheck,
+              current: true,
+            },
+            {
+              phase: "Phase two",
+              title: "Collaboration layer",
+              description: "Secure client and supplier portals plus offline-ready event check-in.",
+              href: "/portals",
+              icon: Link2,
+              current: false,
+            },
+            {
+              phase: "Phase three",
+              title: "Decision layer",
+              description: "Cash forecast, saved scenarios, decision signals and board packs.",
+              href: "/intelligence",
+              icon: Gauge,
+              current: false,
+            },
+          ].map((layer) => {
+            const Icon = layer.icon;
+            return (
+              <Link
+                key={layer.phase}
+                to={layer.href}
+                className={cn(
+                  "group rounded-xl border px-3 py-3 transition-colors",
+                  layer.current
+                    ? "border-[#0B6B4F]/25 bg-[#0B6B4F]/5"
+                    : "border-border bg-card hover:border-[#155F8D]/30 hover:bg-[#155F8D]/[0.035]",
+                )}
+              >
+                <div className="flex items-center gap-1.5">
+                  <Icon className="size-3.5 text-[#0B6B4F] dark:text-[#8CE6C3]" />
+                  <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{layer.phase}</p>
+                  {layer.current && <span className="rounded-full bg-[#0B6B4F]/10 px-1.5 py-0.5 text-[9px] font-semibold text-[#0B6B4F] dark:text-[#8CE6C3]">Live</span>}
+                  <ArrowUpRight className="ml-auto size-3 text-muted-foreground/30 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </div>
+                <p className="mt-1.5 text-[12px] font-semibold">{layer.title}</p>
+                <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">{layer.description}</p>
+              </Link>
+            );
+          })}
+        </div>
+      </Panel>
     </div>
   );
 }

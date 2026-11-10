@@ -30,7 +30,7 @@ export default function Procurement() {
   const update = useMutation(api.records.update);
   const createPO = useMutation(api.workflows.createPOFromRequest);
 
-  const [poRequest, setPoRequest] = useState<Record<string, any> | null>(null);
+  const [poRequest, setPoRequest] = useState<{ _id: string; ref?: string; estimatedCost?: number } | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const projectOptions = (projects ?? []).map((p) => ({ value: p._id as string, label: `${p.code} · ${p.name}` }));
   const eventOptions = (events ?? []).map((e) => ({ value: e._id as string, label: e.title as string }));
@@ -112,7 +112,7 @@ export default function Procurement() {
                 <p className="text-[11px] text-muted-foreground">Raise a purchase order from the selected supplier quotation. Approval is requested automatically.</p>
                 <div className="flex flex-wrap gap-2">
                   {canWrite && !["ordered", "delivered", "paid"].includes(String(row.status)) && (
-                    <Button size="sm" className="gap-1.5" onClick={() => setPoRequest(row)}>
+                    <Button size="sm" className="gap-1.5" onClick={() => setPoRequest(row as never)}>
                       <ShoppingCart className="size-3.5" /> Create purchase order
                     </Button>
                   )}
@@ -153,6 +153,19 @@ export default function Procurement() {
               { key: "issueDate", header: "Issued", hideOnMobile: true, render: (row) => date(row.issueDate as number) },
               { key: "deliveryDate", header: "Delivery", hideOnMobile: true, render: (row) => date(row.deliveryDate as number) },
               { key: "status", header: "Status", render: (row) => <StatusPill value={row.status as string} /> },
+              {
+                key: "supplierResponse",
+                header: "Supplier",
+                hideOnMobile: true,
+                render: (row) =>
+                  row.supplierResponse === "confirmed" ? (
+                    <StatusPill value="confirmed" label="Confirmed" />
+                  ) : row.supplierResponse === "issue" ? (
+                    <StatusPill value="overdue" label="Issue flagged" />
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">Awaiting</span>
+                  ),
+              },
             ]}
           />
         </TabsContent>
@@ -219,7 +232,7 @@ export default function Procurement() {
         onSubmit={async (values) => {
           if (!poRequest) return;
           try {
-            await createPO({ requestId: poRequest._id, supplierId: values.supplierId, amount: Number(values.amount) });
+            await createPO({ requestId: poRequest._id as never, supplierId: values.supplierId, amount: Number(values.amount) });
             toast.success("Purchase order created and sent for approval");
             setPoRequest(null);
           } catch (err) {

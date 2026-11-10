@@ -569,6 +569,10 @@ const schema = defineSchema(
       status: v.string(),
       deliveryDate: optionalNumber,
       invoiceId: v.optional(v.id("invoices")),
+      supplierResponse: optionalText,
+      supplierResponseNote: optionalText,
+      supplierRespondedAt: optionalNumber,
+      supplierRespondedBy: optionalText,
       notes: optionalText,
       createdBy: optionalId,
       createdAt: v.number(),
@@ -1286,6 +1290,59 @@ const schema = defineSchema(
       .index("by_token", ["token"])
       .index("by_document", ["documentId"])
       .index("by_status", ["status"]),
+
+    portalLinks: defineTable({
+      token: v.string(),
+      kind: v.string(), // client | supplier
+      label: v.string(),
+      audienceName: optionalText,
+      audienceEmail: optionalText,
+      organisationId: v.optional(v.id("organisations")),
+      projectId: v.optional(v.id("projects")),
+      eventId: v.optional(v.id("events")),
+      supplierId: v.optional(v.id("suppliers")),
+      sections: v.array(v.string()),
+      status: v.string(), // active | revoked
+      expiresAt: v.number(),
+      viewCount: v.number(),
+      lastViewedAt: optionalNumber,
+      createdBy: optionalId,
+      createdAt: v.number(),
+      revokedAt: optionalNumber,
+      revokedBy: optionalId,
+    })
+      .index("by_token", ["token"])
+      .index("by_status", ["status"])
+      .index("by_org", ["organisationId"])
+      .index("by_project", ["projectId"])
+      .index("by_supplier", ["supplierId"]),
+
+    portalMessages: defineTable({
+      linkId: v.id("portalLinks"),
+      authorType: v.string(), // internal | external
+      authorName: v.string(),
+      body: v.string(),
+      createdAt: v.number(),
+    }).index("by_link", ["linkId"]),
+
+    portalAccessLogs: defineTable({
+      linkId: v.id("portalLinks"),
+      action: v.string(),
+      detail: optionalText,
+      createdAt: v.number(),
+    }).index("by_link", ["linkId"]),
+
+    scenarios: defineTable({
+      name: v.string(),
+      description: optionalText,
+      revenueChangePct: v.number(),
+      costChangePct: v.number(),
+      delayWeeks: v.number(),
+      hiringCount: v.number(),
+      createdBy: optionalId,
+      createdAt: v.number(),
+      updatedAt: v.number(),
+    }),
 
     recordVersions: defineTable({
       entity: v.string(),

@@ -2,7 +2,7 @@ import { FormDialog, StatusPill, type FormField } from "@/components/app/primiti
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
-import { date, dateTime, num, titleCase } from "@/lib/format";
+import { date, dateTime, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import {
@@ -12,11 +12,13 @@ import {
   Clock,
   Megaphone,
   RadioTower,
+  RefreshCw,
   ScanLine,
   ShieldAlert,
   Users,
+  WifiOff,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
@@ -25,10 +27,22 @@ const toMinutes = (time: string) => {
   return (h || 0) * 60 + (m || 0);
 };
 
+const isNetworkFailure = (error: unknown) => {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  return (
+    !navigator.onLine ||
+    message.includes("fetch") ||
+    message.includes("network") ||
+    message.includes("connection") ||
+    message.includes("timed out") ||
+    message.includes("offline")
+  );
+};
+
 export default function EventLive() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [search, setSearch] = useState("");
   const [incidentOpen, setIncidentOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -46,7 +60,6 @@ export default function EventLive() {
   const registrations = useQuery(api.records.list, id && guestsAllowed ? { entity: "registrations", filters: [{ field: "eventId", value: id }] } : "skip");
   const tasks = useQuery(api.records.list, id ? { entity: "tasks", filters: [{ field: "eventId", value: id }] } : "skip");
   const eventSpeakers = useQuery(api.records.list, id && talentAllowed ? { entity: "eventSpeakers", filters: [{ field: "eventId", value: id }] } : "skip");
-  const speakers = useQuery(api.records.list, talentAllowed ? { entity: "speakers" } : "skip");
   const incidents = useQuery(api.records.list, id && riskAllowed ? { entity: "incidents", filters: [{ field: "eventId", value: id }] } : "skip");
   const purchaseOrders = useQuery(api.records.list, id && procurementAllowed ? { entity: "purchaseOrders", filters: [{ field: "eventId", value: id }] } : "skip");
   const directory = useQuery(api.admin.directory);
@@ -56,6 +69,79 @@ export default function EventLive() {
   const checkIn = useMutation(api.workflows.checkIn);
   const create = useMutation(api.records.create);
   const addComment = useMutation(api.records.addComment);
+
+  const queueKey = id ? `gatheros:checkin-queue:${id}` : "";
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const [syncing, setSyncing] = useState(false);
+  const [queued, setQueued] = useState<{ id: string; name: string }[]>(() => {
+    if (!queueKey) return [];
+    try {
+      const stored = localStorage.getItem(queueKey);
+      const parsed = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const queueCheckIn = (guest: { _id: unknown; guestName: unknown }) => {
+    const entry = { id: String(guest._id), name: String(guest.guestName) };
+    setQueued((current) => (current.some((item) => item.id === entry.id) ? current : [...current, entry]));
+  };
+
+  const syncQueued = useCallback(async () => {
+    if (!navigator.onLine || syncing || queued.length === 0) return;
+    setSyncing(true);
+    const remaining: typeof queued = [];
+    let synced = 0;
+    let blocked = false;
+    for (const guest of queued) {
+      if (blocked) {
+        remaining.push(guest);
+        continue;
+      }
+      try {
+        await checkIn({ registrationId: guest.id as never });
+        synced += 1;
+      } catch (error) {
+        if (error instanceof Error && error.message.toLowerCase().includes("already")) {
+          synced += 1;
+          continue;
+        }
+        if (isNetworkFailure(error)) {
+          blocked = true;
+          remaining.push(guest);
+          continue;
+        }
+        remaining.push(guest);
+      }
+    }
+    setQueued(remaining);
+    setSyncing(false);
+    if (synced > 0) toast.success(`${synced} queued check-in${synced === 1 ? "" : "s"} synced`);
+    if (remaining.length > 0 && !blocked) {
+      toast.error(`${remaining.length} check-in${remaining.length === 1 ? "" : "s"} could not be synced`);
+    }
+  }, [checkIn, queued, syncing]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setOnline(true);
+      window.setTimeout(() => void syncQueued(), 250);
+    };
+    const handleOffline = () => setOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [syncQueued]);
+
+  useEffect(() => {
+    if (!queueKey) return;
+    localStorage.setItem(queueKey, JSON.stringify(queued));
+  }, [queued, queueKey]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -80,7 +166,6 @@ export default function EventLive() {
   const countdown = `${String(Math.floor(diff / 3_600_000)).padStart(2, "0")}:${String(Math.floor((diff % 3_600_000) / 60_000)).padStart(2, "0")}:${String(Math.floor((diff % 60_000) / 1000)).padStart(2, "0")}`;
 
   const peopleName = (userId: unknown) => (directory ?? []).find((u) => u._id === userId)?.name ?? "Unassigned";
-  const speakerName = (speakerId: unknown) => (speakers ?? []).find((s) => s._id === speakerId)?.name ?? "Speaker";
   const venueName = (lookups?.venues ?? []).find((v) => v._id === event?.venueId)?.name ?? "Venue not set";
 
   const confirmed = (eventSpeakers ?? []).filter((s) => s.status === "confirmed").length;
@@ -266,6 +351,34 @@ export default function EventLive() {
                   <span className="text-[11px] text-[#7FA396]">{checkedIn} checked in</span>
                 </div>
                 <div className="p-2">
+                  <div
+                    className={cn(
+                      "mb-2 flex flex-wrap items-center gap-2 rounded border px-2 py-1.5 text-[10.5px]",
+                      online
+                        ? "border-[#2F7D5F]/30 bg-[#2F7D5F]/5 text-[#A8D8C4]"
+                        : "border-amber-500/30 bg-amber-500/5 text-amber-200",
+                    )}
+                  >
+                    {online ? <CheckCircle2 className="size-3" /> : <WifiOff className="size-3" />}
+                    <span>
+                      {queued.length > 0
+                        ? `${queued.length} check-in${queued.length === 1 ? "" : "s"} saved on this device`
+                        : online
+                          ? "Online · check-ins save immediately"
+                          : "Offline · check-ins will queue on this device"}
+                    </span>
+                    {queued.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={!online || syncing}
+                        onClick={() => void syncQueued()}
+                        className="ml-auto flex items-center gap-1 rounded border border-current/20 px-1.5 py-0.5 font-medium hover:bg-white/5 disabled:opacity-40"
+                      >
+                        <RefreshCw className={cn("size-2.5", syncing && "animate-spin")} />
+                        {syncing ? "Syncing…" : "Sync now"}
+                      </button>
+                    )}
+                  </div>
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -279,6 +392,8 @@ export default function EventLive() {
                         <span className="hidden text-[11px] text-[#7FA396] sm:inline">{guest.ticketCategory as string ?? "—"}</span>
                         {guest.checkInAt ? (
                           <span className="flex items-center gap-1 text-[11px] text-[#8FCFB4]"><CheckCircle2 className="size-3" /> {new Date(Number(guest.checkInAt)).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}</span>
+                        ) : queued.some((item) => item.id === String(guest._id)) ? (
+                          <span className="flex items-center gap-1 text-[11px] text-amber-300"><Clock className="size-3" /> Queued</span>
                         ) : canCheckIn ? (
                           <Button
                             size="sm"
@@ -288,7 +403,12 @@ export default function EventLive() {
                                 await checkIn({ registrationId: guest._id });
                                 toast.success(`${guest.guestName} checked in`);
                               } catch (err) {
-                                toast.error(err instanceof Error ? err.message : "Check-in failed");
+                                if (isNetworkFailure(err)) {
+                                  queueCheckIn(guest);
+                                  toast.success(`${guest.guestName} saved offline · sync when connected`);
+                                } else {
+                                  toast.error(err instanceof Error ? err.message : "Check-in failed");
+                                }
                               }
                             }}
                           >

@@ -43,6 +43,9 @@ const Reports = lazy(() => import("./pages/app/Reports.tsx"));
 const Assistant = lazy(() => import("./pages/app/Assistant.tsx"));
 const Admin = lazy(() => import("./pages/app/Admin.tsx"));
 const Controls = lazy(() => import("./pages/app/Controls.tsx"));
+const Portals = lazy(() => import("./pages/app/Portals.tsx"));
+const Intelligence = lazy(() => import("./pages/app/Intelligence.tsx"));
+const Portal = lazy(() => import("./pages/Portal.tsx"));
 const SignDocument = lazy(() => import("./pages/SignDocument.tsx"));
 const Notifications = lazy(() => import("./pages/app/Notifications.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
@@ -169,6 +172,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/" element={<Landing />} />
               <Route path="/auth" element={<AuthPage redirectAfterAuth="/dashboard" />} />
               <Route path="/sign/:token" element={<SignDocument />} />
+              <Route path="/portal/:token" element={<Portal />} />
               <Route
                 element={
                   <RequireAuth
@@ -208,6 +212,8 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/assistant" element={<Assistant />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/controls" element={<Controls />} />
+                <Route path="/portals" element={<Portals />} />
+                <Route path="/intelligence" element={<Intelligence />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/app" element={<Navigate to="/dashboard" replace />} />
               </Route>
