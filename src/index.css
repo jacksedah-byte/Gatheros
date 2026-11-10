@@ -1,0 +1,167 @@
+/* DO NOT CHANGE */
+@import "tailwindcss";
+@import "tw-animate-css";
+@custom-variant dark (&:is(.dark *));
+
+/* DO NOT CHANGE */
+@theme inline {
+  --font-sans: "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* The Gathering & Co. — GatherOS design tokens */
+:root {
+  --radius: 0.375rem;
+  --background: #f4f2ed;
+  --foreground: #17161a;
+  --card: #fbfaf7;
+  --card-foreground: #17161a;
+  --popover: #fbfaf7;
+  --popover-foreground: #17161a;
+  --primary: #30203f;
+  --primary-foreground: #f7f4ee;
+  --secondary: #eae5dc;
+  --secondary-foreground: #201d24;
+  --muted: #ece8e1;
+  --muted-foreground: #6d6861;
+  --accent: #b49a70;
+  --accent-foreground: #211a10;
+  --destructive: #a83226;
+  --border: #dbd5cb;
+  --input: #d3cdc2;
+  --ring: #76528f;
+  --chart-1: #76528f;
+  --chart-2: #b49a70;
+  --chart-3: #4f6f64;
+  --chart-4: #3b3b4f;
+  --chart-5: #a6603f;
+  --sidebar: #101010;
+  --sidebar-foreground: #e8e3da;
+  --sidebar-primary: #b49a70;
+  --sidebar-primary-foreground: #14110c;
+  --sidebar-accent: #221c29;
+  --sidebar-accent-foreground: #f4f0e8;
+  --sidebar-border: #2a2a2a;
+  --sidebar-ring: #76528f;
+}
+
+.dark {
+  --background: #101010;
+  --foreground: #f2f0ec;
+  --card: #191919;
+  --card-foreground: #f2f0ec;
+  --popover: #1c1c1c;
+  --popover-foreground: #f2f0ec;
+  --primary: #9c7bb8;
+  --primary-foreground: #14101a;
+  --secondary: #242424;
+  --secondary-foreground: #f2f0ec;
+  --muted: #202020;
+  --muted-foreground: #a6a29f;
+  --accent: #b49a70;
+  --accent-foreground: #14110c;
+  --destructive: #d16555;
+  --border: #2c2c2c;
+  --input: #333333;
+  --ring: #76528f;
+  --chart-1: #a887c2;
+  --chart-2: #c3aa81;
+  --chart-3: #7fa595;
+  --chart-4: #8a8ab0;
+  --chart-5: #c47f5c;
+  --sidebar: #0b0b0b;
+  --sidebar-foreground: #dedad2;
+  --sidebar-primary: #b49a70;
+  --sidebar-primary-foreground: #14110c;
+  --sidebar-accent: #221c29;
+  --sidebar-accent-foreground: #f7f4ee;
+  --sidebar-border: #262626;
+  --sidebar-ring: #76528f;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    font-size: 14px;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  button:not([disabled]),
+  [role="button"]:not([disabled]) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--ring) 35%, transparent);
+  }
+}
+
+@layer utilities {
+  .label-eyebrow {
+    font-family: var(--font-display);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .hairline-top {
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 8%, transparent);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+}

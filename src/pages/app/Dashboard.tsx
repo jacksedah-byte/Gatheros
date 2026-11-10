@@ -1,0 +1,500 @@
+import { MetricTile, PageHeader, Panel, StatusPill, SummaryStrip } from "@/components/app/primitives";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { api } from "@/convex/_generated/api";
+import { date, dueLabel, KES, num, titleCase } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { useQuery } from "convex/react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  CalendarDays,
+  CircleDollarSign,
+  Clock,
+  LayoutGrid,
+  Settings2,
+  TrendingUp,
+} from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+const WIDGETS = [
+  { key: "metrics", label: "Headline measures" },
+  { key: "revenue", label: "Revenue and expenditure" },
+  { key: "alerts", label: "Executive alerts" },
+  { key: "events", label: "Upcoming delivery" },
+  { key: "tasks", label: "Overdue work" },
+  { key: "pipeline", label: "Sales pipeline" },
+  { key: "ageing", label: "Receivables ageing" },
+  { key: "budgets", label: "Budget performance" },
+  { key: "production", label: "Event production status" },
+];
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const data = useQuery(api.overview.executive);
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("gatheros:dashboard-hidden") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  const show = (key: string) => !hidden.includes(key);
+  const toggle = (key: string) => {
+    const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+    setHidden(next);
+    localStorage.setItem("gatheros:dashboard-hidden", JSON.stringify(next));
+  };
+
+  if (!data) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="Company overview" eyebrow="Executive overview" description="Loading live company records…" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-24 animate-pulse border border-border bg-muted/40" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const m = data.metrics as Record<string, number | null>;
+  const finance = data.permissions.finance;
+  const bd = data.permissions.bd;
+  const revenueSeries = data.revenueSeries as { month: string; revenue: number; expenditure: number }[];
+  const ageing = data.ageing as { bucket: string; amount: number }[];
+  const pipeline = data.pipeline as { stage: string; count: number; value: number }[];
+  const budgets = data.budgetVsActual as { name: string; budget: number; actual: number; committed: number }[];
+  const production = Object.entries(data.eventStageCounts as unknown as Record<string, number>).map(([stage, count]) => ({ stage, count }));
+  const alerts = data.alerts as { id: string; severity: string; title: string; detail: string; href: string; kind: string }[];
+  const deliveries = data.upcomingDeliveries as { _id: string; title: string; startDate: number; stage: string; status: string; expectedAttendance?: number }[];
+  const attention = data.attentionTasks as { _id: string; title: string; dueDate?: number; priority: string; projectId?: string; eventId?: string; status: string }[];
+
+  const alertTone = (severity: string) =>
+    severity === "critical" ? "bg-red-600" : severity === "high" ? "bg-amber-500" : "bg-[#B49A70]";
+
+  const pieData = [
+    { name: "On track", value: data.statusDistribution.filter((s) => s.status === "active").length },
+    { name: "Completed", value: data.statusDistribution.filter((s) => s.status === "completed").length },
+    { name: "Planning", value: data.statusDistribution.filter((s) => s.status === "planning").length },
+    { name: "On hold", value: data.statusDistribution.filter((s) => s.status === "on hold").length },
+  ].filter((d) => d.value > 0);
+  const pieColours = ["#76528F", "#4F6F64", "#B49A70", "#A6603F"];
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Executive overview · The Gathering & Co."
+        title="Company operating picture"
+        description="A live view of delivery, commercial exposure and the decisions that need attention. Every figure is derived from current records; demonstration data is labelled in the header."
+        actions={
+          <>
+            <span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex">
+              <Clock className="size-3" /> Updated {date(data.generatedAt, "d MMM, HH:mm")}
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Settings2 className="size-3.5" /> Customise
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>Dashboard widgets</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {WIDGETS.map((widget) => (
+                  <DropdownMenuCheckboxItem
+                    key={widget.key}
+                    checked={!hidden.includes(widget.key)}
+                    onCheckedChange={() => toggle(widget.key)}
+                  >
+                    {widget.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={hidden.length === 0}
+                  onCheckedChange={() => {
+                    setHidden([]);
+                    localStorage.setItem("gatheros:dashboard-hidden", "[]");
+                  }}
+                >
+                  Show all widgets
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button size="sm" className="gap-1.5" onClick={() => navigate("/reports")}>
+              <BarChart3 className="size-3.5" /> Open reports
+            </Button>
+          </>
+        }
+      />
+
+      {show("metrics") && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricTile
+            label="Active projects"
+            value={num(m.activeProjects)}
+            detail={`${num(m.completedProjects)} completed · ${num(data.statusDistribution.reduce((s, v) => s + v.count, 0))} total`}
+            icon={<LayoutGrid className="size-4" />}
+          />
+          <MetricTile
+            label="Upcoming events"
+            value={num(m.upcomingEvents)}
+            detail={`${num(m.registrationsCheckedIn)} of ${num(m.registrationsTotal)} recorded guests checked in`}
+            icon={<CalendarDays className="size-4" />}
+          />
+          {bd && (
+            <MetricTile
+              label="Weighted pipeline"
+              value={KES(m.weightedPipeline, true)}
+              detail={`${KES(m.pipelineValue, true)} open opportunity value · ${num(m.openOpportunities)} opportunities`}
+              tone="accent"
+              icon={<TrendingUp className="size-4" />}
+            />
+          )}
+          {finance ? (
+            <MetricTile
+              label="Outstanding receivables"
+              value={KES(m.outstandingReceivables, true)}
+              detail={`${KES(m.overdueReceivables, true)} past due`}
+              tone={(m.overdueReceivables ?? 0) > 0 ? "warning" : "neutral"}
+              icon={<CircleDollarSign className="size-4" />}
+            />
+          ) : (
+            <MetricTile
+              label="Overdue tasks"
+              value={num(m.overdueTasks)}
+              detail="Open work past its recorded due date"
+              tone={(m.overdueTasks ?? 0) > 0 ? "danger" : "positive"}
+              icon={<Clock className="size-4" />}
+            />
+          )}
+          {finance && (
+            <MetricTile
+              label="Net recorded cash movement"
+              value={KES(m.netCashMovement, true)}
+              detail="Confirmed receipts less approved expenditure — not a bank balance"
+              tone={(m.netCashMovement ?? 0) < 0 ? "danger" : "positive"}
+            />
+          )}
+          <MetricTile
+            label="Overdue tasks"
+            value={num(m.overdueTasks)}
+            detail={`${num(m.majorRisks)} high-score risks open`}
+            tone={(m.overdueTasks ?? 0) > 0 ? "danger" : "positive"}
+            icon={<Clock className="size-4" />}
+          />
+          <MetricTile
+            label="Approvals pending"
+            value={finance ? num(m.pendingApprovals) : "—"}
+            detail={finance ? "Approval queue requires a decision" : "Not visible to your role"}
+            tone={(m.pendingApprovals ?? 0) > 0 ? "warning" : "neutral"}
+            icon={<AlertTriangle className="size-4" />}
+          />
+          <MetricTile
+            label="Sponsorship secured"
+            value={finance ? KES(m.sponsorshipRevenue, true) : "—"}
+            detail={finance ? `${KES(m.sponsorshipCashReceived, true)} recorded as received (cash only)` : `${num(m.activeSponsors)} active sponsors`}
+            tone="accent"
+          />
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        {show("revenue") && finance && (
+          <Panel
+            className="lg:col-span-8"
+            title="Revenue and expenditure"
+            description="Rolling six months, invoiced value and approved expenditure. Not a statutory P&L."
+            actions={<StatusPill value="issued" label="Actual records" />}
+          >
+            {revenueSeries.every((r) => r.revenue === 0 && r.expenditure === 0) ? (
+              <p className="py-12 text-center text-xs text-muted-foreground">No financial activity in the period.</p>
+            ) : (
+              <div className="h-[260px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={revenueSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="rgba(128,128,128,0.18)" />
+                    <XAxis dataKey="month" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tick={{ fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v: number) => `${Math.round(v / 1_000_000)}M`}
+                      width={34}
+                    />
+                    <Tooltip
+                      formatter={(value: number) => KES(value)}
+                      contentStyle={{ fontSize: 11, borderRadius: 4, border: "1px solid rgba(128,128,128,0.25)", background: "var(--card)", color: "var(--foreground)" }}
+                    />
+                    <Bar dataKey="revenue" name="Revenue invoiced" fill="#76528F" radius={[2, 2, 0, 0]} maxBarSize={26} />
+                    <Bar dataKey="expenditure" name="Approved expenditure" fill="#B49A70" radius={[2, 2, 0, 0]} maxBarSize={26} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <div className="mt-2 flex items-center gap-4 text-[10px] text-muted-foreground">
+              <span className="flex items-center gap-1.5"><span className="size-2 bg-[#76528F]" /> Invoiced revenue</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 bg-[#B49A70]" /> Approved expenditure</span>
+            </div>
+          </Panel>
+        )}
+
+        {show("alerts") && (
+          <Panel
+            className={cn("lg:col-span-4", !finance && "lg:col-span-6")}
+            title="Executive alerts"
+            description="Items requiring attention, derived from current record state."
+            actions={<span className="text-[11px] text-muted-foreground">{alerts.length} open</span>}
+            bodyClassName="p-0"
+          >
+            {alerts.length === 0 ? (
+              <p className="px-4 py-12 text-center text-xs text-muted-foreground">No executive alerts. All recorded controls are clear.</p>
+            ) : (
+              <div className="max-h-[312px] divide-y divide-border overflow-y-auto">
+                {alerts.map((alert) => (
+                  <Link key={alert.id} to={alert.href} className="flex gap-2.5 px-4 py-2.5 hover:bg-muted/50">
+                    <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", alertTone(alert.severity))} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-xs font-medium">{alert.title}</span>
+                        <span className="ml-auto shrink-0 text-[9px] uppercase tracking-wide text-muted-foreground">{alert.kind}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{alert.detail}</span>
+                    </span>
+                    <ArrowUpRight className="mt-0.5 size-3 shrink-0 text-muted-foreground/50" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
+
+        {show("events") && (
+          <Panel
+            className="lg:col-span-7"
+            title="Upcoming delivery"
+            description="Next events by start date with recorded lifecycle stage."
+            actions={<Link to="/events" className="text-[11px] text-muted-foreground hover:text-foreground">All events →</Link>}
+            bodyClassName="p-0"
+          >
+            <div className="divide-y divide-border">
+              {deliveries.map((event) => (
+                <Link key={event._id} to={`/events/${event._id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50">
+                  <div className="w-12 shrink-0">
+                    <p className="font-display text-sm font-semibold">{date(event.startDate, "d")}</p>
+                    <p className="text-[9px] uppercase text-muted-foreground">{date(event.startDate, "MMM yy")}</p>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-medium">{event.title}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {event.expectedAttendance ? `${num(event.expectedAttendance)} expected · ` : ""}
+                      {titleCase(event.stage)}
+                    </p>
+                  </div>
+                  <StatusPill value={event.status} />
+                  <ArrowRight className="size-3 text-muted-foreground/40" />
+                </Link>
+              ))}
+              {deliveries.length === 0 && (
+                <p className="px-4 py-10 text-center text-xs text-muted-foreground">No upcoming events recorded.</p>
+              )}
+            </div>
+          </Panel>
+        )}
+
+        {show("tasks") && (
+          <Panel
+            className="lg:col-span-5"
+            title="Work requiring attention"
+            description="Overdue tasks from projects and events."
+            bodyClassName="p-0"
+          >
+            <div className="divide-y divide-border">
+              {attention.map((task) => (
+                <Link
+                  key={task._id}
+                  to={task.eventId ? `/events/${task.eventId}` : task.projectId ? `/projects/${task.projectId}` : "/projects"}
+                  className="flex items-start gap-2 px-4 py-2.5 hover:bg-muted/50"
+                >
+                  <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", task.priority === "high" ? "bg-red-600" : "bg-amber-500")} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium">{task.title}</span>
+                    <span className="text-[10px] text-muted-foreground">Due {dueLabel(task.dueDate)} · {titleCase(task.status)}</span>
+                  </span>
+                </Link>
+              ))}
+              {attention.length === 0 && (
+                <p className="px-4 py-10 text-center text-xs text-muted-foreground">No overdue tasks. Delivery is on top of recorded deadlines.</p>
+              )}
+            </div>
+          </Panel>
+        )}
+
+        {show("pipeline") && bd && (
+          <Panel
+            className="lg:col-span-5"
+            title="Opportunity pipeline"
+            description="Open value by recorded stage."
+            actions={<Link to="/business-development" className="text-[11px] text-muted-foreground hover:text-foreground">Open pipeline →</Link>}
+            bodyClassName="p-0"
+          >
+            <div className="divide-y divide-border">
+              {pipeline.filter((p) => p.count > 0).map((stage) => (
+                <div key={stage.stage} className="flex items-center gap-3 px-4 py-2">
+                  <span className="w-32 truncate text-[11px] capitalize">{stage.stage}</span>
+                  <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{stage.count}</span>
+                  <span className="w-20 text-right text-[11px] tabular-nums">{KES(stage.value, true)}</span>
+                </div>
+              ))}
+              {pipeline.every((p) => p.count === 0) && (
+                <p className="px-4 py-10 text-center text-xs text-muted-foreground">No opportunities recorded.</p>
+              )}
+            </div>
+          </Panel>
+        )}
+
+        {show("ageing") && finance && (
+          <Panel
+            className="lg:col-span-4"
+            title="Receivables ageing"
+            description="Outstanding balances by days past due."
+            actions={<Link to="/finance?tab=receivables" className="text-[11px] text-muted-foreground hover:text-foreground">Receivables →</Link>}
+          >
+            <div className="space-y-3">
+              {ageing.map((bucket) => {
+                const max = Math.max(...ageing.map((a) => a.amount), 1);
+                const width = Math.round((bucket.amount / max) * 100);
+                return (
+                  <div key={bucket.bucket}>
+                    <div className="flex items-baseline justify-between text-[11px]">
+                      <span>{bucket.bucket}</span>
+                      <span className="tabular-nums">{KES(bucket.amount, true)}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 bg-muted">
+                      <div
+                        className={cn("h-full", bucket.bucket === "Current" ? "bg-[#76528F]" : bucket.bucket === "60+ days" ? "bg-red-600" : "bg-[#B49A70]")}
+                        style={{ width: `${width}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-4 text-[10px] leading-4 text-muted-foreground">
+              Ageing is calculated from invoice due dates and confirmed payments recorded in GatherOS.
+            </p>
+          </Panel>
+        )}
+
+        {show("budgets") && finance && (
+          <Panel
+            className="lg:col-span-8"
+            title="Budget performance"
+            description="Approved project and event budgets against committed and actual cost lines."
+            bodyClassName="p-0"
+          >
+            <div className="divide-y divide-border">
+              {budgets.map((budget) => {
+                const utilisation = budget.budget > 0 ? Math.round((budget.actual / budget.budget) * 100) : 0;
+                return (
+                  <div key={budget.name} className="px-4 py-2.5">
+                    <div className="flex items-center gap-3">
+                      <p className="min-w-0 flex-1 truncate text-xs font-medium">{budget.name}</p>
+                      <span className="text-[10px] whitespace-nowrap text-muted-foreground">
+                        {KES(budget.actual, true)} actual · {KES(budget.budget, true)} budget
+                      </span>
+                      <span className={cn("w-10 text-right text-[10px] tabular-nums", utilisation > 100 ? "font-semibold text-red-700 dark:text-red-400" : "text-muted-foreground")}>
+                        {utilisation}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex h-1.5 gap-px overflow-hidden bg-muted">
+                      <div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#76528F]")} style={{ width: `${Math.min(utilisation, 100)}%` }} />
+                      <div className="h-full bg-[#B49A70]/70" style={{ width: `${Math.min(100, Math.round((budget.committed / Math.max(budget.budget, 1)) * 100))}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+              {budgets.length === 0 && <p className="px-4 py-10 text-center text-xs text-muted-foreground">No approved budgets recorded.</p>}
+            </div>
+          </Panel>
+        )}
+
+        {show("production") && (
+          <Panel
+            className="lg:col-span-4"
+            title="Project & production mix"
+            description="Live record distribution."
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-[130px] w-[130px] shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} dataKey="value" innerRadius={38} outerRadius={60} paddingAngle={2}>
+                      {pieData.map((_, i) => (
+                        <Cell key={i} fill={pieColours[i % pieColours.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={{ fontSize: 11, background: "var(--card)", border: "1px solid rgba(128,128,128,0.25)" }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="space-y-1.5 text-[11px]">
+                {pieData.map((entry, i) => (
+                  <div key={entry.name} className="flex items-center gap-2">
+                    <span className="size-2" style={{ background: pieColours[i % pieColours.length] }} />
+                    <span className="w-20">{entry.name}</span>
+                    <span className="tabular-nums text-muted-foreground">{entry.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4 border-t border-border pt-3">
+              <p className="label-eyebrow mb-2 text-muted-foreground">Event lifecycle</p>
+              <div className="flex flex-wrap gap-1.5">
+                {production.map((entry) => (
+                  <span key={entry.stage} className="rounded border border-border px-1.5 py-0.5 text-[10px] capitalize">
+                    {entry.stage.replace(/_/g, " ")} · {entry.count}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </Panel>
+        )}
+      </div>
+
+      <SummaryStrip
+        items={[
+          { label: "Active sponsors", value: num(m.activeSponsors) },
+          { label: "Suppliers on record", value: num(m.supplierCount) },
+          { label: "Open opportunities", value: bd ? num(m.openOpportunities) : "—" },
+          { label: "Projects completed", value: num(m.completedProjects) },
+          { label: "Pending commitments", value: num(m.pendingPartnerships), tone: "warning" },
+        ]}
+      />
+    </div>
+  );
+}

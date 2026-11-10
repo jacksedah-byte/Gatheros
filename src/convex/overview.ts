@@ -1,0 +1,743 @@
+import { v } from "convex/values";
+import { query } from "./_generated/server";
+import { can, requireAccess, requireViewer } from "./lib/access";
+
+const DAY = 86_400_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function monthKey(ts: number) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function monthLabel(ts: number) {
+  const d = new Date(ts);
+  return `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+}
+function lastSixMonths() {
+  const out: { key: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: monthLabel(d.getTime()) });
+  }
+  return out;
+}
+const outstanding = (i: { total: number; amountPaid: number }) => Math.max(i.total - i.amountPaid, 0);
+const ACTIVE_INVOICE_STATUSES = ["issued", "partially_paid", "overdue"];
+
+export const executive = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireAccess(ctx, "overview", "read");
+    const financeAllowed = can(viewer.role, "finance", "read");
+    const bdAllowed = can(viewer.role, "bd", "read");
+    const now = Date.now();
+    const projects = await ctx.db.query("projects").collect();
+    const events = await ctx.db.query("events").collect();
+    const tasks = await ctx.db.query("tasks").collect();
+    const invoices = await ctx.db.query("invoices").collect();
+    const expenses = await ctx.db.query("expenses").collect();
+    const opportunities = await ctx.db.query("opportunities").collect();
+    const sponsorships = await ctx.db.query("sponsorships").collect();
+    const risks = await ctx.db.query("risks").collect();
+    const approvals = await ctx.db.query("approvals").collect();
+    const contracts = await ctx.db.query("contracts").collect();
+    const properties = await ctx.db.query("eventProperties").collect();
+    const registrations = await ctx.db.query("registrations").collect();
+    const budgets = await ctx.db.query("budgets").collect();
+    const budgetLines = await ctx.db.query("budgetLines").collect();
+    const payments = await ctx.db.query("payments").collect();
+    const organisations = await ctx.db.query("organisations").collect();
+    const suppliers = await ctx.db.query("suppliers").collect();
+    const sponsors = await ctx.db.query("sponsors").collect();
+
+    const activeProjects = projects.filter((p) => p.status === "active").length;
+    const completedProjects = projects.filter((p) => p.status === "completed").length;
+    const upcomingEvents = events.filter((e) => e.startDate >= now && e.status !== "cancelled").length;
+    const openOpportunities = opportunities.filter((o) => !["won", "lost"].includes(o.stage));
+    const pipelineValue = openOpportunities.reduce((s, o) => s + o.value, 0);
+    const weightedPipeline = openOpportunities.reduce((s, o) => s + (o.value * o.probability) / 100, 0);
+
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const monthlyRevenue = invoices
+      .filter((i) => !["draft", "cancelled", "credited"].includes(i.status) && i.issueDate >= monthStart.getTime())
+      .reduce((s, i) => s + i.subtotal, 0);
+    const monthlyExpenditure = expenses
+      .filter((e) => e.status === "approved" && e.date >= monthStart.getTime())
+      .reduce((s, e) => s + e.amount, 0);
+
+    const receivables = invoices.filter((i) => ACTIVE_INVOICE_STATUSES.includes(i.status));
+    const outstandingReceivables = receivables.reduce((s, i) => s + outstanding(i), 0);
+    const overdueReceivables = receivables
+      .filter((i) => i.dueDate < now)
+      .reduce((s, i) => s + outstanding(i), 0);
+    const outstandingPayables = expenses
+      .filter((e) => ["approved", "submitted"].includes(e.status))
+      .reduce((s, e) => s + e.amount, 0);
+    const confirmedReceipts = payments
+      .filter((p) => p.status === "confirmed" && p.direction === "in")
+      .reduce((s, p) => s + p.amount, 0);
+    const approvedSpend = expenses.filter((e) => e.status === "approved").reduce((s, e) => s + e.amount, 0);
+    const netCashMovement = confirmedReceipts - approvedSpend;
+
+    const approvedBudgets = budgets.filter((b) => b.status === "approved").reduce((s, b) => s + b.total, 0);
+    const actualExpenditure = budgetLines.reduce((s, l) => s + l.actual, 0);
+    const committedExpenditure = budgetLines.reduce((s, l) => s + l.committed, 0);
+
+    const activeSponsors = new Set(sponsorships.filter((s) => ["agreed", "paid"].includes(s.status)).map((s) => s.sponsorId)).size;
+    const pendingPartnerships = sponsors.filter((s) => ["prospect", "approach", "negotiation"].includes(s.stage)).length;
+    const overdueTasks = tasks.filter((t) => t.dueDate && t.dueDate < now && t.status !== "done");
+    const pendingApprovals = approvals.filter((a) => a.status === "pending");
+    const highRisks = risks.filter((r) => r.score >= 12 && r.status !== "closed");
+
+    const months = lastSixMonths();
+    const revenueSeries = months.map((m) => ({
+      month: m.label,
+      revenue: Math.round(
+        invoices
+          .filter((i) => !["draft", "cancelled", "credited"].includes(i.status) && monthKey(i.issueDate) === m.key)
+          .reduce((s, i) => s + i.subtotal, 0),
+      ),
+      expenditure: Math.round(
+        expenses
+          .filter((e) => e.status === "approved" && monthKey(e.date) === m.key)
+          .reduce((s, e) => s + e.amount, 0),
+      ),
+    }));
+
+    const categoryTotals: Record<string, number> = {};
+    for (const invoice of invoices) {
+      if (["draft", "cancelled", "credited"].includes(invoice.status)) continue;
+      const project = projects.find((p) => p._id === invoice.projectId);
+      const category = project?.category ?? "Other / unallocated";
+      categoryTotals[category] = (categoryTotals[category] ?? 0) + invoice.subtotal;
+    }
+
+    const statusDistribution = ["planning", "active", "on_hold", "completed", "cancelled"].map((status) => ({
+      status: status.replace(/_/g, " "),
+      count: projects.filter((p) => p.status === status).length,
+    }));
+
+    const pipeline = ["new_enquiry", "initial_review", "qualified", "discovery", "concept", "proposal_prep", "proposal_submitted", "negotiation", "contract_pending", "won", "lost", "on_hold"].map((stage) => ({
+      stage: stage.replace(/_/g, " "),
+      count: opportunities.filter((o) => o.stage === stage).length,
+      value: opportunities.filter((o) => o.stage === stage).reduce((s, o) => s + o.value, 0),
+    }));
+
+    const ageing = [
+      { bucket: "Current", amount: 0 },
+      { bucket: "1–30 days", amount: 0 },
+      { bucket: "31–60 days", amount: 0 },
+      { bucket: "60+ days", amount: 0 },
+    ];
+    for (const invoice of receivables) {
+      const balance = outstanding(invoice);
+      if (balance <= 0) continue;
+      const days = Math.floor((now - invoice.dueDate) / DAY);
+      if (days <= 0) ageing[0].amount += balance;
+      else if (days <= 30) ageing[1].amount += balance;
+      else if (days <= 60) ageing[2].amount += balance;
+      else ageing[3].amount += balance;
+    }
+
+    const budgetVsActual = budgets.slice(0, 8).map((budget) => {
+      const lines = budgetLines.filter((l) => l.budgetId === budget._id);
+      const project = projects.find((p) => p._id === budget.projectId);
+      const event = events.find((e) => e._id === budget.eventId);
+      return {
+        name: project?.name ?? event?.title ?? budget.name,
+        budget: budget.total,
+        actual: lines.reduce((s, l) => s + l.actual, 0),
+        committed: lines.reduce((s, l) => s + l.committed, 0),
+      };
+    });
+
+    const eventStageCounts: Record<string, number> = {};
+    for (const event of events) {
+      eventStageCounts[event.stage] = (eventStageCounts[event.stage] ?? 0) + 1;
+    }
+
+    const clientTrend = months.map((m) => ({
+      month: m.label,
+      clients: organisations.filter((o) => o.type === "client" && monthKey(o.createdAt) === m.key).length,
+    }));
+    const clientTrendFilled = clientTrend.map((row, index) => {
+      if (index === 0) return row;
+      return { ...row, clients: row.clients + clientTrend[index - 1].clients };
+    });
+
+    const sponsorshipRevenue = sponsorships
+      .filter((s) => s.contributionType === "cash")
+      .reduce((s, sp) => s + sp.amount, 0);
+    const sponsorshipCashReceived = sponsorships.reduce((s, sp) => s + sp.paidAmount, 0);
+
+    const completedOnTime = projects.filter(
+      (p) => p.status === "completed" && p.endDate && p.updatedAt <= p.endDate + DAY,
+    ).length;
+
+    const alerts: { id: string; severity: "critical" | "high" | "medium"; title: string; detail: string; href: string; kind: string }[] = [];
+    for (const project of projects.filter((p) => ["at_risk", "delayed", "over_budget", "blocked"].includes(p.health))) {
+      alerts.push({
+        id: `project-${project._id}`,
+        severity: project.health === "delayed" || project.health === "blocked" ? "high" : "medium",
+        title: `${project.name} — ${project.health.replace(/_/g, " ")}`,
+        detail: project.healthReasons?.[0] ?? "Review project health factors.",
+        href: `/projects/${project._id}`,
+        kind: "Project",
+      });
+    }
+    for (const invoice of (financeAllowed ? receivables.filter((i) => i.dueDate < now - 5 * DAY) : []).slice(0, 4)) {
+      alerts.push({
+        id: `invoice-${invoice._id}`,
+        severity: invoice.dueDate < now - 30 * DAY ? "critical" : "high",
+        title: `Invoice ${invoice.number} overdue`,
+        detail: `KES ${outstanding(invoice).toLocaleString("en-KE")} outstanding past due date.`,
+        href: "/finance",
+        kind: "Receivable",
+      });
+    }
+    for (const contract of contracts.filter((c) => c.expiryDate && c.expiryDate < now + 30 * DAY && c.expiryDate > now)) {
+      alerts.push({
+        id: `contract-${contract._id}`,
+        severity: "medium",
+        title: `Contract expiring: ${contract.title}`,
+        detail: `Expires in ${Math.ceil((contract.expiryDate! - now) / DAY)} days.`,
+        href: "/contracts",
+        kind: "Contract",
+      });
+    }
+    for (const property of properties.filter((p) => p.licenceExpiry && p.licenceExpiry < now + 45 * DAY)) {
+      alerts.push({
+        id: `licence-${property._id}`,
+        severity: "high",
+        title: `Licence deadline: ${property.name}`,
+        detail: `Licence expiry in ${Math.ceil((property.licenceExpiry! - now) / DAY)} days.`,
+        href: "/properties",
+        kind: "Licensing",
+      });
+    }
+    for (const event of events.filter((e) => e.riskLevel === "high" && e.status !== "completed" && e.status !== "closed")) {
+      alerts.push({
+        id: `event-risk-${event._id}`,
+        severity: "high",
+        title: `High-risk event: ${event.title}`,
+        detail: "Confirm safety and risk controls before delivery.",
+        href: `/events/${event._id}`,
+        kind: "Safety",
+      });
+    }
+    for (const sponsorship of sponsorships.filter((s) => s.status !== "fulfilled" && s.deliverables?.some((d) => d.status !== "delivered"))) {
+      alerts.push({
+        id: `sponsor-${sponsorship._id}`,
+        severity: "medium",
+        title: "Sponsorship deliverables outstanding",
+        detail: `${sponsorship.deliverables?.filter((d) => d.status !== "delivered").length} commitment(s) not yet delivered.`,
+        href: "/sponsors",
+        kind: "Sponsorship",
+      });
+    }
+    for (const budget of (financeAllowed ? budgetVsActual.filter((b) => b.actual > b.budget) : [])) {
+      alerts.push({
+        id: `budget-${budget.name}`,
+        severity: "high",
+        title: `Budget exceeded: ${budget.name}`,
+        detail: `Actual expenditure exceeds approved budget by KES ${(budget.actual - budget.budget).toLocaleString("en-KE")}.`,
+        href: "/finance",
+        kind: "Budget",
+      });
+    }
+    if (pendingApprovals.length && financeAllowed) {
+      alerts.push({
+        id: "approvals",
+        severity: "high",
+        title: `${pendingApprovals.length} approval${pendingApprovals.length === 1 ? "" : "s"} pending`,
+        detail: pendingApprovals.map((a) => a.title).slice(0, 2).join(" · "),
+        href: "/admin?tab=approvals",
+        kind: "Approval",
+      });
+    }
+
+    const upcomingDeliveries = events
+      .filter((e) => e.startDate >= now)
+      .sort((a, b) => a.startDate - b.startDate)
+      .slice(0, 5)
+      .map((e) => ({ _id: e._id, title: e.title, startDate: e.startDate, stage: e.stage, status: e.status, expectedAttendance: e.expectedAttendance }));
+
+    const attentionTasks = overdueTasks
+      .sort((a, b) => (a.dueDate ?? 0) - (b.dueDate ?? 0))
+      .slice(0, 6)
+      .map((t) => ({ _id: t._id, title: t.title, dueDate: t.dueDate, priority: t.priority, projectId: t.projectId, eventId: t.eventId, status: t.status }));
+
+    const demoSetting = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "demo_seed_version"))
+      .first();
+
+    const permissions = { finance: financeAllowed, bd: bdAllowed };
+    return {
+      generatedAt: now,
+      demoMode: Boolean(demoSetting),
+      permissions,
+      metrics: {
+        activeProjects,
+        completedProjects,
+        upcomingEvents,
+        openOpportunities: bdAllowed ? openOpportunities.length : null,
+        pipelineValue: bdAllowed ? pipelineValue : null,
+        weightedPipeline: bdAllowed ? weightedPipeline : null,
+        monthlyRevenue: financeAllowed ? monthlyRevenue : null,
+        monthlyExpenditure: financeAllowed ? monthlyExpenditure : null,
+        outstandingReceivables: financeAllowed ? outstandingReceivables : null,
+        overdueReceivables: financeAllowed ? overdueReceivables : null,
+        outstandingPayables: financeAllowed ? outstandingPayables : null,
+        netCashMovement: financeAllowed ? netCashMovement : null,
+        approvedBudgets: financeAllowed ? approvedBudgets : null,
+        actualExpenditure: financeAllowed ? actualExpenditure : null,
+        committedExpenditure: financeAllowed ? committedExpenditure : null,
+        activeSponsors,
+        pendingPartnerships: pendingPartnerships + pendingApprovals.length,
+        overdueTasks: overdueTasks.length,
+        pendingApprovals: financeAllowed ? pendingApprovals.length : 0,
+        majorRisks: highRisks.length,
+        registrationsCheckedIn: registrations.filter((r) => r.checkInAt).length,
+        registrationsTotal: registrations.length,
+        sponsorshipRevenue: financeAllowed ? sponsorshipRevenue : null,
+        sponsorshipCashReceived: financeAllowed ? sponsorshipCashReceived : null,
+        supplierCount: suppliers.length,
+        completedOnTime,
+        projectProfitability: financeAllowed
+          ? Math.round(
+              ((invoices.filter((i) => !["draft", "cancelled", "credited"].includes(i.status)).reduce((s, i) => s + i.subtotal, 0) -
+                expenses.filter((e) => e.status === "approved").reduce((s, e) => s + e.amount, 0)) /
+                Math.max(invoices.reduce((s, i) => s + i.subtotal, 0), 1)) * 100,
+            )
+          : null,
+      },
+      revenueSeries: financeAllowed ? revenueSeries : [],
+      categoryTotals: financeAllowed ? Object.entries(categoryTotals).map(([category, amount]) => ({ category, amount })) : [],
+      statusDistribution,
+      pipeline: bdAllowed ? pipeline : [],
+      ageing: financeAllowed ? ageing : [],
+      budgetVsActual: financeAllowed ? budgetVsActual : [],
+      eventStageCounts: Object.entries(eventStageCounts).map(([stage, count]) => ({ stage: stage.replace(/_/g, " "), count })),
+      clientTrend: clientTrendFilled,
+      alerts: alerts.slice(0, 14),
+      upcomingDeliveries,
+      attentionTasks,
+    };
+  },
+});
+
+export const notifications = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const rows = await ctx.db.query("notifications").order("desc").take(60);
+    return rows
+      .filter((n) => !n.userId || n.userId === viewer.userId || n.audienceRole === viewer.role)
+      .slice(0, 40);
+  },
+});
+
+type SearchHit = {
+  id: string;
+  type: string;
+  title: string;
+  subtitle?: string;
+  href: string;
+};
+
+export const search = query({
+  args: { q: v.string() },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const q = args.q.trim().toLowerCase();
+    if (q.length < 2) return [] as SearchHit[];
+    const hits: SearchHit[] = [];
+    const match = (...fields: (string | undefined)[]) =>
+      fields.some((f) => f?.toLowerCase().includes(q));
+
+    const add = (module: Parameters<typeof can>[1], hit: SearchHit) => {
+      if (!can(viewer.role, module, "read")) return;
+      hits.push(hit);
+    };
+
+    for (const org of await ctx.db.query("organisations").collect()) {
+      if (match(org.name, org.tradingName, org.industry))
+        add("crm", { id: org._id, type: "Client", title: org.name, subtitle: org.industry, href: "/crm" });
+    }
+    for (const contact of await ctx.db.query("contacts").collect()) {
+      if (match(contact.name, contact.email, contact.jobTitle))
+        add("crm", { id: contact._id, type: "Contact", title: contact.name, subtitle: contact.jobTitle, href: "/crm" });
+    }
+    for (const project of await ctx.db.query("projects").collect()) {
+      if (match(project.name, project.code))
+        add("projects", { id: project._id, type: "Project", title: project.name, subtitle: `${project.code} · ${project.status}`, href: `/projects/${project._id}` });
+    }
+    for (const event of await ctx.db.query("events").collect()) {
+      if (match(event.title, event.code, event.theme))
+        add("events", { id: event._id, type: "Event", title: event.title, subtitle: `${event.code} · ${event.stage.replace(/_/g, " ")}`, href: `/events/${event._id}` });
+    }
+    for (const property of await ctx.db.query("eventProperties").collect()) {
+      if (match(property.name, property.code))
+        add("properties", { id: property._id, type: "Event property", title: property.name, subtitle: property.ownership.replace(/_/g, " "), href: "/properties" });
+    }
+    for (const supplier of await ctx.db.query("suppliers").collect()) {
+      if (match(supplier.name, supplier.location, ...supplier.categories))
+        add("suppliers", { id: supplier._id, type: "Supplier", title: supplier.name, subtitle: supplier.categories.join(", "), href: "/suppliers" });
+    }
+    for (const venue of await ctx.db.query("venues").collect()) {
+      if (match(venue.name, venue.location))
+        add("suppliers", { id: venue._id, type: "Venue", title: venue.name, subtitle: venue.location, href: "/suppliers" });
+    }
+    for (const speaker of await ctx.db.query("speakers").collect()) {
+      if (match(speaker.name, speaker.organisation, speaker.topics))
+        add("talent", { id: speaker._id, type: "Speaker", title: speaker.name, subtitle: speaker.organisation, href: "/talent" });
+    }
+    for (const sponsor of await ctx.db.query("sponsors").collect()) {
+      if (match(sponsor.name, sponsor.contactName, sponsor.category))
+        add("sponsors", { id: sponsor._id, type: "Sponsor", title: sponsor.name, subtitle: sponsor.category, href: "/sponsors" });
+    }
+    for (const partner of await ctx.db.query("partners").collect()) {
+      if (match(partner.name, partner.type))
+        add("partners", { id: partner._id, type: "Partner", title: partner.name, subtitle: partner.type, href: "/sponsors?tab=partners" });
+    }
+    for (const contract of await ctx.db.query("contracts").collect()) {
+      if (match(contract.title, contract.ref, ...contract.parties))
+        add("contracts", { id: contract._id, type: "Contract", title: contract.title, subtitle: `${contract.ref} · ${contract.status}`, href: "/contracts" });
+    }
+    for (const invoice of await ctx.db.query("invoices").collect()) {
+      if (match(invoice.number))
+        add("finance", { id: invoice._id, type: "Invoice", title: invoice.number, subtitle: `${invoice.currency} ${invoice.total.toLocaleString("en-KE")} · ${invoice.status}`, href: "/finance" });
+    }
+    for (const expense of await ctx.db.query("expenses").collect()) {
+      if (match(expense.ref, expense.description))
+        add("finance", { id: expense._id, type: "Expense", title: expense.ref, subtitle: expense.description, href: "/finance?tab=expenses" });
+    }
+    for (const po of await ctx.db.query("purchaseOrders").collect()) {
+      if (match(po.ref, po.notes))
+        add("procurement", { id: po._id, type: "Purchase order", title: po.ref, subtitle: `KES ${po.total.toLocaleString("en-KE")} · ${po.status}`, href: "/procurement" });
+    }
+    for (const doc of await ctx.db.query("documents").collect()) {
+      if (match(doc.name, doc.category, doc.folder, ...(doc.tags ?? [])))
+        add("knowledge", { id: doc._id, type: "Document", title: doc.name, subtitle: doc.category, href: "/knowledge" });
+    }
+    for (const person of await ctx.db.query("people").collect()) {
+      if (match(person.name, person.roleTitle, person.department))
+        add("people", { id: person._id, type: "Person", title: person.name, subtitle: person.roleTitle, href: "/people" });
+    }
+    for (const task of await ctx.db.query("tasks").collect()) {
+      if (match(task.title, task.description))
+        add("projects", {
+          id: task._id,
+          type: "Task",
+          title: task.title,
+          subtitle: task.status.replace(/_/g, " "),
+          href: task.eventId ? `/events/${task.eventId}` : task.projectId ? `/projects/${task.projectId}` : "/projects",
+        });
+    }
+    for (const meeting of await ctx.db.query("meetings").collect()) {
+      if (match(meeting.title, meeting.minutes))
+        add("calendar", {
+          id: meeting._id,
+          type: "Meeting",
+          title: meeting.title,
+          subtitle: new Date(meeting.date).toLocaleDateString("en-KE"),
+          href: meeting.projectId ? `/projects/${meeting.projectId}` : "/calendar",
+        });
+    }
+    for (const entry of await ctx.db.query("cmsEntries").collect()) {
+      if (match(entry.title, entry.slug, entry.summary))
+        add("cms", { id: entry._id, type: "Website content", title: entry.title, subtitle: entry.type.replace(/_/g, " "), href: "/cms" });
+    }
+    const seen = new Set<string>();
+    return hits.filter((h) => {
+      const key = `${h.type}-${h.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 24);
+  },
+});
+
+export const calendar = query({
+  args: { from: v.number(), to: v.number() },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const items: {
+      id: string; title: string; date: number; type: string; href: string; meta?: string;
+    }[] = [];
+    const inRange = (ts?: number) => ts !== undefined && ts >= args.from && ts <= args.to;
+
+    if (can(viewer.role, "events", "read")) {
+      for (const event of await ctx.db.query("events").collect()) {
+        if (inRange(event.startDate)) items.push({ id: event._id, title: event.title, date: event.startDate, type: "Event", href: `/events/${event._id}`, meta: event.stage.replace(/_/g, " ") });
+      }
+    }
+    if (can(viewer.role, "projects", "read")) {
+      for (const task of await ctx.db.query("tasks").collect()) {
+        if (inRange(task.dueDate) && task.status !== "done") items.push({ id: task._id, title: task.title, date: task.dueDate!, type: "Task deadline", href: task.projectId ? `/projects/${task.projectId}` : task.eventId ? `/events/${task.eventId}` : "/projects", meta: task.priority });
+      }
+      for (const milestone of await ctx.db.query("milestones").collect()) {
+        if (inRange(milestone.dueDate)) items.push({ id: milestone._id, title: milestone.title, date: milestone.dueDate, type: "Milestone", href: milestone.projectId ? `/projects/${milestone.projectId}` : "/projects", meta: milestone.status });
+      }
+      for (const meeting of await ctx.db.query("meetings").collect()) {
+        if (inRange(meeting.date)) items.push({ id: meeting._id, title: meeting.title, date: meeting.date, type: "Meeting", href: "/calendar" });
+      }
+    }
+    if (can(viewer.role, "finance", "read")) {
+      for (const invoice of await ctx.db.query("invoices").collect()) {
+        if (inRange(invoice.dueDate) && ACTIVE_INVOICE_STATUSES.includes(invoice.status)) items.push({ id: invoice._id, title: `Invoice due — ${invoice.number}`, date: invoice.dueDate, type: "Invoice due", href: "/finance", meta: invoice.status });
+      }
+    }
+    if (can(viewer.role, "contracts", "read")) {
+      for (const contract of await ctx.db.query("contracts").collect()) {
+        if (inRange(contract.expiryDate)) items.push({ id: contract._id, title: `Contract expiry — ${contract.title}`, date: contract.expiryDate!, type: "Contract", href: "/contracts" });
+      }
+    }
+    if (can(viewer.role, "risk", "read")) {
+      for (const item of await ctx.db.query("complianceItems").collect()) {
+        if (inRange(item.dueDate)) items.push({ id: item._id, title: item.title, date: item.dueDate, type: "Compliance", href: "/risk", meta: item.status });
+      }
+    }
+    if (can(viewer.role, "properties", "read")) {
+      for (const property of await ctx.db.query("eventProperties").collect()) {
+        if (inRange(property.licenceExpiry)) items.push({ id: property._id, title: `Licence expiry — ${property.name}`, date: property.licenceExpiry!, type: "Licence", href: "/properties" });
+      }
+    }
+    return items.sort((a, b) => a.date - b.date);
+  },
+});
+
+export const reportsData = query({
+  args: { from: v.optional(v.number()), to: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    await requireAccess(ctx, "reports", "read");
+    const from = args.from ?? 0;
+    const to = args.to ?? Date.now() + DAY;
+    const projects = await ctx.db.query("projects").collect();
+    const invoices = await ctx.db.query("invoices").collect();
+    const expenses = await ctx.db.query("expenses").collect();
+    const events = await ctx.db.query("events").collect();
+    const tasks = await ctx.db.query("tasks").collect();
+    const registrations = await ctx.db.query("registrations").collect();
+    const budgets = await ctx.db.query("budgets").collect();
+    const budgetLines = await ctx.db.query("budgetLines").collect();
+    const approvals = await ctx.db.query("approvals").collect();
+    const audits = await ctx.db.query("auditLogs").order("desc").take(20);
+    const filteredInvoices = invoices.filter((i) => i.issueDate >= from && i.issueDate <= to);
+    const filteredExpenses = expenses.filter((e) => e.date >= from && e.date <= to);
+    const projectRows = projects.map((p) => {
+      const projectBudget = budgets.find((b) => b.projectId === p._id);
+      const lines = projectBudget ? budgetLines.filter((l) => l.budgetId === projectBudget._id) : [];
+      const revenue = filteredInvoices.filter((i) => i.projectId === p._id && !["draft", "cancelled", "credited"].includes(i.status)).reduce((s, i) => s + i.subtotal, 0);
+      const cost = filteredExpenses.filter((e) => e.projectId === p._id && e.status === "approved").reduce((s, e) => s + e.amount, 0);
+      return {
+        _id: p._id,
+        name: p.name,
+        code: p.code,
+        status: p.status,
+        health: p.health,
+        budget: projectBudget?.total ?? p.budget ?? 0,
+        committed: lines.reduce((s, l) => s + l.committed, 0),
+        actual: lines.reduce((s, l) => s + l.actual, 0),
+        revenue,
+        cost,
+        margin: revenue - cost,
+      };
+    });
+    return {
+      from,
+      to,
+      totals: {
+        revenue: filteredInvoices.filter((i) => !["draft", "cancelled", "credited"].includes(i.status)).reduce((s, i) => s + i.subtotal, 0),
+        collected: filteredInvoices.reduce((s, i) => s + i.amountPaid, 0),
+        expenditure: filteredExpenses.filter((e) => e.status === "approved").reduce((s, e) => s + e.amount, 0),
+        receivable: invoices.filter((i) => ACTIVE_INVOICE_STATUSES.includes(i.status)).reduce((s, i) => s + outstanding(i), 0),
+        eventsDelivered: events.filter((e) => e.status === "completed" || e.status === "closed").length,
+        attendance: registrations.filter((r) => r.checkInAt).length,
+        registrations: registrations.length,
+        overdueTasks: tasks.filter((t) => t.dueDate && t.dueDate < Date.now() && t.status !== "done").length,
+        pendingApprovals: approvals.filter((a) => a.status === "pending").length,
+      },
+      projectRows,
+      eventRows: events.map((e) => ({
+        _id: e._id,
+        title: e.title,
+        status: e.status,
+        stage: e.stage,
+        startDate: e.startDate,
+        budget: e.budget ?? 0,
+        registered: registrations.filter((r) => r.eventId === e._id).length,
+        checkedIn: registrations.filter((r) => r.eventId === e._id && r.checkInAt).length,
+        expected: e.expectedAttendance ?? 0,
+      })),
+      auditTrail: audits,
+    };
+  },
+});
+
+export const assistant = query({
+  args: { question: v.string() },
+  handler: async (ctx, args) => {
+    const viewer = await requireAccess(ctx, "assistant", "read");
+    const q = args.question.toLowerCase();
+    const projects = await ctx.db.query("projects").collect();
+    const tasks = await ctx.db.query("tasks").collect();
+    const milestones = await ctx.db.query("milestones").collect();
+    const events = await ctx.db.query("events").collect();
+    const invoices = await ctx.db.query("invoices").collect();
+    const expenses = await ctx.db.query("expenses").collect();
+    const risks = await ctx.db.query("risks").collect();
+    const sponsorships = await ctx.db.query("sponsorships").collect();
+    const properties = await ctx.db.query("eventProperties").collect();
+    const now = Date.now();
+    const references: { label: string; href: string }[] = [];
+    const fmt = (n: number) => `KES ${Math.round(n).toLocaleString("en-KE")}`;
+
+    const matchedProject = projects.find((p) => q.includes(p.name.toLowerCase().split(" ")[0].toLowerCase()) || q.includes(p.name.toLowerCase()));
+    if (matchedProject) {
+      const projectTasks = tasks.filter((t) => t.projectId === matchedProject._id);
+      const projectMilestones = milestones.filter((m) => m.projectId === matchedProject._id);
+      const projectInvoices = invoices.filter((i) => i.projectId === matchedProject._id);
+      const projectRisks = risks.filter((r) => r.projectId === matchedProject._id);
+      const overdue = projectTasks.filter((t) => t.dueDate && t.dueDate < now && t.status !== "done");
+      const openInvoices = projectInvoices.filter((i) => ACTIVE_INVOICE_STATUSES.includes(i.status));
+      references.push({ label: matchedProject.name, href: `/projects/${matchedProject._id}` });
+      for (const event of events.filter((e) => e.projectId === matchedProject._id)) {
+        references.push({ label: event.title, href: `/events/${event._id}` });
+      }
+      return {
+        mode: "record_grounded_rules",
+        answer: [
+          `${matchedProject.name} (${matchedProject.code}) is ${matchedProject.status.replace(/_/g, " ")}, with a health status of ${matchedProject.health.replace(/_/g, " ")}.`,
+          matchedProject.healthReasons?.length ? `Health factors: ${matchedProject.healthReasons.join(" ")}` : "",
+          `${projectTasks.length} tasks are recorded, of which ${overdue.length} are overdue.`,
+          `${projectMilestones.filter((m) => m.status !== "complete").length} milestones remain open.`,
+          `${openInvoices.length} invoices are outstanding with ${fmt(openInvoices.reduce((s, i) => s + outstanding(i), 0))} due.`,
+          `${projectRisks.filter((r) => r.status !== "closed").length} open risks are linked to this project.`,
+          `Budget: ${fmt(matchedProject.budget ?? 0)} approved · revenue target ${fmt(matchedProject.revenueTarget ?? 0)}.`,
+        ].filter(Boolean).join("\n\n"),
+        references,
+        note: "Generated from current GatherOS records using deterministic analysis. No external AI model is connected in this workspace; verify before acting.",
+      };
+    }
+
+    if (/invoice|receivable|cash|finance|payment|budget/.test(q)) {
+      const receivables = invoices.filter((i) => ACTIVE_INVOICE_STATUSES.includes(i.status));
+      const overdueInvoices = receivables.filter((i) => i.dueDate < now);
+      const approvedExpenses = expenses.filter((e) => e.status === "approved");
+      references.push({ label: "Finance dashboard", href: "/finance" });
+      return {
+        mode: "record_grounded_rules",
+        answer: [
+          `${receivables.length} invoices are outstanding, totalling ${fmt(receivables.reduce((s, i) => s + outstanding(i), 0))}.`,
+          `${overdueInvoices.length} of those are past their due date, representing ${fmt(overdueInvoices.reduce((s, i) => s + outstanding(i), 0))}.`,
+          `Approved expenditure recorded to date is ${fmt(approvedExpenses.reduce((s, e) => s + e.amount, 0))}.`,
+          `Recorded confirmed receipts total ${fmt(invoices.reduce((s, i) => s + i.amountPaid, 0))}.`,
+          "These figures come from invoice and expense records only. They are not a bank reconciliation and do not include tax adjustments.",
+        ].join("\n\n"),
+        references,
+        note: "Deterministic analysis of current records. No external AI model is connected; figures should be verified against the accounting system.",
+      };
+    }
+
+    if (/sponsor|partnership/.test(q)) {
+      const outstandingDeliverables = sponsorships.flatMap((s) => s.deliverables?.filter((d) => d.status !== "delivered") ?? []);
+      references.push({ label: "Sponsors & partnerships", href: "/sponsors" });
+      return {
+        mode: "record_grounded_rules",
+        answer: [
+          `${sponsorships.length} sponsorship commitments are recorded.`,
+          `Cash commitments total ${fmt(sponsorships.filter((s) => s.contributionType === "cash").reduce((s, sp) => s + sp.amount, 0))}, with ${fmt(sponsorships.reduce((s, sp) => s + sp.paidAmount, 0))} recorded as received.`,
+          `In-kind commitments total ${fmt(sponsorships.filter((s) => s.contributionType !== "cash").reduce((s, sp) => s + sp.amount, 0))} and are deliberately not treated as cash.`,
+          `${outstandingDeliverables.length} benefits remain undelivered across ${new Set(sponsorships.filter((s) => s.deliverables?.some((d) => d.status !== "delivered")).map((s) => s.sponsorId)).size} sponsors.`,
+        ].join("\n\n"),
+        references,
+        note: "Derived from sponsorship commitments and fulfilment records. Not an audited revenue statement.",
+      };
+    }
+
+    if (/licence|license|propert/.test(q)) {
+      const expiring = properties.filter((p) => p.licenceExpiry && p.licenceExpiry < now + 60 * DAY);
+      for (const p of properties) references.push({ label: p.name, href: "/properties" });
+      return {
+        mode: "record_grounded_rules",
+        answer: [
+          `${properties.length} event properties are registered across ownership categories: ${[...new Set(properties.map((p) => p.ownership.replace(/_/g, " ")))].join(", ")}.`,
+          `${expiring.length} licence${expiring.length === 1 ? "" : "s"} require attention within 60 days.`,
+          ...expiring.map((p) => `${p.name}: expiry ${p.licenceExpiry ? new Date(p.licenceExpiry).toLocaleDateString("en-KE") : "not recorded"}, holder ${p.licenceHolder ?? "not recorded"}.`),
+          "Ownership is explicitly recorded per property; producing an event does not imply company ownership.",
+        ].join("\n\n"),
+        references,
+        note: "Derived from the event property register. Legal interpretation requires review of the underlying agreements.",
+      };
+    }
+
+    if (/event/.test(q)) {
+      const upcoming = events.filter((e) => e.startDate >= now).sort((a, b) => a.startDate - b.startDate);
+      for (const event of upcoming.slice(0, 5)) references.push({ label: event.title, href: `/events/${event._id}` });
+      return {
+        mode: "record_grounded_rules",
+        answer: [
+          `${events.length} events are recorded; ${upcoming.length} are upcoming.`,
+          ...upcoming.slice(0, 5).map((e) => `${e.title} — ${new Date(e.startDate).toLocaleDateString("en-KE")}, stage ${e.stage.replace(/_/g, " ")}, risk ${e.riskLevel}.`),
+          `${events.filter((e) => e.riskLevel === "high" && !["completed", "closed"].includes(e.status)).length} active events carry a high risk rating and require safety review.`,
+        ].join("\n\n"),
+        references,
+        note: "Derived from event records. Operational readiness must be confirmed by the assigned producer.",
+      };
+    }
+
+    const atRisk = projects.filter((p) => p.health !== "on_track" && p.health !== "completed");
+    const overdueTasks = tasks.filter((t) => t.dueDate && t.dueDate < now && t.status !== "done");
+    references.push({ label: "Executive overview", href: "/dashboard" });
+    return {
+      mode: "record_grounded_rules",
+      answer: [
+        `${projects.filter((p) => p.status === "active").length} projects are active and ${atRisk.length} require attention based on recorded health factors.`,
+        `${events.filter((e) => e.status === "live").length} event${events.filter((e) => e.status === "live").length === 1 ? " is" : "s are"} live today.`,
+        `${overdueTasks.length} tasks are overdue and ${invoices.filter((i) => ACTIVE_INVOICE_STATUSES.includes(i.status) && i.dueDate < now).length} invoices are past due.`,
+        `${risks.filter((r) => r.score >= 12 && r.status !== "closed").length} high-score risks remain open.`,
+        "Ask about a specific project, finance, sponsors, event properties or the event programme for a record-level summary.",
+      ].join("\n\n"),
+      references,
+      note: "GatherOS assistant is running in deterministic, record-grounded mode. No external AI provider is configured in this workspace.",
+    };
+  },
+});
+
+export const lookups = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireViewer(ctx);
+    const orgs = await ctx.db.query("organisations").collect();
+    const venues = await ctx.db.query("venues").collect();
+    return {
+      organisations: orgs.map((o) => ({ _id: o._id as string, name: o.name, type: o.type })),
+      venues: venues.map((v) => ({ _id: v._id as string, name: v.name, capacity: v.capacity ?? null })),
+    };
+  },
+});
+
+export const me = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const demo = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "demo_seed_version"))
+      .first();
+    const company = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "company"))
+      .first();
+    return {
+      ...viewer,
+      demoMode: Boolean(demo),
+      company: company?.value ?? null,
+    };
+  },
+});

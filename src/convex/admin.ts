@@ -1,0 +1,256 @@
+import { v } from "convex/values";
+import { ConvexError } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { can, capabilities, requireAccess, requireAdmin, requireViewer } from "./lib/access";
+import { logAudit } from "./lib/audit";
+import { maybeSeedDemo } from "./seed";
+
+const APPROVAL_MODULES: Record<string, "finance" | "procurement" | "bd" | "contracts" | "events"> = {
+  invoices: "finance",
+  expenses: "finance",
+  purchaseOrders: "procurement",
+  proposals: "bd",
+  contracts: "contracts",
+  events: "events",
+};
+
+export const myAccess = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    return { userId: viewer.userId, name: viewer.name, email: viewer.user.email ?? null, ...capabilities(viewer.role) };
+  },
+});
+
+export const users = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "admin", "read");
+    const users = await ctx.db.query("users").collect();
+    return users.map((u) => ({
+      _id: u._id,
+      name: u.name ?? "Unnamed user",
+      email: u.email ?? null,
+      role: (u as { gatherRole?: string }).gatherRole ?? "executive",
+      lastSeenAt: (u as { lastSeenAt?: number }).lastSeenAt ?? null,
+      isAnonymous: u.isAnonymous ?? false,
+    }));
+  },
+});
+
+export const directory = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireViewer(ctx);
+    const users = await ctx.db.query("users").collect();
+    return users.map((u) => ({
+      _id: u._id,
+      name: u.name ?? u.email?.split("@")[0] ?? "Team member",
+      email: u.email ?? null,
+    }));
+  },
+});
+
+export const approvals = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const rows = await ctx.db.query("approvals").order("desc").take(100);
+    return rows.filter((row) => {
+      const moduleName = APPROVAL_MODULES[row.recordType];
+      return !moduleName || can(viewer.role, moduleName, "read");
+    });
+  },
+});
+
+export const auditLogs = query({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    await requireAccess(ctx, "admin", "read");
+    return await ctx.db
+      .query("auditLogs")
+      .order("desc")
+      .take(Math.min(args.limit ?? 80, 200));
+  },
+});
+
+export const automationRules = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "admin", "read");
+    const rules = await ctx.db.query("automationRules").collect();
+    const executions = await ctx.db.query("automationExecutions").order("desc").take(40);
+    return { rules, executions };
+  },
+});
+
+export const toggleAutomation = mutation({
+  args: { ruleId: v.id("automationRules") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    const rule = await ctx.db.get(args.ruleId);
+    if (!rule) throw new ConvexError("Automation rule not found.");
+    await ctx.db.patch(args.ruleId, { enabled: !rule.enabled });
+    await logAudit(ctx, {
+      action: "automation_toggle",
+      entity: "automationRules",
+      entityId: args.ruleId,
+      summary: `${rule.name} ${rule.enabled ? "disabled" : "enabled"} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return !rule.enabled;
+  },
+});
+
+export const settings = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireViewer(ctx);
+    const rows = await ctx.db.query("settings").collect();
+    return rows.filter((r) => !r.key.startsWith("demo_"));
+  },
+});
+
+const OPERATIONAL_TABLES = [
+  "activities", "approvals", "assets", "auditLogs", "automationExecutions",
+  "automationRules", "budgetLines", "budgets", "campaigns", "cmsEntries",
+  "comments", "complianceItems", "contacts", "contracts", "documentVersions",
+  "documents", "evaluations", "eventEditions", "eventProperties", "eventSpeakers",
+  "events", "exchangeRates", "expenses", "incidents", "indicators", "invoices",
+  "leads", "marketingContent", "meetings", "milestones", "notifications",
+  "opportunities", "organisations", "partners", "payments", "people",
+  "procurementRequests", "projects", "proposals", "purchaseOrders", "registrations",
+  "risks", "runSheetEntries", "sessions", "sops", "speakers", "sponsors",
+  "sponsorshipPackages", "sponsorships", "suppliers", "tasks", "tenders",
+  "ticketTiers", "timeEntries", "timesheets", "venues", "accounts",
+];
+
+export const resetDemo = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireAdmin(ctx);
+    for (const table of OPERATIONAL_TABLES) {
+      const rows = await ctx.db.query(table as never).collect();
+      for (const row of rows) {
+        await ctx.db.delete((row as { _id: never })._id);
+      }
+    }
+    const settings = await ctx.db.query("settings").collect();
+    for (const setting of settings) {
+      if (setting.key === "company") continue;
+      await ctx.db.delete(setting._id);
+    }
+    await maybeSeedDemo(ctx, viewer.userId);
+    await logAudit(ctx, {
+      action: "demo_reset",
+      entity: "workspace",
+      summary: `Demonstration workspace reset by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+export const clearDemo = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireAdmin(ctx);
+    for (const table of OPERATIONAL_TABLES) {
+      const rows = await ctx.db.query(table as never).collect();
+      for (const row of rows) {
+        await ctx.db.delete((row as { _id: never })._id);
+      }
+    }
+    const settings = await ctx.db.query("settings").collect();
+    for (const setting of settings) {
+      if (setting.key === "company") continue;
+      await ctx.db.delete(setting._id);
+    }
+    await ctx.db.insert("settings", {
+      key: "workspace_mode",
+      value: "live",
+      updatedAt: Date.now(),
+    });
+    await logAudit(ctx, {
+      action: "demo_cleared",
+      entity: "workspace",
+      summary: `Demonstration dataset cleared by ${viewer.name}. The workspace is now empty and in live mode.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "knowledge", "write");
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const attachDocument = mutation({
+  args: {
+    storageId: v.id("_storage"),
+    name: v.string(),
+    category: v.string(),
+    folder: v.optional(v.string()),
+    confidential: v.optional(v.boolean()),
+    size: v.optional(v.number()),
+    mimeType: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAccess(ctx, "knowledge", "write");
+    const name = args.name.trim();
+    if (!name) throw new ConvexError("Document name is required.");
+    const documentId = await ctx.db.insert("documents", {
+      name,
+      category: args.category,
+      folder: args.folder ?? "General",
+      tags: [args.category.toLowerCase()],
+      storageId: args.storageId,
+      mimeType: args.mimeType,
+      size: args.size,
+      ownerId: viewer.userId as never,
+      approvalStatus: "draft",
+      version: 1,
+      confidential: args.confidential ?? false,
+      createdAt: Date.now(),
+      createdBy: viewer.userId as never,
+    });
+    await ctx.db.insert("documentVersions", {
+      documentId,
+      version: 1,
+      storageId: args.storageId,
+      notes: "Initial upload.",
+      createdAt: Date.now(),
+      createdBy: viewer.userId as never,
+    });
+    await logAudit(ctx, {
+      action: "upload",
+      entity: "documents",
+      entityId: documentId,
+      summary: `Document "${name}" uploaded to ${args.category}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return documentId;
+  },
+});
+
+export const documentUrl = query({
+  args: { documentId: v.id("documents") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAccess(ctx, "knowledge", "read");
+    const doc = await ctx.db.get(args.documentId);
+    if (!doc) return null;
+    if (doc.confidential && !can(viewer.role, "knowledge", "write") && !can(viewer.role, "admin", "read")) {
+      throw new ConvexError("This document is marked confidential and your role cannot access it.");
+    }
+    if (!doc.storageId) return null;
+    return await ctx.storage.getUrl(doc.storageId);
+  },
+});
