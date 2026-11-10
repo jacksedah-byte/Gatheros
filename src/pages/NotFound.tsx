@@ -1,50 +1,81 @@
 import { BrandMark } from "@/components/BrandMark";
 import { useBranding } from "@/hooks/use-branding";
-import { ArrowLeft, Compass } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Compass } from "lucide-react";
 import { Link } from "react-router";
 
 export default function NotFound() {
   const { appName, companyName } = useBranding();
   return (
-    <div className="flex min-h-screen flex-col bg-[#F2F6F3] text-[#10201B]">
-      <header className="flex h-14 items-center border-b border-[#10201B]/10 px-5 md:px-8">
-        <Link to="/" className="flex items-center gap-2.5">
-          <BrandMark className="size-8 rounded-none" />
-          <span>
-            <span className="font-display block text-[13px] leading-none font-semibold tracking-tight">{appName}</span>
-            <span className="mt-1 block text-[8px] tracking-[0.18em] text-[#10201B]/45 uppercase">{companyName}</span>
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#061A14] text-white">
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="absolute inset-0 grid-veil" />
+        <div className="absolute -top-40 left-[15%] size-[520px] rounded-full bg-[#0E7A5C]/22 blur-[140px]" />
+        <div className="absolute right-[-10%] bottom-[-20%] size-[520px] rounded-full bg-[#155F8D]/24 blur-[150px]" />
+      </div>
+
+      <header className="relative flex h-20 items-center justify-between border-b border-white/[0.075] px-5 md:px-8">
+        <Link to="/" className="flex items-center gap-3">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-white/[0.07] ring-1 ring-white/10">
+            <BrandMark className="size-7 rounded-lg" />
           </span>
+          <span>
+            <span className="font-display block text-[14px] leading-none font-semibold tracking-[-0.025em]">
+              {appName}
+            </span>
+            <span className="mt-1.5 block text-[8px] tracking-[0.18em] text-white/38 uppercase">{companyName}</span>
+          </span>
+        </Link>
+        <Link
+          to="/dashboard"
+          className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.055] px-3.5 text-[9px] font-semibold tracking-[0.1em] text-white/65 uppercase transition-colors hover:bg-white/[0.09] hover:text-white"
+        >
+          Workspace <ArrowUpRight className="size-3.5" />
         </Link>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-5 py-16">
-        <div className="w-full max-w-[560px]">
-          <div className="mb-6 flex items-center gap-2 text-[9px] tracking-[0.2em] text-[#1F5F8B] uppercase">
+      <main className="relative flex flex-1 items-center justify-center px-5 py-16">
+        <div className="w-full max-w-[760px]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[9px] font-semibold tracking-[0.16em] text-[#8CE6C3] uppercase">
             <Compass className="size-3.5" /> Path not found
           </div>
-          <p className="font-mono text-[11px] text-[#10201B]/35">ERR / 404</p>
-          <h1 className="font-display mt-2 text-[clamp(2.4rem,6vw,4.2rem)] leading-[0.98] font-semibold tracking-[-0.045em]">
-            This record
-            <br />
-            <span className="text-[#10201B]/30">isn't here.</span>
-          </h1>
-          <p className="mt-5 max-w-[400px] text-[12px] leading-6 text-[#10201B]/55">
-            The page may have moved, or the link may point to a record that has been archived. Return to the workspace overview or go back to the public site.
+
+          <p
+            aria-hidden
+            className="font-display mt-5 bg-gradient-to-b from-white/18 to-white/[0.025] bg-clip-text text-[clamp(6rem,20vw,13rem)] leading-[0.72] font-semibold tracking-[-0.09em] text-transparent select-none"
+          >
+            404
           </p>
+
+          <h1 className="font-display mt-7 text-[clamp(2.3rem,5vw,4rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
+            This record
+            <span className="block text-gradient">isn&apos;t here.</span>
+          </h1>
+          <p className="mt-5 max-w-[460px] text-[12.5px] leading-6 text-white/45">
+            The page may have moved, or the link may point to a record that has been archived. Return to the workspace
+            overview or head back to the public site.
+          </p>
+
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/dashboard" className="inline-flex h-10 items-center gap-2 bg-[#145C46] px-4 text-[10px] font-bold tracking-[0.12em] text-[#F2F6F3] uppercase transition-colors hover:bg-[#1A7257]">
+            <Link
+              to="/dashboard"
+              className="group inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[10px] font-bold tracking-[0.1em] text-[#082219] uppercase transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
+            >
               <ArrowLeft className="size-3.5" /> Workspace overview
             </Link>
-            <Link to="/" className="inline-flex h-10 items-center border border-[#10201B]/15 px-4 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors hover:border-[#1F5F8B]/40">
+            <Link
+              to="/"
+              className="inline-flex h-11 items-center rounded-xl border border-white/12 bg-white/[0.045] px-5 text-[10px] font-semibold tracking-[0.1em] text-white/65 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/[0.08] hover:text-white"
+            >
               Public site
             </Link>
           </div>
         </div>
       </main>
 
-      <footer className="border-t border-[#10201B]/10 px-5 py-4 text-[9px] tracking-wide text-[#10201B]/35 md:px-8">
+      <footer className="relative border-t border-white/[0.075] px-5 py-4 text-[8.5px] tracking-[0.1em] text-white/25 uppercase md:px-8">
         {appName} · Internal operating system · Access controlled
       </footer>
     </div>
   );
 }
+

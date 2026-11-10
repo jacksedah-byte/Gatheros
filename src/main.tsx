@@ -2,6 +2,7 @@ import '@vly-ai/integrations';
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { AppShell } from "@/components/app/AppShell";
+import { BrandMark } from "@/components/BrandMark";
 import { BrandingSync } from "@/components/BrandingSync";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
@@ -46,8 +47,14 @@ const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 // Simple loading fallback for route transitions
 function RouteLoading() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="animate-pulse text-xs tracking-wide text-muted-foreground uppercase">Opening GatherOS…</div>
+    <div className="surface-glow flex min-h-screen items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-4">
+        <div className="relative flex size-14 items-center justify-center rounded-2xl bg-[#071B15] shadow-[0_18px_40px_-20px_rgba(7,27,21,0.7)] ring-1 ring-white/10">
+          <BrandMark className="size-9 rounded-xl" />
+          <span className="absolute -inset-1 -z-10 animate-pulse rounded-[1.15rem] bg-gradient-to-br from-[#0B6B4F]/30 to-[#155F8D]/30 blur-md" />
+        </div>
+        <p className="text-[9px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">Opening GatherOS…</p>
+      </div>
     </div>
   );
 }
@@ -89,16 +96,27 @@ class RootErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
-          <div className="max-w-lg text-center">
-            <p className="text-sm font-semibold">Preview runtime error</p>
-            <p className="mt-2 text-xs text-muted-foreground break-words">
-              {this.state.message}
+        <div className="surface-glow flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
+          <div className="panel-shadow w-full max-w-lg rounded-3xl border border-border/80 bg-card p-7 text-center">
+            <img src="/logo.svg" alt="GatherOS" className="mx-auto size-10 rounded-xl" />
+            <p className="font-display mt-5 text-xl font-semibold tracking-tight">Something interrupted the page.</p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground break-words">
+              {this.state.message || "An unexpected runtime error occurred."}
             </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 inline-flex h-10 items-center rounded-xl bg-primary px-5 text-[11px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Reload the workspace
+            </button>
             {this.state.stack && (
-              <pre className="mt-3 text-left text-[10px] leading-4 text-muted-foreground/80 max-h-40 overflow-auto rounded border border-border/60 p-2">
-                {this.state.stack}
-              </pre>
+              <details className="mt-5 text-left">
+                <summary className="cursor-pointer text-[10px] text-muted-foreground">Technical details</summary>
+                <pre className="mt-2 max-h-40 overflow-auto rounded-xl border border-border/60 bg-secondary/30 p-3 text-[9px] leading-4 text-muted-foreground/80">
+                  {this.state.stack}
+                </pre>
+              </details>
             )}
           </div>
         </div>

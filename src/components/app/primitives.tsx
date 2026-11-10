@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -65,16 +64,19 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-end md:justify-between">
+    <div className="animate-page-in flex flex-col gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="label-eyebrow mb-2 text-accent dark:text-accent">{eyebrow}</p>
+          <p className="label-eyebrow mb-2.5 inline-flex items-center gap-2 text-accent">
+            <span className="size-1.5 rounded-full bg-accent animate-soft-pulse" />
+            {eyebrow}
+          </p>
         )}
-        <h1 className="font-display text-[26px] leading-tight font-semibold text-foreground md:text-[30px]">
+        <h1 className="font-display text-[30px] leading-[1.06] font-semibold tracking-[-0.035em] text-foreground md:text-[38px]">
           {title}
         </h1>
         {description && (
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-2.5 max-w-3xl text-[13px] leading-6 text-muted-foreground">
             {description}
           </p>
         )}
@@ -105,26 +107,26 @@ export function Panel({
     <section
       id={id}
       className={cn(
-        "border border-border bg-card text-card-foreground",
+        "panel-shadow animate-page-in overflow-hidden rounded-2xl border border-border/80 bg-card text-card-foreground",
         className,
       )}
     >
       {(title || actions) && (
-        <div className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-border/70 bg-gradient-to-r from-secondary/35 via-card to-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             {title && (
-              <h2 className="font-display text-[13px] font-semibold tracking-wide uppercase">
+              <h2 className="font-display text-[14px] font-semibold tracking-[-0.01em]">
                 {title}
               </h2>
             )}
             {description && (
-              <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+              <p className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{description}</p>
             )}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -147,20 +149,39 @@ export function MetricTile({
   const toneClass = {
     neutral: "text-foreground",
     positive: "text-emerald-700 dark:text-emerald-400",
-    warning: "text-amber-700 dark:text-amber-400",
+    warning: "text-amber-700 dark:text-amber-500",
     danger: "text-red-700 dark:text-red-400",
-    accent: "text-[#1F5F8B] dark:text-[#7EB6DF]",
+    accent: "text-[#155F8D] dark:text-[#8CCFF2]",
+  }[tone];
+  const iconClass = {
+    neutral: "border-border/80 bg-secondary/70 text-foreground/70",
+    positive: "border-emerald-600/15 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    warning: "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    danger: "border-red-500/15 bg-red-500/10 text-red-700 dark:text-red-400",
+    accent: "border-[#155F8D]/15 bg-[#155F8D]/10 text-[#155F8D] dark:text-[#8CCFF2]",
+  }[tone];
+  const lineClass = {
+    neutral: "from-primary/45 via-primary/15 to-transparent",
+    positive: "from-emerald-500/70 via-emerald-500/20 to-transparent",
+    warning: "from-amber-500/70 via-amber-500/20 to-transparent",
+    danger: "from-red-500/65 via-red-500/15 to-transparent",
+    accent: "from-[#155F8D]/70 via-[#5BB9E8]/30 to-transparent",
   }[tone];
   return (
-    <div className={cn("border border-border bg-card p-4", className)}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="label-eyebrow text-muted-foreground">{label}</p>
-        {icon && <span className="text-muted-foreground">{icon}</span>}
+    <div className={cn("card-lift group relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 panel-shadow", className)}>
+      <span className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r", lineClass)} />
+      <div className="flex items-start justify-between gap-3">
+        <p className="label-eyebrow text-[10px] text-muted-foreground">{label}</p>
+        {icon && (
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105", iconClass)}>
+            {icon}
+          </span>
+        )}
       </div>
-      <p className={cn("font-display mt-2 text-2xl font-semibold tabular-nums", toneClass)}>
+      <p className={cn("font-display mt-3 text-[28px] leading-none font-semibold tabular-nums tracking-[-0.045em]", toneClass)}>
         {value}
       </p>
-      {detail && <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>}
+      {detail && <p className="mt-2 text-[11.5px] leading-5 text-muted-foreground">{detail}</p>}
     </div>
   );
 }
@@ -176,18 +197,18 @@ export function StatusPill({
 }) {
   const tone = toneFor(value);
   const styles: Record<string, string> = {
-    neutral: "border-foreground/15 bg-foreground/5 text-foreground/75",
-    positive: "border-emerald-700/25 bg-emerald-700/8 text-emerald-800 dark:text-emerald-400",
-    warning: "border-amber-700/30 bg-amber-600/10 text-amber-900 dark:text-amber-400",
-    danger: "border-red-700/25 bg-red-600/8 text-red-800 dark:text-red-400",
-    info: "border-sky-700/20 bg-sky-600/8 text-sky-900 dark:text-sky-300",
-    blue: "border-[#1F5F8B]/30 bg-[#1F5F8B]/10 text-[#174B6E] dark:text-[#A8CDEA]",
-    green: "border-[#2F7D5F]/40 bg-[#2F7D5F]/15 text-[#1F5F46] dark:text-[#A8D8C4]",
+    neutral: "border-foreground/10 bg-foreground/[0.045] text-foreground/70",
+    positive: "border-emerald-700/20 bg-emerald-700/[0.07] text-emerald-800 dark:text-emerald-400",
+    warning: "border-amber-700/25 bg-amber-500/10 text-amber-900 dark:text-amber-400",
+    danger: "border-red-700/20 bg-red-500/[0.07] text-red-800 dark:text-red-400",
+    info: "border-sky-700/20 bg-sky-500/[0.07] text-sky-900 dark:text-sky-300",
+    blue: "border-[#1F5F8B]/20 bg-[#1F5F8B]/[0.07] text-[#174B6E] dark:text-[#A8CDEA]",
+    green: "border-[#2F7D5F]/25 bg-[#2F7D5F]/10 text-[#1F5F46] dark:text-[#A8D8C4]",
   };
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold whitespace-nowrap",
         styles[tone],
         className,
       )}
@@ -216,7 +237,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center border border-dashed border-border px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-gradient-to-b from-card to-secondary/25 px-6 py-14 text-center">
+      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl border border-border/70 bg-card shadow-sm">
+        <span className="size-2 rounded-full bg-primary/50" />
+      </div>
       <p className="font-display text-sm font-semibold">{title}</p>
       <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">{description}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -238,12 +262,12 @@ export function Meter({
   const width = max <= 0 ? 0 : Math.min(100, Math.round((value / max) * 100));
   return (
     <div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary/80">
         <div
-          className={cn("h-full rounded-full", {
-            "bg-[#1F5F8B]": !tone || tone === "default",
-            "bg-amber-500": tone === "warning",
-            "bg-red-600": tone === "danger",
+          className={cn("h-full rounded-full transition-[width] duration-700", {
+            "bg-gradient-to-r from-[#0F7A5A] to-[#2AA2C7]": !tone || tone === "default",
+            "bg-gradient-to-r from-amber-500 to-orange-400": tone === "warning",
+            "bg-gradient-to-r from-red-600 to-rose-400": tone === "danger",
           })}
           style={{ width: `${width}%` }}
         />
@@ -271,12 +295,12 @@ export function SearchInput({
 }) {
   return (
     <div className={cn("relative", className)}>
-      <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <Search className="absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-8 pl-8 text-xs"
+        className="h-9 rounded-lg bg-card/70 pl-9 text-xs"
       />
       {value && (
         <button
@@ -385,7 +409,7 @@ export function DataTable({
 
   return (
     <div>
-      <div className="flex flex-col gap-2 border-b border-border bg-card px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-border/70 bg-gradient-to-b from-card to-secondary/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 items-center gap-2">
           <SearchInput
             value={query}
@@ -431,10 +455,10 @@ export function DataTable({
         </div>
       ) : (
         <Table>
-          <TableHeader>
+          <TableHeader className="bg-secondary/30">
             <TableRow className="hover:bg-transparent">
               {bulkActions && (
-                <TableHead className="w-8 pl-3">
+                <TableHead className="w-9 pl-4">
                   <Checkbox
                     checked={allSelected}
                     onCheckedChange={(checked) => {
@@ -478,7 +502,7 @@ export function DataTable({
               return (
                 <TableRow
                   key={row._id}
-                  className={cn("group h-10", onRowClick && "cursor-pointer")}
+                  className={cn("group h-12 transition-colors hover:bg-primary/[0.035]", onRowClick && "cursor-pointer")}
                   onClick={() => onRowClick?.(row)}
                 >
                   {bulkActions && (
@@ -498,7 +522,7 @@ export function DataTable({
                     <TableCell
                       key={col.key}
                       className={cn(
-                        "max-w-[280px] truncate px-3 text-[13px]",
+                        "max-w-[280px] truncate px-3 text-[12.5px]",
                         col.align === "right" && "text-right tabular-nums",
                         col.align === "center" && "text-center",
                         col.hideOnMobile && "hidden md:table-cell",
@@ -516,7 +540,7 @@ export function DataTable({
       )}
 
       {filtered.length > pageSize && (
-        <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between border-t border-border/70 bg-secondary/10 px-4 py-2.5 text-[11px] text-muted-foreground">
           <span>
             Showing {safePage * pageSize + 1}–{Math.min((safePage + 1) * pageSize, filtered.length)} of{" "}
             {filtered.length}
@@ -684,7 +708,7 @@ export function FormDialog({
                     id={`${title}-${field.key}`}
                     value={values[field.key] ?? ""}
                     onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="h-10 w-full rounded-lg border border-input bg-card/70 px-3 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
                   >
                     <option value="">Select…</option>
                     {field.options?.map((option) => (
@@ -694,7 +718,7 @@ export function FormDialog({
                     ))}
                   </select>
                 ) : field.type === "checkbox" ? (
-                  <label className="flex h-9 items-center gap-2 rounded-md border border-input px-2.5 text-sm">
+                  <label className="flex h-10 items-center gap-2 rounded-lg border border-input bg-card/70 px-3 text-sm">
                     <Checkbox
                       checked={Boolean(values[field.key])}
                       onCheckedChange={(checked) =>
@@ -711,7 +735,7 @@ export function FormDialog({
                     value={values[field.key] ?? ""}
                     onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
                     placeholder={field.placeholder}
-                    className="h-9 text-sm"
+                    className="h-10 text-sm"
                   />
                 )}
                 {field.help && <p className="text-[11px] leading-4 text-muted-foreground">{field.help}</p>}
@@ -864,13 +888,13 @@ export function DetailSheet({
   if (!record) return null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-        <SheetHeader className="border-b border-border">
-          <SheetTitle className="font-display text-lg">{title}</SheetTitle>
+      <SheetContent className="w-full overflow-y-auto border-l-border/80 bg-card sm:max-w-2xl">
+        <SheetHeader className="border-b border-border/70 bg-gradient-to-r from-secondary/35 to-card px-5 py-5">
+          <SheetTitle className="font-display text-xl tracking-[-0.02em]">{title}</SheetTitle>
           <SheetDescription>{subtitle}</SheetDescription>
           {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
         </SheetHeader>
-        <div className="space-y-6 px-4 pb-8">
+        <div className="space-y-6 px-5 pb-8">
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             {fields.map((field) => {
               const raw = record[field.key];
@@ -1002,7 +1026,7 @@ export function EntityManager({
               onChange={(e) =>
                 setFilterValues((v) => ({ ...v, [filter.field]: e.target.value }))
               }
-              className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+              className="h-9 rounded-lg border border-input bg-card/70 px-2.5 text-xs"
               aria-label={filter.label}
             >
               <option value="">{filter.label}: all</option>
@@ -1024,7 +1048,7 @@ export function EntityManager({
         </div>
       </div>
 
-      <div className="mt-3 border border-border bg-card">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-border/80 bg-card panel-shadow">
         <DataTable
           rows={filteredRows}
           columns={columns}
@@ -1162,9 +1186,9 @@ export function SummaryStrip({
   items: { label: string; value: ReactNode; tone?: "default" | "warning" | "danger" | "positive" }[];
 }) {
   return (
-    <div className="grid grid-cols-2 divide-x divide-border border border-border bg-card sm:grid-cols-3 lg:grid-cols-5">
+    <div className="panel-shadow animate-page-in grid grid-cols-2 divide-x divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-card sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item, i) => (
-        <div key={`${item.label}-${i}`} className="px-4 py-3">
+        <div key={`${item.label}-${i}`} className="px-5 py-4">
           <p className="label-eyebrow text-[9px] text-muted-foreground">{item.label}</p>
           <p
             className={cn(

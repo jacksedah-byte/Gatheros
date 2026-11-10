@@ -234,18 +234,19 @@ function NavItemRow({
       onClick={onNavigate}
       className={() =>
         cn(
-          "group flex h-8 items-center gap-2.5 rounded px-2.5 text-[13px] transition-colors",
+          "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[12.5px] font-medium transition-all duration-200",
           active
-            ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)]"
-            : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+            ? "bg-gradient-to-r from-[#1A6049] via-[#144C39] to-[#103F2F] text-white shadow-[0_6px_18px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.07)]"
+            : "text-sidebar-foreground/65 hover:translate-x-0.5 hover:bg-white/[0.055] hover:text-sidebar-foreground",
         )
       }
       title={collapsed ? item.label : undefined}
     >
-      <Icon className="size-4 shrink-0" />
+      <span className={cn("absolute left-0 h-4 w-0.5 rounded-full bg-sidebar-primary transition-opacity", active ? "opacity-100" : "opacity-0")} />
+      <Icon className={cn("size-4 shrink-0 transition-colors", active ? "text-sidebar-primary" : "text-sidebar-foreground/45 group-hover:text-sidebar-foreground/75")} />
       {!collapsed && <span className="truncate">{item.label}</span>}
       {!collapsed && item.badge && (
-        <span className="ml-auto rounded bg-sidebar-primary/15 px-1 text-[9px] font-semibold text-sidebar-primary">
+        <span className="ml-auto rounded-full bg-sidebar-primary/15 px-1.5 py-0.5 text-[9px] font-semibold text-sidebar-primary">
           {item.badge}
         </span>
       )}
@@ -283,20 +284,25 @@ function SidebarNav({
   const isAllowed = (module: string) => !access || access[module]?.read;
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className={cn("flex h-14 items-center border-b border-sidebar-border", collapsed ? "justify-center px-2" : "justify-between px-4")}>
+    <div className="relative flex h-full flex-col overflow-hidden border-r border-white/[0.04] bg-[linear-gradient(180deg,#071B15_0%,#071B15_48%,#09271E_100%)] text-sidebar-foreground shadow-[10px_0_40px_-28px_rgba(3,23,16,0.7)]">
+      <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-64 -translate-x-1/2 rounded-full bg-[#2A8768]/20 blur-3xl" />
+      <div className="pointer-events-none absolute right-[-25%] bottom-[8%] size-56 rounded-full bg-[#1F5F8B]/10 blur-3xl" />
+      <div className="relative z-10 flex h-full flex-col">
+      <div className={cn("flex h-20 items-center border-b border-white/[0.055]", collapsed ? "justify-center px-2" : "justify-between px-4")}>
         <button
           type="button"
           onClick={() => { onNavigate?.(); navigate("/dashboard"); }}
-          className="flex items-center gap-2.5 text-left"
+          className="group flex items-center gap-3 text-left"
         >
-          <BrandMark className="size-7 rounded" />
+          <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.055] ring-1 ring-white/10 transition-colors group-hover:bg-white/[0.09]">
+            <BrandMark className="size-7 rounded-lg" />
+          </span>
           {!collapsed && (
             <span>
-              <span className="font-display block text-[13px] leading-none font-semibold tracking-tight text-[#F2F6F3]">
+              <span className="font-display block text-[14px] leading-none font-semibold tracking-[-0.02em] text-white">
                 {appName}
               </span>
-              <span className="mt-1 block text-[9px] uppercase tracking-[0.16em] text-sidebar-foreground/45">
+              <span className="mt-1.5 block text-[8.5px] uppercase tracking-[0.18em] text-sidebar-foreground/42">
                 {companyName}
               </span>
             </span>
@@ -306,7 +312,7 @@ function SidebarNav({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="text-sidebar-foreground/40 hover:text-sidebar-foreground"
+            className="flex size-8 items-center justify-center rounded-lg text-sidebar-foreground/35 transition-colors hover:bg-white/[0.06] hover:text-sidebar-foreground"
             aria-label="Collapse navigation"
           >
             <PanelLeftClose className="size-4" />
@@ -315,33 +321,33 @@ function SidebarNav({
       </div>
 
       {!collapsed && (
-        <div className="border-b border-sidebar-border px-3 py-2.5">
+        <div className="border-b border-white/[0.055] px-3.5 py-3">
           <button
             type="button"
             onClick={() => {
               window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
             }}
-            className="flex w-full items-center gap-2 rounded border border-sidebar-border bg-black/20 px-2.5 py-1.5 text-left text-[11px] text-sidebar-foreground/50 hover:border-sidebar-foreground/20 hover:text-sidebar-foreground/80"
+            className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-white/[0.075] bg-white/[0.045] px-3 text-left text-[11.5px] text-sidebar-foreground/50 transition-all hover:border-white/15 hover:bg-white/[0.07] hover:text-sidebar-foreground/85"
           >
             <Search className="size-3.5" />
             <span>Search everything</span>
-            <kbd className="ml-auto rounded border border-sidebar-border px-1 text-[9px]">⌘K</kbd>
+            <kbd className="ml-auto rounded-md border border-white/10 bg-black/15 px-1.5 py-0.5 text-[8.5px]">⌘K</kbd>
           </button>
         </div>
       )}
 
-      <nav className={cn("scrollbar-thin flex-1 overflow-y-auto py-3", collapsed ? "px-1.5" : "px-2.5")}>
+      <nav className={cn("scrollbar-thin flex-1 overflow-y-auto py-4", collapsed ? "px-2" : "px-3")}>
         {NAV_GROUPS.map((group) => {
           const items = group.items.filter((item) => isAllowed(item.module));
           if (!items.length) return null;
           const open = openGroups[group.label] !== false;
           return (
-            <div key={group.label} className="mb-1">
+            <div key={group.label} className="mb-2.5">
               {!collapsed ? (
                 <button
                   type="button"
                   onClick={() => setOpenGroups((prev) => ({ ...prev, [group.label]: !open }))}
-                  className="flex h-7 w-full items-center justify-between px-2 text-[9px] font-semibold tracking-[0.14em] text-sidebar-foreground/35 uppercase hover:text-sidebar-foreground/60"
+                  className="flex h-8 w-full items-center justify-between px-2.5 text-[8.5px] font-semibold tracking-[0.16em] text-sidebar-foreground/30 uppercase transition-colors hover:text-sidebar-foreground/55"
                 >
                   {group.label}
                   <ChevronDown className={cn("size-3 transition-transform", !open && "-rotate-90")} />
@@ -366,29 +372,33 @@ function SidebarNav({
         })}
       </nav>
 
-      <div className={cn("border-t border-sidebar-border p-2.5", collapsed && "flex justify-center")}>
+      <div className={cn("border-t border-white/[0.055] bg-black/10 p-3", collapsed && "flex justify-center")}>
         {collapsed ? (
           onToggleCollapse && (
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
+              className="flex size-8 items-center justify-center rounded-lg text-sidebar-foreground/45 transition-colors hover:bg-white/[0.06] hover:text-sidebar-foreground"
               aria-label="Expand navigation"
             >
               <PanelLeftOpen className="size-4" />
             </button>
           )
         ) : (
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-[10px] text-sidebar-foreground/40">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              Kenya · Africa/Nairobi · KES
+          <div className="rounded-xl border border-white/[0.06] bg-white/[0.035] px-3 py-2.5">
+            <div className="flex items-center gap-2 text-[10px] font-medium text-sidebar-foreground/55">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-45" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+              </span>
+              All systems operational
             </div>
-            <p className="text-[9px] leading-4 text-sidebar-foreground/30">
-              Enterprise operations system · v1.0
+            <p className="mt-1.5 text-[8.5px] leading-4 tracking-wide text-sidebar-foreground/30">
+              Nairobi · Africa/Nairobi · KES · v1.0
             </p>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
@@ -558,21 +568,21 @@ function Topbar({
   });
 
   return (
-    <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-5">
+    <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border/75 bg-background/80 px-3 shadow-[0_1px_0_rgba(7,31,23,0.025)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70 md:px-6">
       <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onOpenNav} aria-label="Open navigation">
         <MenuIcon className="size-4" />
       </Button>
-      <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1 text-[11px] text-muted-foreground sm:flex">
-        <button type="button" onClick={() => navigate("/dashboard")} className="hover:text-foreground">
+      <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1 text-[11.5px] text-muted-foreground sm:flex">
+        <button type="button" onClick={() => navigate("/dashboard")} className="transition-colors hover:text-foreground">
           {appName}
         </button>
         {crumbs.slice(0, 3).map((crumb) => (
-          <span key={crumb.path} className="flex min-w-0 items-center gap-1">
-            <ChevronRight className="size-3 shrink-0 opacity-40" />
+          <span key={crumb.path} className="flex min-w-0 items-center gap-1.5">
+            <ChevronRight className="size-3 shrink-0 opacity-35" />
             {crumb.last ? (
-              <span className="truncate font-medium text-foreground">{crumb.label}</span>
+              <span className="truncate font-semibold text-foreground">{crumb.label}</span>
             ) : (
-              <button type="button" onClick={() => navigate(crumb.path)} className="truncate hover:text-foreground">
+              <button type="button" onClick={() => navigate(crumb.path)} className="truncate transition-colors hover:text-foreground">
                 {crumb.label}
               </button>
             )}
@@ -583,11 +593,11 @@ function Topbar({
         <button
           type="button"
           onClick={onOpenPalette}
-          className="hidden h-8 items-center gap-2 rounded border border-border bg-card px-2.5 text-[11px] text-muted-foreground hover:border-foreground/20 sm:flex sm:w-56"
+          className="hidden h-9 items-center gap-2 rounded-xl border border-border/80 bg-card/70 px-3 text-[11px] text-muted-foreground shadow-[0_1px_2px_rgba(7,31,23,0.03)] transition-all hover:border-primary/20 hover:bg-card hover:text-foreground sm:flex sm:w-64"
         >
           <Search className="size-3.5" />
           <span className="truncate">Search {appName}…</span>
-          <kbd className="ml-auto rounded border border-border px-1 text-[9px]">⌘K</kbd>
+          <kbd className="ml-auto rounded-md border border-border/80 bg-secondary/60 px-1.5 py-0.5 text-[8.5px]">⌘K</kbd>
         </button>
         <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={onOpenPalette} aria-label="Search">
           <Search className="size-4" />
@@ -596,28 +606,33 @@ function Topbar({
           <button
             type="button"
             onClick={() => navigate("/admin?tab=demo")}
-            className="hidden items-center gap-1 rounded border border-[#2F7D5F]/50 bg-[#2F7D5F]/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-[#1F5F46] lg:flex dark:text-[#A8D8C4]"
+            className="hidden items-center gap-1.5 rounded-full border border-[#2F7D5F]/25 bg-[#2F7D5F]/10 px-2.5 py-1 text-[8.5px] font-semibold uppercase tracking-[0.1em] text-[#1F5F46] transition-colors hover:bg-[#2F7D5F]/15 lg:flex dark:text-[#A8D8C4]"
             title="This workspace contains demonstration records. Manage it in Administration."
           >
             <CircleDot className="size-2.5" /> Demo data
           </button>
         )}
-        <Button variant="ghost" size="icon-sm" onClick={() => setDark(!dark)} aria-label="Toggle theme">
+        <Button variant="ghost" size="icon-sm" onClick={() => setDark(!dark)} aria-label="Toggle theme" className="rounded-xl">
           {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </Button>
-        <Button variant="ghost" size="icon-sm" className="relative" onClick={() => setNotificationsOpen(true)} aria-label="Notifications">
+        <Button variant="ghost" size="icon-sm" className="relative rounded-xl" onClick={() => setNotificationsOpen(true)} aria-label="Notifications">
           <Bell className="size-4" />
           {unread > 0 && (
-            <span className="absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full bg-[#1F5F8B] text-[8px] font-bold text-white">
+            <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full border-2 border-background bg-[#155F8D] text-[8px] font-bold text-white">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
         </Button>
+        <div className="mx-1 hidden h-6 w-px bg-border/80 xl:block" />
+        <div className="hidden text-right leading-tight xl:block">
+          <p className="max-w-32 truncate text-[11px] font-semibold">{user?.name ?? "Team member"}</p>
+          <p className="mt-0.5 max-w-32 truncate text-[9px] text-muted-foreground">{access?.label ?? "Loading role…"}</p>
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className="ml-0.5 flex items-center gap-2 rounded-full outline-none" aria-label="Account menu">
-              <Avatar className="size-7">
-                <AvatarFallback className="bg-[#145C46] text-[10px] font-semibold text-[#F2F6F3]">
+            <button type="button" className="ml-0.5 flex items-center gap-2 rounded-full outline-none ring-primary/25 ring-offset-2 ring-offset-background transition hover:ring-2" aria-label="Account menu">
+              <Avatar className="size-8 shadow-sm">
+                <AvatarFallback className="bg-[linear-gradient(135deg,#0B6B4F,#155F8D)] text-[10px] font-semibold text-white">
                   {initials(user?.name ?? user?.email)}
                 </AvatarFallback>
               </Avatar>
@@ -751,8 +766,8 @@ export function AppShell() {
   const firstAllowed = ALL_NAV.find((item) => accessMap?.[item.module]?.read);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="no-print fixed inset-y-0 left-0 z-40 hidden md:block" style={{ width: collapsed ? 64 : 248 }}>
+    <div className="surface-glow min-h-screen bg-background">
+      <div className="no-print fixed inset-y-0 left-0 z-40 hidden md:block" style={{ width: collapsed ? 68 : 260 }}>
         <SidebarNav
           collapsed={collapsed}
           access={accessMap}
@@ -761,7 +776,7 @@ export function AppShell() {
       </div>
 
       <Sheet open={mobileNav} onOpenChange={setMobileNav}>
-        <SheetContent side="left" className="w-[280px] p-0">
+        <SheetContent side="left" className="w-[300px] border-r-white/10 bg-sidebar p-0 text-sidebar-foreground">
           <SheetHeader className="sr-only">
             <SheetTitle>GatherOS navigation</SheetTitle>
           </SheetHeader>
@@ -771,8 +786,8 @@ export function AppShell() {
 
       <div
         className={cn(
-          "flex min-h-screen flex-col transition-[margin] duration-200 md:ml-16",
-          !collapsed && "md:ml-[248px]",
+          "flex min-h-screen flex-col transition-[margin] duration-300 ease-out md:ml-[68px]",
+          !collapsed && "md:ml-[260px]",
         )}
       >
         <Topbar
@@ -783,16 +798,16 @@ export function AppShell() {
           setDark={setDark}
         />
         {me?.demoMode && (
-          <div className="no-print flex items-center gap-2 border-b border-[#2F7D5F]/25 bg-[#2F7D5F]/8 px-4 py-1.5 text-[10px] text-[#1F5F46] dark:text-[#A8D8C4]">
-            <span className="font-semibold uppercase tracking-wider">Demonstration workspace</span>
-            <span className="hidden sm:inline">
+          <div className="no-print flex items-center gap-2 border-b border-[#2F7D5F]/20 bg-gradient-to-r from-[#2F7D5F]/10 via-[#2F7D5F]/[0.055] to-[#155F8D]/[0.055] px-4 py-2 text-[10px] text-[#1F5F46] md:px-6 dark:text-[#A8D8C4]">
+            <span className="font-semibold uppercase tracking-[0.1em]">Demonstration workspace</span>
+            <span className="hidden sm:inline text-[#1F5F46]/75 dark:text-[#A8D8C4]/75">
               Figures are derived from clearly labelled sample records — not company actuals. Clear or reset it in
               Administration → Workspace data.
             </span>
           </div>
         )}
-        <main className="flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-7">
-          <div className="mx-auto w-full max-w-[1500px]">
+        <main className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
+          <div key={location.pathname} className="animate-page-in mx-auto w-full max-w-[1500px]">
             {!access ? (
               <div className="flex min-h-[50vh] items-center justify-center">
                 <p className="animate-pulse text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
@@ -819,9 +834,12 @@ export function AppShell() {
             )}
           </div>
         </main>
-        <footer className="no-print border-t border-border px-4 py-3 text-[10px] text-muted-foreground md:px-6">
+        <footer className="no-print border-t border-border/60 px-4 py-4 text-[9.5px] text-muted-foreground/80 md:px-7">
           <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2">
-            <span>{appName} · The Gathering & Co. · Internal operating system</span>
+            <span className="flex items-center gap-2">
+              <span className="size-1.5 rounded-full bg-primary/60" />
+              {appName} · The Gathering &amp; Co. · Internal operating system
+            </span>
             <span className="flex items-center gap-3">
               <span>Kenya Data Protection Act — access controlled</span>
               <span className="hidden sm:inline">Server-side permissions · Audit trail active</span>

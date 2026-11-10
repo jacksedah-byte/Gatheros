@@ -1,4 +1,4 @@
-import { MetricTile, PageHeader, Panel, StatusPill, SummaryStrip } from "@/components/app/primitives";
+import { MetricTile, Panel, StatusPill, SummaryStrip } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -70,11 +70,11 @@ export default function Dashboard() {
 
   if (!data) {
     return (
-      <div className="space-y-5">
-        <PageHeader title="Company overview" eyebrow="Executive overview" description="Loading live company records…" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-6">
+        <div className="h-56 animate-pulse rounded-[1.75rem] bg-[#0B2A20]/15" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse border border-border bg-muted/40" />
+            <div key={i} className="h-32 animate-pulse rounded-2xl border border-border/60 bg-card" />
           ))}
         </div>
       </div>
@@ -123,58 +123,139 @@ export default function Dashboard() {
     { name: "Planning", value: data.statusDistribution.filter((s) => s.status === "planning").length },
     { name: "On hold", value: data.statusDistribution.filter((s) => s.status === "on hold").length },
   ].filter((d) => d.value > 0);
-  const pieColours = ["#1F5F8B", "#5B9BD5", "#2F7D5F", "#9A6B2F"];
+  const pieColours = ["#155F8D", "#0B7C5A", "#5BB9E8", "#7AD4B1"];
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="Executive overview · The Gathering & Co."
-        title="Company operating picture"
-        description="A live view of delivery, commercial exposure and the decisions that need attention. Every figure is derived from current records; demonstration data is labelled in the header."
-        actions={
-          <>
-            <span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex">
-              <Clock className="size-3" /> Updated {date(data.generatedAt, "d MMM, HH:mm")}
-            </span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-1.5">
-                  <Settings2 className="size-3.5" /> Customise
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>Dashboard widgets</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {WIDGETS.map((widget) => (
-                  <DropdownMenuCheckboxItem
-                    key={widget.key}
-                    checked={!hidden.includes(widget.key)}
-                    onCheckedChange={() => toggle(widget.key)}
-                  >
-                    {widget.label}
-                  </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem
-                  checked={hidden.length === 0}
-                  onCheckedChange={() => {
-                    setHidden([]);
-                    localStorage.setItem("gatheros:dashboard-hidden", "[]");
-                  }}
+    <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#061A14] p-6 text-white shadow-[0_35px_100px_-55px_rgba(5,40,28,0.9)] md:p-8">
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <div className="absolute inset-0 grid-veil opacity-55" />
+          <div className="absolute -top-32 right-[-8%] size-[440px] rounded-full bg-[#155F8D]/22 blur-[110px]" />
+          <div className="absolute bottom-[-55%] left-[12%] size-[380px] rounded-full bg-[#0E7A5C]/22 blur-[100px]" />
+        </div>
+        <div className="relative grid gap-8 xl:grid-cols-[1.45fr_0.55fr] xl:items-end">
+          <div>
+            <div className="flex flex-wrap items-center gap-3 text-[9px] tracking-[0.12em] uppercase">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#8CE6C3]/15 bg-[#8CE6C3]/[0.075] px-2.5 py-1 font-semibold text-[#8CE6C3]">
+                <span className="relative flex size-1.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#8CE6C3] opacity-40" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-[#8CE6C3]" />
+                </span>
+                Live command centre
+              </span>
+              <span className="flex items-center gap-1.5 text-white/32">
+                <Clock className="size-3" /> Updated {date(data.generatedAt, "d MMM, HH:mm")}
+              </span>
+            </div>
+            <h1 className="font-display mt-5 max-w-[720px] text-[clamp(2rem,4vw,3.3rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
+              Your operating picture,
+              <span className="text-gradient block">at a glance.</span>
+            </h1>
+            <p className="mt-4 max-w-[650px] text-[12.5px] leading-6 text-white/45">
+              Delivery, commercial exposure and the decisions that need attention — derived from current records.
+              Demonstration data is labelled in the header.
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              {events && (
+                <Link
+                  to="/events?new=1"
+                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-white px-3.5 text-[10px] font-bold tracking-[0.06em] text-[#082219] uppercase transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
                 >
-                  Show all widgets
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button size="sm" className="gap-1.5" onClick={() => navigate("/reports")}>
-              <BarChart3 className="size-3.5" /> Open reports
-            </Button>
-          </>
-        }
-      />
+                  <CalendarDays className="size-3.5" /> Create event
+                </Link>
+              )}
+              {projects && (
+                <Link
+                  to="/projects?new=1"
+                  className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.055] px-3.5 text-[10px] font-semibold tracking-[0.06em] text-white/70 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/[0.09] hover:text-white"
+                >
+                  <LayoutGrid className="size-3.5" /> New project
+                </Link>
+              )}
+              <Link
+                to="/assistant"
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.055] px-3.5 text-[10px] font-semibold tracking-[0.06em] text-white/70 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/[0.09] hover:text-white"
+              >
+                Ask GatherOS <ArrowUpRight className="size-3.5" />
+              </Link>
+              <div className="ml-auto flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1.5 border border-white/10 bg-white/[0.045] text-white/65 hover:bg-white/[0.09] hover:text-white"
+                    >
+                      <Settings2 className="size-3.5" /> Customise
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel>Dashboard widgets</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {WIDGETS.map((widget) => (
+                      <DropdownMenuCheckboxItem
+                        key={widget.key}
+                        checked={!hidden.includes(widget.key)}
+                        onCheckedChange={() => toggle(widget.key)}
+                      >
+                        {widget.label}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuCheckboxItem
+                      checked={hidden.length === 0}
+                      onCheckedChange={() => {
+                        setHidden([]);
+                        localStorage.setItem("gatheros:dashboard-hidden", "[]");
+                      }}
+                    >
+                      Show all widgets
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  size="sm"
+                  className="gap-1.5 border-white/10 bg-white text-[#082219] hover:bg-[#F3FBF7]"
+                  onClick={() => navigate("/reports")}
+                >
+                  <BarChart3 className="size-3.5" /> Reports
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-sm">
+            <div className="flex items-center justify-between border-b border-white/[0.075] pb-2.5">
+              <p className="text-[8px] font-semibold tracking-[0.15em] text-white/35 uppercase">Live signal</p>
+              <span className="text-[8px] text-[#8CE6C3]" aria-hidden>
+                ●
+              </span>
+            </div>
+            <div className="mt-1 divide-y divide-white/[0.06]">
+              {[
+                { label: "Executive alerts", value: alerts.length, tone: alerts.length > 0 ? "amber" : "green" },
+                { label: "Overdue tasks", value: m.overdueTasks ?? 0, tone: (m.overdueTasks ?? 0) > 0 ? "red" : "green" },
+                { label: "Pending approvals", value: m.pendingApprovals ?? 0, tone: (m.pendingApprovals ?? 0) > 0 ? "amber" : "green" },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center gap-2.5 py-2.5">
+                  <span className={cn("size-1.5 rounded-full", item.tone === "red" ? "bg-red-400" : item.tone === "amber" ? "bg-amber-300" : "bg-[#8CE6C3]")} />
+                  <span className="flex-1 text-[10px] text-white/48">{item.label}</span>
+                  <span className="font-display text-[14px] font-semibold text-white/82">{num(item.value)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 rounded-xl bg-[#8CE6C3]/[0.065] px-3 py-2 text-[8.5px] leading-4 text-[#8CE6C3]/65">
+              {alerts.length === 0 && (m.overdueTasks ?? 0) === 0
+                ? "All recorded controls are clear."
+                : "Open an alert or task to clear the next decision."}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {show("metrics") && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {projects && (
             <MetricTile
               label="Active projects"
@@ -254,7 +335,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid gap-5 lg:grid-cols-12">
         {show("revenue") && finance && (
           <Panel
             className="lg:col-span-8"

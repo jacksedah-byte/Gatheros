@@ -39,7 +39,7 @@ export function BrandingSync() {
     setIcon("icon", favicon, type);
     setIcon("apple-touch-icon", appIcon);
     const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (theme) theme.content = "#0b211b";
+    if (theme) theme.content = "#071b15";
     const applicationName = document.querySelector<HTMLMetaElement>('meta[name="application-name"]');
     if (applicationName) applicationName.content = appName;
   }, [appName, companyName, logoUrl, faviconUrl, iconUrl]);
