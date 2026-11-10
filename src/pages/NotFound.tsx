@@ -68,8 +68,18 @@ export default function NotFound() {
         </div>
       </main>
 
-      <footer className="relative border-t border-white/[0.075] px-5 py-4 text-[10.5px] text-white/45 md:px-8">
-        {appName} · Internal operating system · Access controlled
+      <footer className="relative border-t border-white/[0.075] px-5 py-4 text-[11.5px] text-white/55 md:px-8">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <span>© {new Date().getFullYear()} {companyName}. All rights reserved.</span>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a href="mailto:info@thegatheringandco.online" className="transition-colors hover:text-white">
+              info@thegatheringandco.online
+            </a>
+            <a href="mailto:admin@thegatheringandco.online" className="transition-colors hover:text-white">
+              admin@thegatheringandco.online
+            </a>
+          </span>
+        </div>
       </footer>
     </div>
   );

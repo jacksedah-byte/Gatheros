@@ -344,13 +344,22 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           </motion.div>
         </div>
 
-        <div className="relative border-t border-[#0B211A]/7 px-5 py-4 text-[10.5px] leading-4 text-[#0B211A]/50 lg:px-10">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {appName} · {companyName} · Internal operating system
-            </span>
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="size-3" /> Server-enforced access · Audit trail active
+        <div className="relative border-t border-[#0B211A]/7 px-5 py-4 text-[11.5px] leading-5 text-[#0B211A]/60 lg:px-10">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <span>© {new Date().getFullYear()} {companyName}. All rights reserved.</span>
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a
+                href="mailto:info@thegatheringandco.online"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#0B211A]"
+              >
+                <Mail className="size-3" /> info@thegatheringandco.online
+              </a>
+              <a
+                href="mailto:admin@thegatheringandco.online"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#0B211A]"
+              >
+                <Mail className="size-3" /> admin@thegatheringandco.online
+              </a>
             </span>
           </div>
         </div>

@@ -17,6 +17,8 @@ import {
   Handshake,
   LayoutGrid,
   Lock,
+  Mail,
+  MapPin,
   Menu,
   ShieldCheck,
   Sparkles,
@@ -1145,73 +1147,43 @@ export default function Landing() {
       <footer className="relative overflow-hidden bg-[#061A14] pt-16 text-white">
         <div className="pointer-events-none absolute inset-0 grid-veil opacity-25" aria-hidden />
         <div className="relative mx-auto max-w-[1320px] px-5 md:px-8">
-          <div className="flex flex-col justify-between gap-10 border-b border-white/[0.075] pb-12 lg:flex-row">
-            <div className="max-w-[380px]">
+          <div className="grid gap-10 border-b border-white/[0.075] pb-12 md:grid-cols-[1.5fr_1fr]">
+            <div className="max-w-[560px]">
               <Brand light />
-              <p className="mt-5 text-[12.5px] leading-6 text-white/60">
-                The internal operating system for The Gathering &amp; Co. One record from first brief to final
-                reconciliation.
+              <p className="mt-5 text-[13px] leading-6 text-white/65">
+                The Gathering &amp; Co. delivers events and manages the operations behind them from Nairobi, Kenya.
+                GatherOS is our internal operating system.
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <span className="rounded-full border border-white/12 px-2.5 py-1 text-[10.5px] text-white/55">
-                  Nairobi, Kenya
-                </span>
-                <span className="rounded-full border border-white/12 px-2.5 py-1 text-[10.5px] text-white/55">
-                  Africa/Nairobi
-                </span>
-                <span className="rounded-full border border-white/12 px-2.5 py-1 text-[10.5px] text-white/55">
-                  KES
-                </span>
-              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:gap-20">
-              <div>
-                <p className="text-[11px] font-semibold text-white/55">Platform</p>
-                <div className="mt-4 space-y-2.5">
-                  {NAV.slice(0, 3).map((item) => (
-                    <a
-                      key={item.href}
-                      href={item.href}
-                      className="block text-[12px] text-white/65 transition-colors hover:text-white"
-                    >
-                      {item.label}
-                    </a>
-                  ))}
-                </div>
+            <div className="md:justify-self-end">
+              <p className="text-[12px] font-semibold text-white/80">Contact</p>
+              <div className="mt-4 space-y-3">
+                <a
+                  href="mailto:info@thegatheringandco.online"
+                  className="flex items-center gap-2.5 text-[12.5px] text-white/65 transition-colors hover:text-white"
+                >
+                  <Mail className="size-3.5 text-[#8CE6C3]" />
+                  info@thegatheringandco.online
+                </a>
+                <a
+                  href="mailto:admin@thegatheringandco.online"
+                  className="flex items-center gap-2.5 text-[12.5px] text-white/65 transition-colors hover:text-white"
+                >
+                  <Mail className="size-3.5 text-[#8CE6C3]" />
+                  admin@thegatheringandco.online
+                </a>
               </div>
-              <div>
-                <p className="text-[11px] font-semibold text-white/55">Access</p>
-                <div className="mt-4 space-y-2.5">
-                  <Link to={ENTER} className="block text-[12px] text-white/65 transition-colors hover:text-white">
-                    Sign in
-                  </Link>
-                  <Link to={ENTER} className="block text-[12px] text-white/60 transition-colors hover:text-white">
-                    Open workspace
-                  </Link>
-                  <span className="block text-[12px] text-white/40">Company accounts only</span>
-                </div>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold text-white/55">Trust</p>
-                <div className="mt-4 space-y-2.5">
-                  <span className="flex items-center gap-2 text-[12px] text-white/65">
-                    <ShieldCheck className="size-3.5 text-[#8CE6C3]" /> Audit trail
-                  </span>
-                  <span className="flex items-center gap-2 text-[12px] text-white/65">
-                    <Lock className="size-3.5 text-[#8CE6C3]" /> Server permissions
-                  </span>
-                  <span className="flex items-center gap-2 text-[12px] text-white/65">
-                    <Globe2 className="size-3.5 text-[#8CE6C3]" /> Kenya DPA
-                  </span>
-                </div>
-              </div>
+              <p className="mt-4 flex items-center gap-2.5 text-[12.5px] text-white/65">
+                <MapPin className="size-3.5 text-[#8CE6C3]" />
+                Nairobi, Kenya
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-2 py-5 text-[11px] text-white/45 sm:flex-row">
-            <p>© {new Date().getFullYear()} The Gathering &amp; Co. {appName} is an internal operating system.</p>
-            <p>Role-based access · Audit history retained.</p>
+          <div className="flex flex-col gap-2 py-5 text-[12px] text-white/55 sm:flex-row sm:items-center sm:justify-between">
+            <p>© {new Date().getFullYear()} The Gathering &amp; Co. All rights reserved.</p>
+            <p>{appName} · Internal operations</p>
           </div>
 
           <p

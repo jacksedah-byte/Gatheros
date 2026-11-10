@@ -60,6 +60,7 @@ import {
   LayoutDashboard,
   Library,
   LogOut,
+  Mail,
   Megaphone,
   Menu as MenuIcon,
   Mic2,
@@ -678,7 +679,6 @@ function Topbar({
 export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
   const access = useQuery(api.admin.myAccess);
-  const { appName } = useBranding();
   const profile = useQuery(api.admin.myProfile);
   const updateProfile = useMutation(api.admin.updateProfile);
   const { dark, setDark } = useTheme();
@@ -811,15 +811,22 @@ export function AppShell() {
             )}
           </div>
         </main>
-        <footer className="no-print border-t border-border/60 px-4 py-4 text-[11px] text-muted-foreground md:px-7">
-          <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <span className="size-1.5 rounded-full bg-primary/60" />
-              {appName} · The Gathering &amp; Co. · Internal operating system
-            </span>
-            <span className="flex items-center gap-3">
-              <span>Kenya Data Protection Act — access controlled</span>
-              <span className="hidden sm:inline">Server-side permissions · Audit trail active</span>
+        <footer className="no-print border-t border-border/60 px-4 py-3.5 text-[11.5px] text-muted-foreground md:px-7">
+          <div className="mx-auto flex max-w-[1500px] flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <span>© {new Date().getFullYear()} The Gathering &amp; Co. All rights reserved.</span>
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <a
+                href="mailto:info@thegatheringandco.online"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+              >
+                <Mail className="size-3" /> info@thegatheringandco.online
+              </a>
+              <a
+                href="mailto:admin@thegatheringandco.online"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+              >
+                <Mail className="size-3" /> admin@thegatheringandco.online
+              </a>
             </span>
           </div>
         </footer>
