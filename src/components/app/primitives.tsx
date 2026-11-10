@@ -857,6 +857,38 @@ export function ActivityFeed({
   );
 }
 
+export function RecordHistory({ entity, recordId }: { entity: string; recordId: string }) {
+  const versions = useQuery(
+    api.records.versionHistory,
+    entity && recordId ? { entity, id: recordId } : "skip",
+  );
+  return (
+    <div>
+      <h3 className="font-display mb-3 text-xs font-semibold tracking-wide uppercase">
+        Version history
+      </h3>
+      {!versions ? (
+        <p className="text-xs text-muted-foreground">Loading versions…</p>
+      ) : (
+        <ol className="space-y-2">
+          {versions.slice(0, 8).map((version) => (
+            <li key={version._id} className="rounded-lg border border-border/70 bg-secondary/15 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                <span className="font-medium">Version {version.version} · {titleCase(version.changeType)}</span>
+                <span className="text-muted-foreground">{dateTime(version.createdAt)}</span>
+              </div>
+              <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+                {version.changedByName ?? "System"} · snapshot retained
+              </p>
+            </li>
+          ))}
+          {versions.length === 0 && <li className="text-xs text-muted-foreground">No versions captured yet.</li>}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 export function DetailSheet({
   open,
   onOpenChange,
@@ -924,6 +956,9 @@ export function DetailSheet({
           </div>
           {children && <div className="border-t border-border pt-4">{children}</div>}
           <div className="border-t border-border pt-4">
+            <RecordHistory entity={entity} recordId={record._id} />
+          </div>
+          <div className="border-t border-border pt-4">
             <h3 className="font-display mb-3 text-xs font-semibold tracking-wide uppercase">
               Activity & discussion
             </h3>
@@ -989,6 +1024,7 @@ export function EntityManager({
   const create = useMutation(api.records.create);
   const update = useMutation(api.records.update);
   const archive = useMutation(api.records.archive);
+  const softDelete = useMutation(api.records.softDelete);
   const permissions = useQuery(api.records.entityAccess, { entity });
   const canWrite = Boolean(permissions?.write);
   const [createOpen, setCreateOpen] = useState(Boolean(initialCreateOpen));
@@ -996,6 +1032,8 @@ export function EntityManager({
   const [editing, setEditing] = useState<Row | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmTrash, setConfirmTrash] = useState(false);
+  const [trashReason, setTrashReason] = useState("");
 
   const filteredRows = useMemo(() => {
     if (!rows) return [];
@@ -1125,6 +1163,14 @@ export function EntityManager({
                   Archive
                 </Button>
               )}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-[11px] text-muted-foreground hover:text-destructive"
+                onClick={() => setConfirmTrash(true)}
+              >
+                Move to recycle bin
+              </Button>
             </>
           )
         }
@@ -1156,6 +1202,41 @@ export function EntityManager({
               }}
             >
               Archive record
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmTrash && canWrite} onOpenChange={setConfirmTrash}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Move this record to the recycle bin?</DialogTitle>
+            <DialogDescription>
+              The full record snapshot is retained. An administrator can restore it from Control Centre → Data controls.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Reason (optional)</Label>
+            <Textarea value={trashReason} onChange={(event) => setTrashReason(event.target.value)} rows={2} className="text-xs" placeholder="Duplicate, entered in error…" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmTrash(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                if (!selected) return;
+                try {
+                  await softDelete({ entity, id: selected._id, reason: trashReason || undefined });
+                  toast.success("Record moved to recycle bin");
+                  setConfirmTrash(false);
+                  setTrashReason("");
+                  setSelected(null);
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Could not move record to recycle bin");
+                }
+              }}
+            >
+              Move to recycle bin
             </Button>
           </DialogFooter>
         </DialogContent>

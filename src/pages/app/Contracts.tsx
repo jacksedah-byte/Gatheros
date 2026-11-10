@@ -5,6 +5,8 @@ import { date, KES, num, titleCase } from "@/lib/format";
 import { opt } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
 import { FileSignature, Lock, ShieldAlert, Wallet } from "lucide-react";
+import { Link } from "react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 
 const CONTRACT_TYPES = opt([
@@ -33,7 +35,7 @@ export default function Contracts() {
   const ownerOptions = (directory ?? []).map((user) => ({ value: user._id as string, label: user.name }));
   const projectName = (id: unknown) => projectOptions.find((p) => p.value === String(id ?? ""))?.label ?? "Organisation-wide";
 
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   const expiring = (contracts ?? []).filter((c) => c.expiryDate && Number(c.expiryDate) > now && Number(c.expiryDate) < now + 1000 * 60 * 60 * 24 * 60);
   const unsigned = (contracts ?? []).filter((c) => !["signed", "executed"].includes(String(c.signatureStatus)));
   const pendingApproval = (contracts ?? []).filter((c) => c.approvalStatus === "pending" || c.approvalStatus === "review");
@@ -62,7 +64,14 @@ export default function Contracts() {
       <PageHeader
         eyebrow="Module 16 · Contracts & Legal"
         title="Contracts and legal records"
-        description="Contract register with parties, value, approvals, signature status and renewal dates. Signatures are recorded from documents executed outside GatherOS."
+        description="Contract register with parties, value, approvals, signature status and renewal dates. Generate controlled PDFs and collect electronic signatures from the control centre."
+        actions={
+          <Button asChild size="sm" variant="outline" className="gap-1.5">
+            <Link to="/controls?tab=documents">
+              <FileSignature className="size-3.5" /> Generate & sign
+            </Link>
+          </Button>
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

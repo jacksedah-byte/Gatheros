@@ -15,14 +15,6 @@ import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
-const APPROVAL_MODULE: Record<string, string> = {
-  invoices: "finance",
-  expenses: "finance",
-  purchaseOrders: "procurement",
-  proposals: "bd",
-  contracts: "contracts",
-};
-
 const ADMIN_TABS = ["approvals", "users", "audit", "automations", "settings"] as const;
 
 export default function Admin() {
@@ -65,11 +57,7 @@ export default function Admin() {
   const thresholdSetting = settings?.find((row) => row.key === "approval_thresholds")?.value as Record<string, unknown> | undefined;
 
   const requester = (id: unknown) => directory?.find((d) => d._id === String(id ?? ""))?.name ?? "Team member";
-  const canDecide = (recordType: string) => {
-    const moduleName = APPROVAL_MODULE[recordType];
-    const modules = access?.modules as Record<string, { read: boolean; write: boolean }> | undefined;
-    return moduleName ? Boolean(modules?.[moduleName]?.write) : false;
-  };
+  const canDecide = (row: Record<string, unknown>) => Boolean(row.canDecide);
 
   const pending = (approvals ?? []).filter((a) => a.status === "pending");
 
@@ -196,7 +184,14 @@ export default function Admin() {
             ? "Review expenses, purchase orders, proposals and contracts you are authorised to decide. Decisions are attributed and recorded in the audit trail; you cannot approve your own request."
             : "Approvals, access, audit history, automations and company settings. Every administrative action is recorded against your account."
         }
-        actions={<StatusPill value={access.admin ? "active" : "restricted"} label={access.admin ? "Super administrator" : titleCase(access.label)} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/controls" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[11.5px] font-semibold transition-colors hover:bg-secondary/50">
+              Control centre <ArrowUpRight className="size-3" />
+            </Link>
+            <StatusPill value={access.admin ? "active" : "restricted"} label={access.admin ? "Super administrator" : titleCase(access.label)} />
+          </div>
+        }
       />
 
       {!approvalsOnly && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -238,6 +233,21 @@ export default function Admin() {
               columns={[
                 { key: "title", header: "Request", render: (row) => <div><p className="font-medium">{row.title as string}</p><p className="text-[11.5px] text-muted-foreground">{titleCase(row.recordType as string)}</p></div> },
                 { key: "requesterName", header: "Requested by", hideOnMobile: true },
+                {
+                  key: "step",
+                  header: "Step",
+                  hideOnMobile: true,
+                  render: (row) => {
+                    const steps = (row.steps ?? []) as { label: string; status: string }[];
+                    const index = Number(row.currentStep ?? 0);
+                    return (
+                      <div>
+                        <p className="text-[11.5px]">{steps.length ? `${index + 1}/${steps.length}` : "1/1"}</p>
+                        <p className="text-[10px] text-muted-foreground">{steps[index]?.label ?? "Approval"}</p>
+                      </div>
+                    );
+                  },
+                },
                 { key: "amount", header: "Amount", align: "right", render: (row) => row.amount ? KES(Number(row.amount)) : "—" },
                 { key: "createdAt", header: "Raised", hideOnMobile: true, render: (row) => dateTime(row.createdAt as number) },
                 { key: "status", header: "Status", render: (row) => <StatusPill value={row.status as string} /> },
@@ -245,7 +255,7 @@ export default function Admin() {
                   key: "action",
                   header: "Action",
                   render: (row) =>
-                    row.status === "pending" && canDecide(String(row.recordType)) ? (
+                    row.status === "pending" && canDecide(row as Record<string, unknown>) ? (
                       <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
                         <Button size="sm" className="h-6 bg-emerald-700 text-[11.5px] text-white hover:bg-emerald-800" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("approved"); setDecisionReason(""); }}>Approve</Button>
                         <Button size="sm" variant="outline" className="h-6 text-[11.5px] text-red-700" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("rejected"); setDecisionReason(""); }}>Reject</Button>

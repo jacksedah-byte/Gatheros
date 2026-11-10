@@ -72,6 +72,7 @@ import {
   Search,
   Settings2,
   ShieldAlert,
+  SlidersHorizontal,
   ShoppingCart,
   Shapes,
   Sun,
@@ -144,6 +145,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Contracts & Legal", to: "/contracts", icon: FileSignature, module: "contracts" },
       { label: "Risk & Compliance", to: "/risk", icon: ShieldAlert, module: "risk" },
       { label: "Approvals", to: "/admin?tab=approvals", icon: CheckCircle2, module: "approvals" },
+      { label: "Control centre", to: "/controls", icon: SlidersHorizontal, module: "admin" },
       { label: "Monitoring & Evaluation", to: "/mne", icon: Target, module: "mne" },
       { label: "Knowledge & Documents", to: "/knowledge", icon: Library, module: "knowledge" },
       { label: "CMS & Departments", to: "/cms", icon: Globe2, module: "cms" },
@@ -186,6 +188,7 @@ const MODULE_BY_PATH: Record<string, string> = {
   reports: "reports",
   assistant: "assistant",
   notifications: "notifications",
+  controls: "admin",
   admin: "admin",
   approvals: "approvals",
 };

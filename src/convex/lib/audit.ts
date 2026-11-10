@@ -44,6 +44,53 @@ export async function logAudit(
   });
 }
 
+async function queueEmail(
+  ctx: MutationCtx,
+  userId: string | undefined,
+  priority: string,
+  title: string,
+  body: string | undefined,
+  link: string | undefined,
+  templateKey?: string,
+) {
+  if (!userId || !["high", "critical"].includes(priority)) return;
+  const user = (await ctx.db.get(userId as never)) as
+    | { email?: string; name?: string }
+    | null;
+  if (!user) return;
+  const preference = await ctx.db
+    .query("communicationPreferences")
+    .withIndex("by_user", (q) => q.eq("userId", userId as never))
+    .first();
+  if (preference && !preference.email) return;
+  if (!user.email) return;
+  const foundTemplate = templateKey
+    ? await ctx.db
+        .query("communicationTemplates")
+        .withIndex("by_key", (q) => q.eq("key", templateKey))
+        .first()
+    : null;
+  const template = foundTemplate?.active && foundTemplate.channel === "email" ? foundTemplate : null;
+  const message = body ?? title;
+  const fill = (value: string) =>
+    value
+      .replace(/\{\{name\}\}/g, user.name ?? "there")
+      .replace(/\{\{title\}\}/g, title)
+      .replace(/\{\{body\}\}/g, message)
+      .replace(/\{\{link\}\}/g, link ?? "");
+  await ctx.db.insert("outboxMessages", {
+    channel: "email",
+    to: user.email,
+    subject: template?.subject ? fill(template.subject) : title,
+    body: `${template?.body ? fill(template.body) : message}${link ? `\n\nOpen in GatherOS: ${link}` : ""}`,
+    status: "queued",
+    userId: userId as never,
+    templateKey: template?.key,
+    attempts: 0,
+    createdAt: Date.now(),
+  });
+}
+
 export async function notify(
   ctx: MutationCtx,
   args: {
@@ -56,16 +103,35 @@ export async function notify(
     priority?: "low" | "normal" | "high" | "critical";
   },
 ) {
-  await ctx.db.insert("notifications", {
+  const priority = args.priority ?? "normal";
+  const notificationId = await ctx.db.insert("notifications", {
     userId: args.userId as never,
     audienceRole: args.audienceRole,
     type: args.type,
     title: args.title,
     body: args.body,
     link: args.link,
-    priority: args.priority ?? "normal",
+    priority,
     createdAt: Date.now(),
   });
+  if (args.userId) {
+    await queueEmail(ctx, args.userId, priority, args.title, args.body, args.link, args.type);
+  } else if (args.audienceRole) {
+    const recipients = await ctx.db
+      .query("users")
+      .collect()
+      .then((users) =>
+        users.filter(
+          (user) =>
+            (user as { gatherRole?: string }).gatherRole === args.audienceRole &&
+            !(user as { disabled?: string }).disabled,
+        ),
+      );
+    for (const user of recipients) {
+      await queueEmail(ctx, user._id as string, priority, args.title, args.body, args.link, args.type);
+    }
+  }
+  return notificationId;
 }
 
 export async function nextRef(

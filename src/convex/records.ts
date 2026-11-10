@@ -2,8 +2,9 @@ import { ConvexError, v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import type { ModuleName } from "./lib/access";
-import { can, requireAccess, requireViewer } from "./lib/access";
+import { can, requireAccess, requireAdmin, requireViewer } from "./lib/access";
 import { logActivity, logAudit, notify } from "./lib/audit";
+import { recordAllows, redactRecord, stripSensitiveWrites } from "./lib/scope";
 
 type EntityConfig = {
   table: string;
@@ -66,7 +67,7 @@ export const ENTITIES: Record<string, EntityConfig> = {
   projects: cfg("projects", "projects", "Project", ["code", "name", "priority", "status"], [
     "code", "name", "organisationId", "propertyId", "category", "description", "objectives",
     "scope", "startDate", "endDate", "managerId", "teamIds", "budget", "revenueTarget",
-    "priority", "status", "health", "healthReasons", "currency",
+    "priority", "status", "health", "healthReasons", "currency", "departmentId",
   ]),
   tasks: cfg("tasks", "projects", "Task", ["title", "priority", "status"], [
     "title", "description", "projectId", "eventId", "organisationId", "relatedType",
@@ -89,7 +90,7 @@ export const ENTITIES: Record<string, EntityConfig> = {
     "code", "title", "type", "projectId", "propertyId", "editionId", "organisationId",
     "description", "theme", "objectives", "audience", "startDate", "endDate",
     "timezone", "venueId", "expectedAttendance", "budget", "managerId", "producerId",
-    "status", "stage", "branding", "stakeholders", "riskLevel", "currency",
+    "status", "stage", "branding", "stakeholders", "riskLevel", "currency", "departmentId",
   ]),
   sessions: cfg("sessions", "events", "Session", ["eventId", "title", "startTime", "endTime", "status"], [
     "eventId", "title", "format", "day", "startTime", "endTime", "room", "speakerIds",
@@ -301,6 +302,7 @@ function applyOperationalDefaults(
   }
   if (config.table === "leads" && !values.receivedAt) values.receivedAt = now;
   if (config.table === "opportunities" && values.probability === undefined) values.probability = 0;
+
   if (config.table === "projects" && !values.health) values.health = "on_track";
   if (config.table === "events" && !values.riskLevel) values.riskLevel = "medium";
   if (config.table === "budgetLines") {
@@ -414,8 +416,13 @@ export const list = query({
     const docs = (raw as Record<string, unknown>[]).filter(
       (doc) => config.table !== "documents" || !doc.confidential || canSeeConfidential,
     );
+    const visible: Record<string, unknown>[] = [];
+    for (const doc of docs) {
+      if (doc.deletedAt || doc.trashedAt) continue;
+      if (await recordAllows(ctx, viewer, config.table, doc)) visible.push(doc);
+    }
     const filtered = args.filters?.length
-      ? docs.filter((doc) =>
+      ? visible.filter((doc) =>
           args.filters!.every((f) => {
             if (!ID_FILTERS.has(f.field) && !config.fields.includes(f.field)) {
               throw new ConvexError(`Cannot filter ${config.label} by ${f.field}.`);
@@ -423,14 +430,15 @@ export const list = query({
             return String(doc[f.field] ?? "") === f.value;
           }),
         )
-      : docs;
+      : visible;
     const output = filtered
       .sort((a, b) => {
         const aTime = Number(a.createdAt ?? a._creationTime ?? 0);
         const bTime = Number(b.createdAt ?? b._creationTime ?? 0);
         return bTime - aTime;
       })
-      .slice(0, Math.min(args.limit ?? 400, 500));
+      .slice(0, Math.min(args.limit ?? 400, 500))
+      .map((doc) => redactRecord(viewer, doc));
     return output as any[];
   },
 });
@@ -443,7 +451,10 @@ export const get = query({
     const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
     if (!normalized) throw new ConvexError(`${config.label} not found.`);
     const doc = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
-    if (!doc) throw new ConvexError(`${config.label} not found.`);
+    if (!doc || doc.trashedAt) throw new ConvexError(`${config.label} not found.`);
+    if (!(await recordAllows(ctx, viewer, config.table, doc))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
     if (
       config.table === "documents" &&
       doc.confidential &&
@@ -452,7 +463,7 @@ export const get = query({
     ) {
       throw new ConvexError("This document is confidential and your role cannot access it.");
     }
-    return doc as any;
+    return redactRecord(viewer, doc) as any;
   },
 });
 
@@ -473,7 +484,10 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const config = configFor(args.entity);
     const viewer = await requireAccess(ctx, config.module, "write");
-    let values = pickAllowed(config, args.values ?? {}) as Record<string, unknown>;
+    let values = stripSensitiveWrites(
+      viewer,
+      pickAllowed(config, args.values ?? {}) as Record<string, unknown>,
+    );
     const now = Date.now();
     values = applyOperationalDefaults(config, values, now);
     validateRequired(config, values);
@@ -487,7 +501,20 @@ export const create = mutation({
     values.createdAt = now;
     if (config.fields.includes("createdBy")) values.createdBy = viewer.userId;
     if (config.table === "cmsEntries") values.authorId = viewer.userId;
+    if (["projects", "events"].includes(config.table) && !values.departmentId && viewer.departmentId) {
+      values.departmentId = viewer.departmentId as never;
+    }
     const id = await ctx.db.insert(config.table as never, values as never);
+    await ctx.db.insert("recordVersions", {
+      entity: config.table,
+      recordId: String(id),
+      version: 1,
+      changeType: "created",
+      snapshot: JSON.stringify(values),
+      changedBy: viewer.userId as never,
+      changedByName: viewer.name,
+      createdAt: now,
+    });
     await logActivity(ctx, {
       recordType: config.table,
       recordId: id as string,
@@ -565,8 +592,11 @@ export const update = mutation({
     const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
     if (!normalized) throw new ConvexError(`${config.label} not found.`);
     const existing = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
-    if (!existing) throw new ConvexError(`${config.label} not found.`);
-    let values = pickAllowed(config, args.values ?? {});
+    if (!existing || existing.trashedAt) throw new ConvexError(`${config.label} not found.`);
+    if (!(await recordAllows(ctx, viewer, config.table, existing))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
+    let values = stripSensitiveWrites(viewer, pickAllowed(config, args.values ?? {}));
     if (config.table === "expenses") {
       const nextStatus = values.status;
       if (nextStatus === "approved" && existing.status !== "approved") {
@@ -601,6 +631,21 @@ export const update = mutation({
     if (args.entity === "tasks" && values.status === "done" && existing.status !== "done") {
       values.completedAt = Date.now();
     }
+    const previousVersions = await ctx.db
+      .query("recordVersions")
+      .withIndex("by_record", (q) => q.eq("entity", config.table).eq("recordId", args.id))
+      .collect();
+    const nextVersion = previousVersions.reduce((max, row) => Math.max(max, row.version), 0) + 1;
+    await ctx.db.insert("recordVersions", {
+      entity: config.table,
+      recordId: args.id,
+      version: nextVersion,
+      changeType: "updated",
+      snapshot: JSON.stringify(existing),
+      changedBy: viewer.userId as never,
+      changedByName: viewer.name,
+      createdAt: Date.now(),
+    });
     await ctx.db.patch(normalized as never, values as never);
     const changed = Object.keys(values).filter((k) => k !== "updatedAt");
     const statusChange = values.status && values.status !== existing.status;
@@ -689,10 +734,27 @@ export const archive = mutation({
     const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
     if (!normalized) throw new ConvexError(`${config.label} not found.`);
     const existing = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
-    if (!existing) throw new ConvexError(`${config.label} not found.`);
+    if (!existing || existing.trashedAt) throw new ConvexError(`${config.label} not found.`);
+    if (!(await recordAllows(ctx, viewer, config.table, existing))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
     if (["finance", "contracts"].includes(config.module) && !["super_admin", "executive", "finance_manager"].includes(viewer.role)) {
       throw new ConvexError("Financial and legal records can only be archived by authorised finance or executive users.");
     }
+    const archiveVersions = await ctx.db
+      .query("recordVersions")
+      .withIndex("by_record", (q) => q.eq("entity", config.table).eq("recordId", args.id))
+      .collect();
+    await ctx.db.insert("recordVersions", {
+      entity: config.table,
+      recordId: args.id,
+      version: archiveVersions.reduce((max, row) => Math.max(max, row.version), 0) + 1,
+      changeType: "archived",
+      snapshot: JSON.stringify(existing),
+      changedBy: viewer.userId as never,
+      changedByName: viewer.name,
+      createdAt: Date.now(),
+    });
     await ctx.db.patch(normalized as never, { status: "archived" } as never);
     await logActivity(ctx, {
       recordType: config.table,
@@ -728,8 +790,16 @@ export const activity = query({
   args: { recordType: v.string(), recordId: v.string() },
   handler: async (ctx, args) => {
     const moduleName = moduleForRecordType(args.recordType);
-    if (moduleName) await requireAccess(ctx, moduleName, "read");
-    else await requireViewer(ctx);
+    const viewer = moduleName
+      ? await requireAccess(ctx, moduleName, "read")
+      : await requireViewer(ctx);
+    const normalizedRecord = ctx.db.normalizeId(args.recordType as never, args.recordId) as string | null;
+    if (normalizedRecord) {
+      const record = (await ctx.db.get(normalizedRecord as never)) as Record<string, unknown> | null;
+      if (record && !(await recordAllows(ctx, viewer, args.recordType, record))) {
+        throw new ConvexError("This record is outside your assigned scope.");
+      }
+    }
     const activities = await ctx.db
       .query("activities")
       .withIndex("by_record", (q) =>
@@ -760,6 +830,10 @@ export const addComment = mutation({
       ? ctx.db.normalizeId(args.recordType as never, args.recordId) as string | null
       : args.recordId;
     if (!normalized) throw new ConvexError("Record not found.");
+    const record = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
+    if (record && !(await recordAllows(ctx, viewer, args.recordType, record))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
     const body = args.body.trim();
     if (!body) throw new ConvexError("Comment cannot be empty.");
     const id = await ctx.db.insert("comments", {
@@ -779,6 +853,213 @@ export const addComment = mutation({
       name: viewer.name,
     });
     return id;
+  },
+});
+
+export const versionHistory = query({
+  args: { entity: v.string(), id: v.string() },
+  handler: async (ctx, args) => {
+    const config = configFor(args.entity);
+    const viewer = await requireAccess(ctx, config.module, "read");
+    const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
+    if (!normalized) throw new ConvexError(`${config.label} not found.`);
+    const doc = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
+    if (doc && !(await recordAllows(ctx, viewer, config.table, doc))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
+    const versions = await ctx.db
+      .query("recordVersions")
+      .withIndex("by_record", (q) => q.eq("entity", config.table).eq("recordId", normalized))
+      .collect();
+    return versions
+      .sort((a, b) => b.version - a.version)
+      .map((version) => {
+        try {
+          const snapshot = JSON.parse(version.snapshot) as Record<string, unknown>;
+          return { ...version, snapshot: JSON.stringify(redactRecord(viewer, snapshot)) };
+        } catch {
+          return version;
+        }
+      });
+  },
+});
+
+export const softDelete = mutation({
+  args: { entity: v.string(), id: v.string(), reason: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const config = configFor(args.entity);
+    const viewer = await requireAccess(ctx, config.module, "write");
+    const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
+    if (!normalized) throw new ConvexError(`${config.label} not found.`);
+    const existing = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
+    if (!existing || existing.trashedAt) throw new ConvexError(`${config.label} not found.`);
+    if (!(await recordAllows(ctx, viewer, config.table, existing))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
+    if (["finance", "contracts"].includes(config.module) && !["super_admin", "executive", "finance_manager"].includes(viewer.role)) {
+      throw new ConvexError("Financial and legal records can only be moved to the recycle bin by authorised finance or executive users.");
+    }
+    const label = String(existing.name ?? existing.title ?? existing.ref ?? existing.number ?? normalized);
+    const now = Date.now();
+    const trashId = await ctx.db.insert("recordTrash", {
+      entity: config.table,
+      recordId: normalized,
+      label,
+      snapshot: JSON.stringify(existing),
+      reason: args.reason?.trim(),
+      deletedBy: viewer.userId as never,
+      deletedByName: viewer.name,
+      deletedAt: now,
+    });
+    await ctx.db.patch(normalized as never, {
+      trashedAt: now,
+      trashedBy: viewer.userId,
+    } as never);
+    await logAudit(ctx, {
+      action: "soft_delete",
+      entity: config.table,
+      entityId: normalized,
+      summary: `${viewer.name} moved ${config.label.toLowerCase()} "${label}" to the recycle bin${
+        args.reason ? `: ${args.reason}` : ""
+      }.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return trashId;
+  },
+});
+
+export const trash = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "admin", "read");
+    return await ctx.db.query("recordTrash").order("desc").take(100);
+  },
+});
+
+export const restore = mutation({
+  args: { trashId: v.id("recordTrash") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    const entry = await ctx.db.get(args.trashId);
+    if (!entry || entry.restoredAt) throw new ConvexError("Recycle-bin entry not found.");
+    const config = configFor(entry.entity);
+    const normalized = ctx.db.normalizeId(config.table as never, entry.recordId) as string | null;
+    if (!normalized) throw new ConvexError(`${config.label} could not be restored.`);
+    const snapshot = JSON.parse(entry.snapshot) as Record<string, unknown>;
+    delete snapshot._id;
+    delete snapshot._creationTime;
+    delete snapshot.trashedAt;
+    delete snapshot.trashedBy;
+    await ctx.db.patch(normalized as never, snapshot as never);
+    await ctx.db.patch(args.trashId, {
+      restoredAt: Date.now(),
+      restoredBy: viewer.userId,
+    });
+    const versions = await ctx.db
+      .query("recordVersions")
+      .withIndex("by_record", (q) => q.eq("entity", entry.entity).eq("recordId", entry.recordId))
+      .collect();
+    await ctx.db.insert("recordVersions", {
+      entity: entry.entity,
+      recordId: entry.recordId,
+      version: versions.reduce((max, row) => Math.max(max, row.version), 0) + 1,
+      changeType: "restored",
+      snapshot: entry.snapshot,
+      changedBy: viewer.userId as never,
+      changedByName: viewer.name,
+      createdAt: Date.now(),
+    });
+    await logAudit(ctx, {
+      action: "record_restored",
+      entity: entry.entity,
+      entityId: entry.recordId,
+      summary: `${viewer.name} restored "${entry.label}" from the recycle bin.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return normalized;
+  },
+});
+
+function coerceImportedRow(row: Record<string, unknown>) {
+  const out: Record<string, unknown> = { ...row };
+  const dateField = /(date|at|expiry|start|end|due|period|weekStarting)$/i;
+  const numberField = /(amount|total|value|budget|cost|price|fee|paid|subtotal|quantity|hours|rate|probability|score|likelihood|impact|capacity|year|position|revision|quota|sold|reach|engagement|conversions|clicks|registrations|attendance|revenue|spend|size|tax|estimate)/i;
+  const booleanField = /^(active|confidential|recurrent)$/i;
+  const arrayField = /^(tags|categories|teamIds|speakerIds|benefits|revenueStreams|expertise|rooms|parties|collaboratorIds|dependencyIds)$/i;
+  for (const [key, value] of Object.entries(out)) {
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim();
+    if (!trimmed) {
+      delete out[key];
+      continue;
+    }
+    if (dateField.test(key) && /^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+      out[key] = new Date(trimmed).getTime();
+    } else if (numberField.test(key) && /^-?\d+(\.\d+)?$/.test(trimmed.replace(/,/g, ""))) {
+      out[key] = Number(trimmed.replace(/,/g, ""));
+    } else if (booleanField.test(key)) {
+      out[key] = ["true", "yes", "1"].includes(trimmed.toLowerCase());
+    } else if (arrayField.test(key)) {
+      out[key] = trimmed.split(/[;,|]/).map((part) => part.trim()).filter(Boolean);
+    }
+  }
+  return out;
+}
+
+export const importRows = mutation({
+  args: { entity: v.string(), rows: v.array(v.any()) },
+  handler: async (ctx, args) => {
+    const config = configFor(args.entity);
+    const viewer = await requireAccess(ctx, config.module, "write");
+    if (args.rows.length > 500) throw new ConvexError("Import at most 500 rows at a time.");
+    let created = 0;
+    const errors: { row: number; message: string }[] = [];
+    for (let index = 0; index < args.rows.length; index += 1) {
+      try {
+        let values = stripSensitiveWrites(
+          viewer,
+          pickAllowed(config, coerceImportedRow((args.rows[index] ?? {}) as Record<string, unknown>)),
+        );
+        values = applyOperationalDefaults(config, values);
+        validateRequired(config, values);
+        if (args.entity === "invoices") values = recalculateInvoice(values);
+        if (args.entity === "risks") {
+          values.score = Number(values.likelihood ?? 1) * Number(values.impact ?? 1);
+        }
+        values.createdAt = Date.now();
+        if (config.fields.includes("createdBy")) values.createdBy = viewer.userId;
+        if (["projects", "events"].includes(config.table) && !values.departmentId && viewer.departmentId) {
+          values.departmentId = viewer.departmentId as never;
+        }
+        const id = await ctx.db.insert(config.table as never, values as never);
+        await ctx.db.insert("recordVersions", {
+          entity: config.table,
+          recordId: String(id),
+          version: 1,
+          changeType: "imported",
+          snapshot: JSON.stringify(values),
+          changedBy: viewer.userId as never,
+          changedByName: viewer.name,
+          createdAt: Date.now(),
+        });
+        created += 1;
+      } catch (error) {
+        errors.push({
+          row: index + 1,
+          message: error instanceof Error ? error.message : "Could not import this row.",
+        });
+      }
+    }
+    await logAudit(ctx, {
+      action: "bulk_import",
+      entity: config.table,
+      summary: `${viewer.name} imported ${created} ${config.label.toLowerCase()} records; ${errors.length} rows failed.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return { created, skipped: errors.length, errors: errors.slice(0, 20) };
   },
 });
 

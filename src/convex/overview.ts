@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { can, requireAccess, requireViewer } from "./lib/access";
+import { recordAllows } from "./lib/scope";
 
 const DAY = 86_400_000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,6 +26,21 @@ function lastSixMonths() {
 const outstanding = (i: { total: number; amountPaid: number }) => Math.max(i.total - i.amountPaid, 0);
 const ACTIVE_INVOICE_STATUSES = ["issued", "partially_paid", "overdue"];
 
+async function visibleRows<T extends { _id?: string }>(
+  ctx: Parameters<typeof recordAllows>[0],
+  viewer: Awaited<ReturnType<typeof requireViewer>>,
+  table: string,
+  rows: T[],
+) {
+  const output: T[] = [];
+  for (const row of rows) {
+    if (await recordAllows(ctx, viewer, table, row as Record<string, unknown>)) {
+      output.push(row);
+    }
+  }
+  return output;
+}
+
 export const executive = query({
   args: {},
   handler: async (ctx) => {
@@ -41,21 +57,21 @@ export const executive = query({
     const propertiesAllowed = can(viewer.role, "properties", "read");
     const riskAllowed = can(viewer.role, "risk", "read");
     const now = Date.now();
-    const projects = await ctx.db.query("projects").collect();
-    const events = await ctx.db.query("events").collect();
-    const tasks = await ctx.db.query("tasks").collect();
-    const invoices = await ctx.db.query("invoices").collect();
-    const expenses = await ctx.db.query("expenses").collect();
+    const projects = await visibleRows(ctx, viewer, "projects", await ctx.db.query("projects").collect());
+    const events = await visibleRows(ctx, viewer, "events", await ctx.db.query("events").collect());
+    const tasks = await visibleRows(ctx, viewer, "tasks", await ctx.db.query("tasks").collect());
+    const invoices = await visibleRows(ctx, viewer, "invoices", await ctx.db.query("invoices").collect());
+    const expenses = await visibleRows(ctx, viewer, "expenses", await ctx.db.query("expenses").collect());
     const opportunities = await ctx.db.query("opportunities").collect();
     const sponsorships = await ctx.db.query("sponsorships").collect();
-    const risks = await ctx.db.query("risks").collect();
+    const risks = await visibleRows(ctx, viewer, "risks", await ctx.db.query("risks").collect());
     const approvals = await ctx.db.query("approvals").collect();
-    const contracts = await ctx.db.query("contracts").collect();
+    const contracts = await visibleRows(ctx, viewer, "contracts", await ctx.db.query("contracts").collect());
     const properties = await ctx.db.query("eventProperties").collect();
-    const registrations = await ctx.db.query("registrations").collect();
-    const budgets = await ctx.db.query("budgets").collect();
-    const budgetLines = await ctx.db.query("budgetLines").collect();
-    const payments = await ctx.db.query("payments").collect();
+    const registrations = await visibleRows(ctx, viewer, "registrations", await ctx.db.query("registrations").collect());
+    const budgets = await visibleRows(ctx, viewer, "budgets", await ctx.db.query("budgets").collect());
+    const budgetLines = await visibleRows(ctx, viewer, "budgetLines", await ctx.db.query("budgetLines").collect());
+    const payments = await visibleRows(ctx, viewer, "payments", await ctx.db.query("payments").collect());
     const organisations = await ctx.db.query("organisations").collect();
     const suppliers = await ctx.db.query("suppliers").collect();
     const sponsors = await ctx.db.query("sponsors").collect();
@@ -401,11 +417,17 @@ export const search = query({
         add("crm", { id: contact._id, type: "Contact", title: contact.name, subtitle: contact.jobTitle, href: "/crm" });
     }
     for (const project of await ctx.db.query("projects").collect()) {
-      if (match(project.name, project.code))
+      if (
+        match(project.name, project.code) &&
+        (await recordAllows(ctx, viewer, "projects", project))
+      )
         add("projects", { id: project._id, type: "Project", title: project.name, subtitle: `${project.code} · ${project.status}`, href: `/projects/${project._id}` });
     }
     for (const event of await ctx.db.query("events").collect()) {
-      if (match(event.title, event.code, event.theme))
+      if (
+        match(event.title, event.code, event.theme) &&
+        (await recordAllows(ctx, viewer, "events", event))
+      )
         add("events", { id: event._id, type: "Event", title: event.title, subtitle: `${event.code} · ${event.stage.replace(/_/g, " ")}`, href: `/events/${event._id}` });
     }
     for (const property of await ctx.db.query("eventProperties").collect()) {
@@ -433,23 +455,32 @@ export const search = query({
         add("partners", { id: partner._id, type: "Partner", title: partner.name, subtitle: partner.type, href: "/sponsors?tab=partners" });
     }
     for (const contract of await ctx.db.query("contracts").collect()) {
-      if (match(contract.title, contract.ref, ...contract.parties))
+      if (
+        match(contract.title, contract.ref, ...contract.parties) &&
+        (await recordAllows(ctx, viewer, "contracts", contract))
+      )
         add("contracts", { id: contract._id, type: "Contract", title: contract.title, subtitle: `${contract.ref} · ${contract.status}`, href: "/contracts" });
     }
     for (const invoice of await ctx.db.query("invoices").collect()) {
-      if (match(invoice.number))
+      if (match(invoice.number) && (await recordAllows(ctx, viewer, "invoices", invoice)))
         add("finance", { id: invoice._id, type: "Invoice", title: invoice.number, subtitle: `${invoice.currency} ${invoice.total.toLocaleString("en-KE")} · ${invoice.status}`, href: "/finance" });
     }
     for (const expense of await ctx.db.query("expenses").collect()) {
-      if (match(expense.ref, expense.description))
+      if (
+        match(expense.ref, expense.description) &&
+        (await recordAllows(ctx, viewer, "expenses", expense))
+      )
         add("finance", { id: expense._id, type: "Expense", title: expense.ref, subtitle: expense.description, href: "/finance?tab=expenses" });
     }
     for (const po of await ctx.db.query("purchaseOrders").collect()) {
-      if (match(po.ref, po.notes))
+      if (match(po.ref, po.notes) && (await recordAllows(ctx, viewer, "purchaseOrders", po)))
         add("procurement", { id: po._id, type: "Purchase order", title: po.ref, subtitle: `KES ${po.total.toLocaleString("en-KE")} · ${po.status}`, href: "/procurement" });
     }
     for (const doc of await ctx.db.query("documents").collect()) {
-      if (match(doc.name, doc.category, doc.folder, ...(doc.tags ?? [])))
+      if (
+        match(doc.name, doc.category, doc.folder, ...(doc.tags ?? [])) &&
+        (await recordAllows(ctx, viewer, "documents", doc))
+      )
         add("knowledge", { id: doc._id, type: "Document", title: doc.name, subtitle: doc.category, href: "/knowledge" });
     }
     for (const person of await ctx.db.query("people").collect()) {
@@ -457,7 +488,7 @@ export const search = query({
         add("people", { id: person._id, type: "Person", title: person.name, subtitle: person.roleTitle, href: "/people" });
     }
     for (const task of await ctx.db.query("tasks").collect()) {
-      if (match(task.title, task.description))
+      if (match(task.title, task.description) && (await recordAllows(ctx, viewer, "tasks", task)))
         add("projects", {
           id: task._id,
           type: "Task",
@@ -501,15 +532,15 @@ export const calendar = query({
 
     if (can(viewer.role, "events", "read")) {
       for (const event of await ctx.db.query("events").collect()) {
-        if (inRange(event.startDate)) items.push({ id: event._id, title: event.title, date: event.startDate, type: "Event", href: `/events/${event._id}`, meta: event.stage.replace(/_/g, " ") });
+        if (inRange(event.startDate) && (await recordAllows(ctx, viewer, "events", event))) items.push({ id: event._id, title: event.title, date: event.startDate, type: "Event", href: `/events/${event._id}`, meta: event.stage.replace(/_/g, " ") });
       }
     }
     if (can(viewer.role, "projects", "read")) {
       for (const task of await ctx.db.query("tasks").collect()) {
-        if (inRange(task.dueDate) && task.status !== "done") items.push({ id: task._id, title: task.title, date: task.dueDate!, type: "Task deadline", href: task.projectId ? `/projects/${task.projectId}` : task.eventId ? `/events/${task.eventId}` : "/projects", meta: task.priority });
+        if (inRange(task.dueDate) && task.status !== "done" && (await recordAllows(ctx, viewer, "tasks", task))) items.push({ id: task._id, title: task.title, date: task.dueDate!, type: "Task deadline", href: task.projectId ? `/projects/${task.projectId}` : task.eventId ? `/events/${task.eventId}` : "/projects", meta: task.priority });
       }
       for (const milestone of await ctx.db.query("milestones").collect()) {
-        if (inRange(milestone.dueDate)) items.push({ id: milestone._id, title: milestone.title, date: milestone.dueDate, type: "Milestone", href: milestone.projectId ? `/projects/${milestone.projectId}` : "/projects", meta: milestone.status });
+        if (inRange(milestone.dueDate) && (await recordAllows(ctx, viewer, "milestones", milestone))) items.push({ id: milestone._id, title: milestone.title, date: milestone.dueDate, type: "Milestone", href: milestone.projectId ? `/projects/${milestone.projectId}` : "/projects", meta: milestone.status });
       }
       for (const meeting of await ctx.db.query("meetings").collect()) {
         if (inRange(meeting.date)) items.push({ id: meeting._id, title: meeting.title, date: meeting.date, type: "Meeting", href: "/calendar" });
@@ -517,12 +548,12 @@ export const calendar = query({
     }
     if (can(viewer.role, "finance", "read")) {
       for (const invoice of await ctx.db.query("invoices").collect()) {
-        if (inRange(invoice.dueDate) && ACTIVE_INVOICE_STATUSES.includes(invoice.status)) items.push({ id: invoice._id, title: `Invoice due — ${invoice.number}`, date: invoice.dueDate, type: "Invoice due", href: "/finance", meta: invoice.status });
+        if (inRange(invoice.dueDate) && ACTIVE_INVOICE_STATUSES.includes(invoice.status) && (await recordAllows(ctx, viewer, "invoices", invoice))) items.push({ id: invoice._id, title: `Invoice due — ${invoice.number}`, date: invoice.dueDate, type: "Invoice due", href: "/finance", meta: invoice.status });
       }
     }
     if (can(viewer.role, "contracts", "read")) {
       for (const contract of await ctx.db.query("contracts").collect()) {
-        if (inRange(contract.expiryDate)) items.push({ id: contract._id, title: `Contract expiry — ${contract.title}`, date: contract.expiryDate!, type: "Contract", href: "/contracts" });
+        if (inRange(contract.expiryDate) && (await recordAllows(ctx, viewer, "contracts", contract))) items.push({ id: contract._id, title: `Contract expiry — ${contract.title}`, date: contract.expiryDate!, type: "Contract", href: "/contracts" });
       }
     }
     if (can(viewer.role, "risk", "read")) {
@@ -550,14 +581,14 @@ export const reportsData = query({
     const auditAllowed = can(viewer.role, "admin", "read");
     const from = args.from ?? 0;
     const to = args.to ?? Date.now() + DAY;
-    const projects = await ctx.db.query("projects").collect();
-    const invoices = await ctx.db.query("invoices").collect();
-    const expenses = await ctx.db.query("expenses").collect();
-    const events = await ctx.db.query("events").collect();
-    const tasks = await ctx.db.query("tasks").collect();
-    const registrations = await ctx.db.query("registrations").collect();
-    const budgets = await ctx.db.query("budgets").collect();
-    const budgetLines = await ctx.db.query("budgetLines").collect();
+    const projects = await visibleRows(ctx, viewer, "projects", await ctx.db.query("projects").collect());
+    const invoices = await visibleRows(ctx, viewer, "invoices", await ctx.db.query("invoices").collect());
+    const expenses = await visibleRows(ctx, viewer, "expenses", await ctx.db.query("expenses").collect());
+    const events = await visibleRows(ctx, viewer, "events", await ctx.db.query("events").collect());
+    const tasks = await visibleRows(ctx, viewer, "tasks", await ctx.db.query("tasks").collect());
+    const registrations = await visibleRows(ctx, viewer, "registrations", await ctx.db.query("registrations").collect());
+    const budgets = await visibleRows(ctx, viewer, "budgets", await ctx.db.query("budgets").collect());
+    const budgetLines = await visibleRows(ctx, viewer, "budgetLines", await ctx.db.query("budgetLines").collect());
     const approvals = await ctx.db.query("approvals").collect();
     const audits = auditAllowed ? await ctx.db.query("auditLogs").order("desc").take(20) : [];
     const filteredInvoices = invoices.filter((i) => i.issueDate >= from && i.issueDate <= to);
@@ -630,13 +661,13 @@ export const assistant = query({
     const propertiesAllowed = can(viewer.role, "properties", "read");
     const riskAllowed = can(viewer.role, "risk", "read");
     const q = args.question.toLowerCase();
-    const projects = await ctx.db.query("projects").collect();
-    const tasks = await ctx.db.query("tasks").collect();
-    const milestones = await ctx.db.query("milestones").collect();
-    const events = await ctx.db.query("events").collect();
-    const invoices = await ctx.db.query("invoices").collect();
-    const expenses = await ctx.db.query("expenses").collect();
-    const risks = await ctx.db.query("risks").collect();
+    const projects = await visibleRows(ctx, viewer, "projects", await ctx.db.query("projects").collect());
+    const tasks = await visibleRows(ctx, viewer, "tasks", await ctx.db.query("tasks").collect());
+    const milestones = await visibleRows(ctx, viewer, "milestones", await ctx.db.query("milestones").collect());
+    const events = await visibleRows(ctx, viewer, "events", await ctx.db.query("events").collect());
+    const invoices = await visibleRows(ctx, viewer, "invoices", await ctx.db.query("invoices").collect());
+    const expenses = await visibleRows(ctx, viewer, "expenses", await ctx.db.query("expenses").collect());
+    const risks = await visibleRows(ctx, viewer, "risks", await ctx.db.query("risks").collect());
     const sponsorships = await ctx.db.query("sponsorships").collect();
     const properties = await ctx.db.query("eventProperties").collect();
     const now = Date.now();

@@ -43,6 +43,12 @@ export const departmentRoleValidator = v.union(
 );
 export type DepartmentRole = (typeof DEPARTMENT_ROLES)[number];
 
+export const ACCESS_SCOPES = ["all", "department", "assigned", "own"] as const;
+export const accessScopeValidator = v.union(
+  ...ACCESS_SCOPES.map((scope) => v.literal(scope)),
+);
+export type AccessScope = (typeof ACCESS_SCOPES)[number];
+
 const optionalText = v.optional(v.string());
 const optionalNumber = v.optional(v.number());
 const optionalId = v.optional(v.id("users"));
@@ -68,6 +74,8 @@ const schema = defineSchema(
       phone: optionalText,
       lastSeenAt: optionalNumber,
       disabled: optionalText,
+      accessScope: v.optional(accessScopeValidator),
+      accessReviewedAt: optionalNumber,
     }).index("email", ["email"]),
 
     // ── CRM / business development ──────────────────────────────────────────
@@ -205,6 +213,7 @@ const schema = defineSchema(
       revenueTarget: optionalNumber,
       priority: v.string(),
       status: v.string(), // planning | active | on_hold | completed | cancelled
+      departmentId: v.optional(v.id("departments")),
       health: v.string(), // on_track | at_risk | delayed | over_budget | blocked | completed
       healthReasons: v.optional(v.array(v.string())),
       currency: optionalText,
@@ -284,6 +293,7 @@ const schema = defineSchema(
       budget: optionalNumber,
       managerId: optionalId,
       producerId: optionalId,
+      departmentId: v.optional(v.id("departments")),
       status: v.string(),
       stage: v.string(),
       branding: optionalText,
@@ -1055,6 +1065,263 @@ const schema = defineSchema(
       reason: optionalText,
       createdAt: v.number(),
       dueDate: optionalNumber,
+      policyId: v.optional(v.id("approvalPolicies")),
+      policyName: optionalText,
+      currentStep: v.optional(v.number()),
+      steps: v.optional(
+        v.array(
+          v.object({
+            order: v.number(),
+            label: v.string(),
+            approverRole: optionalText,
+            approverId: v.optional(v.string()),
+            slaHours: v.number(),
+            status: v.string(),
+            decidedBy: v.optional(v.string()),
+            decidedAt: optionalNumber,
+            reason: optionalText,
+          }),
+        ),
+      ),
+      completedAt: optionalNumber,
+      lastEscalatedAt: optionalNumber,
+    }).index("by_status", ["status"]),
+
+    approvalPolicies: defineTable({
+      name: v.string(),
+      recordType: v.string(),
+      description: optionalText,
+      minAmount: optionalNumber,
+      maxAmount: optionalNumber,
+      department: optionalText,
+      steps: v.array(
+        v.object({
+          label: v.string(),
+          approverRole: optionalText,
+          approverId: v.optional(v.string()),
+          slaHours: v.number(),
+        }),
+      ),
+      active: v.boolean(),
+      priority: v.number(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+      createdBy: optionalId,
+    }).index("by_active", ["active"]),
+
+    approvalDecisions: defineTable({
+      approvalId: v.id("approvals"),
+      stepOrder: v.number(),
+      stepLabel: v.string(),
+      decision: v.string(),
+      decidedBy: v.id("users"),
+      decidedByName: optionalText,
+      onBehalfOf: v.optional(v.string()),
+      reason: optionalText,
+      createdAt: v.number(),
+    }).index("by_approval", ["approvalId"]),
+
+    accessDelegations: defineTable({
+      delegatorId: v.id("users"),
+      delegateId: v.id("users"),
+      scope: v.string(),
+      reason: optionalText,
+      startsAt: v.number(),
+      endsAt: v.number(),
+      status: v.string(),
+      createdAt: v.number(),
+      createdBy: optionalId,
+    })
+      .index("by_delegator", ["delegatorId"])
+      .index("by_delegate", ["delegateId"])
+      .index("by_status", ["status"]),
+
+    temporaryAccessGrants: defineTable({
+      userId: v.id("users"),
+      scope: v.string(),
+      targetId: v.optional(v.string()),
+      module: v.optional(v.string()),
+      recordType: v.optional(v.string()),
+      recordId: v.optional(v.string()),
+      reason: optionalText,
+      startsAt: v.number(),
+      endsAt: v.number(),
+      status: v.string(),
+      createdAt: v.number(),
+      createdBy: optionalId,
+    })
+      .index("by_user", ["userId"])
+      .index("by_status", ["status"]),
+
+    accessReviewRuns: defineTable({
+      title: v.string(),
+      status: v.string(),
+      dueAt: v.number(),
+      createdAt: v.number(),
+      createdBy: optionalId,
+      completedAt: optionalNumber,
+      notes: optionalText,
+    }).index("by_status", ["status"]),
+
+    accessReviewItems: defineTable({
+      runId: v.id("accessReviewRuns"),
+      userId: v.id("users"),
+      userName: optionalText,
+      role: v.string(),
+      departmentId: v.optional(v.string()),
+      departmentName: optionalText,
+      accessScope: v.string(),
+      decision: v.string(),
+      reviewedBy: optionalId,
+      reviewedAt: optionalNumber,
+      notes: optionalText,
+    })
+      .index("by_run", ["runId"])
+      .index("by_user", ["userId"]),
+
+    mfaFactors: defineTable({
+      userId: v.id("users"),
+      secret: v.string(),
+      confirmedAt: optionalNumber,
+      createdAt: v.number(),
+      lastUsedAt: optionalNumber,
+    }).index("by_user", ["userId"]),
+
+    mfaSessions: defineTable({
+      userId: v.id("users"),
+      token: v.string(),
+      expiresAt: v.number(),
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_token", ["token"]),
+
+    communicationTemplates: defineTable({
+      name: v.string(),
+      key: v.string(),
+      channel: v.string(),
+      subject: optionalText,
+      body: v.string(),
+      active: v.boolean(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+      createdBy: optionalId,
+    }).index("by_key", ["key"]),
+
+    communicationPreferences: defineTable({
+      userId: v.id("users"),
+      email: v.boolean(),
+      sms: v.boolean(),
+      whatsapp: v.boolean(),
+      highPriorityOnly: v.boolean(),
+      updatedAt: v.number(),
+    }).index("by_user", ["userId"]),
+
+    outboxMessages: defineTable({
+      channel: v.string(),
+      to: optionalText,
+      subject: optionalText,
+      body: v.string(),
+      status: v.string(),
+      provider: optionalText,
+      providerMessageId: optionalText,
+      error: optionalText,
+      userId: optionalId,
+      notificationId: v.optional(v.id("notifications")),
+      templateKey: optionalText,
+      attempts: v.number(),
+      sentAt: optionalNumber,
+      createdAt: v.number(),
+      createdBy: optionalId,
+    })
+      .index("by_status", ["status"])
+      .index("by_user", ["userId"]),
+
+    documentTemplates: defineTable({
+      name: v.string(),
+      kind: v.string(),
+      description: optionalText,
+      subject: v.string(),
+      body: v.string(),
+      version: v.number(),
+      active: v.boolean(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+      createdBy: optionalId,
+    }).index("by_kind", ["kind"]),
+
+    generatedDocuments: defineTable({
+      templateId: v.id("documentTemplates"),
+      name: v.string(),
+      recordType: optionalText,
+      recordId: optionalText,
+      storageId: v.id("_storage"),
+      version: v.number(),
+      generatedBy: optionalId,
+      createdAt: v.number(),
+    })
+      .index("by_template", ["templateId"])
+      .index("by_record", ["recordType", "recordId"]),
+
+    signatureRequests: defineTable({
+      documentId: v.id("generatedDocuments"),
+      title: v.string(),
+      signerName: v.string(),
+      signerEmail: v.string(),
+      token: v.string(),
+      status: v.string(),
+      expiresAt: v.number(),
+      sentAt: optionalNumber,
+      viewedAt: optionalNumber,
+      signedAt: optionalNumber,
+      declinedAt: optionalNumber,
+      signatureName: optionalText,
+      signatureStatement: optionalText,
+      signerIp: optionalText,
+      signerAgent: optionalText,
+      evidenceHash: optionalText,
+      createdBy: optionalId,
+      createdAt: v.number(),
+    })
+      .index("by_token", ["token"])
+      .index("by_document", ["documentId"])
+      .index("by_status", ["status"]),
+
+    recordVersions: defineTable({
+      entity: v.string(),
+      recordId: v.string(),
+      version: v.number(),
+      changeType: v.string(),
+      snapshot: v.string(),
+      changedBy: optionalId,
+      changedByName: optionalText,
+      createdAt: v.number(),
+    }).index("by_record", ["entity", "recordId"]),
+
+    recordTrash: defineTable({
+      entity: v.string(),
+      recordId: v.string(),
+      label: v.string(),
+      snapshot: v.string(),
+      reason: optionalText,
+      deletedBy: optionalId,
+      deletedByName: optionalText,
+      deletedAt: v.number(),
+      restoredAt: optionalNumber,
+      restoredBy: optionalId,
+    }).index("by_record", ["entity", "recordId"]),
+
+    dataQualityIssues: defineTable({
+      entity: v.string(),
+      issueType: v.string(),
+      key: v.string(),
+      recordIds: v.array(v.string()),
+      label: v.string(),
+      detail: optionalText,
+      status: v.string(),
+      detectedAt: v.number(),
+      resolvedBy: optionalId,
+      resolvedAt: optionalNumber,
     }).index("by_status", ["status"]),
 
     auditLogs: defineTable({
@@ -1094,6 +1361,13 @@ const schema = defineSchema(
       value: v.any(),
       updatedAt: v.number(),
     }).index("by_key", ["key"]),
+
+    commSendLog: defineTable({
+      channel: v.string(),
+      status: v.string(),
+      message: optionalText,
+      createdAt: v.number(),
+    }),
   },
   {
     schemaValidation: false,

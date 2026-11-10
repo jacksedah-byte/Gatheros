@@ -1,7 +1,9 @@
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/convex/_generated/api";
 import { PageHeader, Panel } from "@/components/app/primitives";
+import { MfaSelfService } from "@/components/security/MfaSelfService";
 import { dateTime, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
@@ -16,7 +18,10 @@ import {
   CircleDot,
   FolderKanban,
   Inbox,
+  Mail,
+  MessageCircle,
   ShieldAlert,
+  Smartphone,
   UserRound,
 } from "lucide-react";
 import { useState } from "react";
@@ -51,6 +56,8 @@ export default function Notifications() {
   const me = useQuery(api.overview.me);
   const positionRecord = useQuery(api.departments.myPosition);
   const access = useQuery(api.admin.myAccess);
+  const preferences = useQuery(api.communications.myPreferences);
+  const updatePreferences = useMutation(api.communications.updatePreferences);
   const markRead = useMutation(api.workflows.markNotificationRead);
   const markUnread = useMutation(api.workflows.markNotificationUnread);
   const markAll = useMutation(api.workflows.markAllNotificationsRead);
@@ -289,6 +296,83 @@ export default function Notifications() {
           )}
         </div>
 
+        <div className="space-y-4">
+        <Panel title="Delivery preferences" description="Choose how high-priority notices can reach you outside the app.">
+          <div className="space-y-1">
+            {[
+              { key: "email" as const, label: "Email", detail: "Delivery to your account email", icon: Mail, disabled: false },
+              { key: "sms" as const, label: "SMS", detail: "Requires a phone number on your profile", icon: Smartphone, disabled: !me?.user?.phone },
+              { key: "whatsapp" as const, label: "WhatsApp", detail: "Requires a phone number on your profile", icon: MessageCircle, disabled: !me?.user?.phone },
+            ].map((channel) => {
+              const Icon = channel.icon;
+              return (
+                <div key={channel.key} className="flex items-center gap-3 border-b border-border/60 py-2.5 last:border-0">
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-secondary/60 text-muted-foreground">
+                    <Icon className="size-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium">{channel.label}</p>
+                    <p className="text-[10.5px] text-muted-foreground">{channel.detail}</p>
+                  </div>
+                  <Switch
+                    checked={Boolean(preferences?.[channel.key])}
+                    disabled={!preferences || channel.disabled || access?.role === "reviewer"}
+                    onCheckedChange={async (checked) => {
+                      if (!preferences) return;
+                      try {
+                        await updatePreferences({
+                          email: preferences.email,
+                          sms: preferences.sms,
+                          whatsapp: preferences.whatsapp,
+                          highPriorityOnly: preferences.highPriorityOnly,
+                          [channel.key]: checked,
+                        });
+                        toast.success(`${channel.label} preference updated`);
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Could not update preference");
+                      }
+                    }}
+                  />
+                </div>
+              );
+            })}
+            <div className="flex items-center gap-3 py-2.5">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-secondary/60 text-muted-foreground">
+                <Bell className="size-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium">High-priority only</p>
+                <p className="text-[10.5px] text-muted-foreground">Send external messages only for high and critical notices</p>
+              </div>
+              <Switch
+                checked={Boolean(preferences?.highPriorityOnly)}
+                disabled={!preferences}
+                onCheckedChange={async (checked) => {
+                  if (!preferences) return;
+                  try {
+                    await updatePreferences({
+                      email: preferences.email,
+                      sms: preferences.sms,
+                      whatsapp: preferences.whatsapp,
+                      highPriorityOnly: checked,
+                    });
+                    toast.success("Delivery preference updated");
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : "Could not update preference");
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <p className="mt-3 text-[10.5px] leading-4 text-muted-foreground">
+            In-app notifications are always on. External delivery is queued and processed by the communications service.
+          </p>
+        </Panel>
+
+        <Panel title="Account security" description="Protect approvals and administrative actions with an authenticator.">
+          <MfaSelfService />
+        </Panel>
+
         <Panel title="What appears here" description="Only updates tied to you or your position.">
           <ul className="space-y-3">
             {[
@@ -311,6 +395,7 @@ export default function Notifications() {
             for everyone else.
           </div>
         </Panel>
+        </div>
       </div>
     </div>
   );

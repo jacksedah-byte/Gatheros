@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import type { GatherRole } from "../schema";
+import type { AccessScope, GatherRole } from "../schema";
 
 export const MODULES = [
   "overview",
@@ -198,10 +198,41 @@ export type Viewer = {
     _id: string;
     name?: string;
     email?: string;
+    phone?: string;
   };
   role: GatherRole;
   name: string;
+  accessScope: AccessScope;
+  departmentId?: string;
 };
+
+export const DEFAULT_ACCESS_SCOPE: Record<GatherRole, AccessScope> = {
+  super_admin: "all",
+  executive: "all",
+  ops_manager: "all",
+  finance_manager: "all",
+  bd_manager: "all",
+  project_manager: "assigned",
+  event_producer: "assigned",
+  marketing_manager: "all",
+  creative: "assigned",
+  hr_admin: "all",
+  procurement_officer: "all",
+  freelancer: "assigned",
+  collaborator: "assigned",
+  reviewer: "all",
+};
+
+export function effectiveAccessScope(user: {
+  gatherRole?: string;
+  accessScope?: string;
+}): AccessScope {
+  const role = (user.gatherRole as GatherRole | undefined) ?? "reviewer";
+  if (["all", "department", "assigned", "own"].includes(String(user.accessScope))) {
+    return user.accessScope as AccessScope;
+  }
+  return DEFAULT_ACCESS_SCOPE[role] ?? "assigned";
+}
 
 export async function getViewer(ctx: QueryCtx | MutationCtx): Promise<Viewer | null> {
   const userId = await getAuthUserId(ctx);
@@ -212,13 +243,24 @@ export async function getViewer(ctx: QueryCtx | MutationCtx): Promise<Viewer | n
     (user.gatherRole as GatherRole | undefined) ??
     (user.role === "admin" ? "super_admin" : "executive");
   const name = user.name?.trim() || user.email?.split("@")[0] || "Team member";
-  return { userId, user: user as Viewer["user"], role, name };
+  return {
+    userId,
+    user: user as Viewer["user"],
+    role,
+    name,
+    accessScope: effectiveAccessScope(user),
+    departmentId: (user as { departmentId?: string }).departmentId,
+  };
 }
 
 export async function requireViewer(ctx: QueryCtx | MutationCtx): Promise<Viewer> {
   const viewer = await getViewer(ctx);
   if (!viewer) {
     throw new ConvexError("Sign in to continue.");
+  }
+  const account = await ctx.db.get(viewer.userId);
+  if (account?.disabled) {
+    throw new ConvexError("This account has been disabled. Contact a workspace administrator.");
   }
   return viewer;
 }
@@ -245,4 +287,30 @@ export async function requireAdmin(ctx: QueryCtx | MutationCtx): Promise<Viewer>
     throw new ConvexError("Administrator access is required for this action.");
   }
   return viewer;
+}
+
+/**
+ * Step-up protection for high-risk operations. The policy is opt-in until an
+ * administrator has enrolled an authenticator, so enabling it cannot lock a
+ * workspace out of its own controls. Once enabled, privileged users must verify
+ * a TOTP code within the active session window.
+ */
+export async function requireMfa(ctx: QueryCtx | MutationCtx, viewer: Viewer) {
+  const policy = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "security_policy"))
+    .first();
+  const value = (policy?.value ?? {}) as { requireMfaForPrivileged?: boolean };
+  if (!value.requireMfaForPrivileged) return;
+  if (!["super_admin", "executive", "finance_manager", "hr_admin"].includes(viewer.role)) return;
+  const sessions = await ctx.db
+    .query("mfaSessions")
+    .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
+    .collect();
+  const active = sessions.some((session) => session.expiresAt > Date.now());
+  if (!active) {
+    throw new ConvexError(
+      "Two-factor verification is required for this action. Verify your authenticator code under Notifications → Account security.",
+    );
+  }
 }

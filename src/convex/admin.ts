@@ -1,9 +1,10 @@
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { can, capabilities, requireAccess, requireAdmin, requireViewer } from "./lib/access";
+import { can, capabilities, requireAccess, requireAdmin, requireMfa, requireViewer } from "./lib/access";
 import { logAudit, notify } from "./lib/audit";
 import { GATHER_ROLES, type GatherRole } from "./schema";
+import { canDecideApprovalStep } from "./workflows";
 
 const APPROVAL_MODULES: Record<string, "finance" | "procurement" | "bd" | "contracts" | "events"> = {
   invoices: "finance",
@@ -120,10 +121,30 @@ export const approvals = query({
   handler: async (ctx) => {
     const viewer = await requireViewer(ctx);
     const rows = await ctx.db.query("approvals").order("desc").take(100);
-    return rows.filter((row) => {
+    const visible = rows.filter((row) => {
       const moduleName = APPROVAL_MODULES[row.recordType];
       return Boolean(moduleName && can(viewer.role, moduleName, "read"));
     });
+    return await Promise.all(
+      visible.map(async (row) => {
+        const moduleName = APPROVAL_MODULES[row.recordType];
+        const current = row.steps?.[row.currentStep ?? 0];
+        const allowed = current
+          ? await canDecideApprovalStep(ctx, {
+              viewerId: viewer.userId,
+              viewerRole: viewer.role,
+              step: current,
+            })
+          : Boolean(moduleName && can(viewer.role, moduleName, "write"));
+        return {
+          ...row,
+          canDecide: allowed && row.requestedBy !== viewer.userId,
+          currentLabel: current?.label ?? "Approval",
+          currentStepNumber: (row.currentStep ?? 0) + 1,
+          stepCount: row.steps?.length ?? 1,
+        };
+      }),
+    );
   },
 });
 
@@ -340,6 +361,7 @@ export const setUserRole = mutation({
   args: { userId: v.id("users"), role: v.string() },
   handler: async (ctx, args) => {
     const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
     if (!(GATHER_ROLES as readonly string[]).includes(args.role)) {
       throw new ConvexError("Unknown role.");
     }
@@ -376,6 +398,7 @@ export const updateSetting = mutation({
   args: { key: v.string(), value: v.any() },
   handler: async (ctx, args) => {
     const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
     if (!args.key.trim() || args.key.startsWith("demo_")) {
       throw new ConvexError("This setting cannot be changed here.");
     }
