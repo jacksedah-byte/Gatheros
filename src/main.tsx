@@ -42,6 +42,7 @@ const CMS = lazy(() => import("./pages/app/CMS.tsx"));
 const Reports = lazy(() => import("./pages/app/Reports.tsx"));
 const Assistant = lazy(() => import("./pages/app/Assistant.tsx"));
 const Admin = lazy(() => import("./pages/app/Admin.tsx"));
+const Notifications = lazy(() => import("./pages/app/Notifications.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 // Simple loading fallback for route transitions
@@ -202,6 +203,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/cms" element={<CMS />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/assistant" element={<Assistant />} />
+                <Route path="/notifications" element={<Notifications />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/app" element={<Navigate to="/dashboard" replace />} />
               </Route>

@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import type { ModuleName } from "./lib/access";
 import { can, requireAccess, requireViewer } from "./lib/access";
-import { logActivity, logAudit } from "./lib/audit";
+import { logActivity, logAudit, notify } from "./lib/audit";
 
 type EntityConfig = {
   table: string;
@@ -327,6 +327,40 @@ function validateRequired(config: EntityConfig, values: Record<string, unknown>)
   }
 }
 
+function recordLink(table: string, values: Record<string, unknown>, id: string) {
+  if (table === "tasks") {
+    if (values.projectId) return `/projects/${String(values.projectId)}`;
+    if (values.eventId) return `/events/${String(values.eventId)}`;
+    return "/dashboard";
+  }
+  if (table === "projects") return `/projects/${id}`;
+  if (table === "events") return `/events/${id}`;
+  return "/dashboard";
+}
+
+async function notifyAssigned(
+  ctx: MutationCtx,
+  args: {
+    userId?: unknown;
+    actorId: string;
+    type: string;
+    title: string;
+    body: string;
+    link: string;
+    priority?: "low" | "normal" | "high" | "critical";
+  },
+) {
+  if (!args.userId || String(args.userId) === args.actorId) return;
+  await notify(ctx, {
+    userId: String(args.userId),
+    type: args.type,
+    title: args.title,
+    body: args.body,
+    link: args.link,
+    priority: args.priority ?? "normal",
+  });
+}
+
 export function recalculateInvoice(values: Record<string, unknown>) {
   const lineItems = (values.lineItems as
     | { description: string; quantity: number; unitPrice: number }[]
@@ -470,6 +504,55 @@ export const create = mutation({
       userId: viewer.userId,
       name: viewer.name,
     });
+    if (args.entity === "tasks" && values.assigneeId) {
+      const due = typeof values.dueDate === "number"
+        ? ` Due ${new Date(values.dueDate).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}.`
+        : " No due date recorded.";
+      await notifyAssigned(ctx, {
+        userId: values.assigneeId,
+        actorId: viewer.userId,
+        type: "task_assigned",
+        title: `Task assigned: ${String(values.title)}`,
+        body: `You are responsible for this task.${due}`,
+        link: recordLink(config.table, values, id as string),
+        priority: values.priority === "high" ? "high" : "normal",
+      });
+    }
+    if (args.entity === "projects" && values.managerId) {
+      await notifyAssigned(ctx, {
+        userId: values.managerId,
+        actorId: viewer.userId,
+        type: "project_assigned",
+        title: `You are managing ${String(values.name)}`,
+        body: `Project ${String(values.code ?? "")} is now under your delivery responsibility.`,
+        link: recordLink(config.table, values, id as string),
+        priority: "high",
+      });
+    }
+    if (args.entity === "events") {
+      if (values.managerId) {
+        await notifyAssigned(ctx, {
+          userId: values.managerId,
+          actorId: viewer.userId,
+          type: "event_assigned",
+          title: `You are managing ${String(values.title)}`,
+          body: "Event planning and delivery now sit with you.",
+          link: recordLink(config.table, values, id as string),
+          priority: "high",
+        });
+      }
+      if (values.producerId && values.producerId !== values.managerId) {
+        await notifyAssigned(ctx, {
+          userId: values.producerId,
+          actorId: viewer.userId,
+          type: "event_assigned",
+          title: `You are producing ${String(values.title)}`,
+          body: "Production responsibility for this event has been assigned to you.",
+          link: recordLink(config.table, values, id as string),
+          priority: "high",
+        });
+      }
+    }
     return id as string;
   },
 });
@@ -541,6 +624,59 @@ export const update = mutation({
       userId: viewer.userId,
       name: viewer.name,
     });
+    const next = { ...existing, ...values };
+    if (args.entity === "tasks" && values.assigneeId && values.assigneeId !== existing.assigneeId) {
+      const due = typeof next.dueDate === "number"
+        ? ` Due ${new Date(next.dueDate).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}.`
+        : " No due date recorded.";
+      await notifyAssigned(ctx, {
+        userId: values.assigneeId,
+        actorId: viewer.userId,
+        type: "task_assigned",
+        title: `Task assigned: ${String(next.title ?? config.label)}`,
+        body: `You are responsible for this task.${due}`,
+        link: recordLink(config.table, next, args.id),
+        priority: next.priority === "high" ? "high" : "normal",
+      });
+    }
+    if (args.entity === "projects" && values.managerId && values.managerId !== existing.managerId) {
+      await notifyAssigned(ctx, {
+        userId: values.managerId,
+        actorId: viewer.userId,
+        type: "project_assigned",
+        title: `You are managing ${String(next.name ?? config.label)}`,
+        body: `Project ${String(next.code ?? "")} is now under your delivery responsibility.`,
+        link: recordLink(config.table, next, args.id),
+        priority: "high",
+      });
+    }
+    if (args.entity === "events" && values.managerId && values.managerId !== existing.managerId) {
+      await notifyAssigned(ctx, {
+        userId: values.managerId,
+        actorId: viewer.userId,
+        type: "event_assigned",
+        title: `You are managing ${String(next.title ?? config.label)}`,
+        body: "Event planning and delivery now sit with you.",
+        link: recordLink(config.table, next, args.id),
+        priority: "high",
+      });
+    }
+    if (
+      args.entity === "events" &&
+      values.producerId &&
+      values.producerId !== existing.producerId &&
+      values.producerId !== values.managerId
+    ) {
+      await notifyAssigned(ctx, {
+        userId: values.producerId,
+        actorId: viewer.userId,
+        type: "event_assigned",
+        title: `You are producing ${String(next.title ?? config.label)}`,
+        body: "Production responsibility for this event has been assigned to you.",
+        link: recordLink(config.table, next, args.id),
+        priority: "high",
+      });
+    }
     return args.id;
   },
 });

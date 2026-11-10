@@ -29,6 +29,7 @@ export const MODULES = [
   "reports",
   "calendar",
   "assistant",
+  "notifications",
   "admin",
 ] as const;
 
@@ -166,6 +167,9 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
 };
 
 export function can(role: GatherRole, moduleName: ModuleName, mode: AccessMode) {
+  // Personal notifications belong to every signed-in member, regardless of
+  // their operating role or module permissions.
+  if (moduleName === "notifications") return true;
   const access = ROLE_ACCESS[role] ?? ROLE_ACCESS.reviewer;
   const list = mode === "read" ? access.read : access.write;
   return list === "all" || list.includes(moduleName);

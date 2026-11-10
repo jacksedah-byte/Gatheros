@@ -351,10 +351,21 @@ export const notifications = query({
   args: {},
   handler: async (ctx) => {
     const viewer = await requireViewer(ctx);
-    const rows = await ctx.db.query("notifications").order("desc").take(60);
+    const rows = await ctx.db.query("notifications").order("desc").take(120);
+    const reads = await ctx.db
+      .query("notificationReads")
+      .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
+      .collect();
+    const readMap = new Map(reads.map((row) => [row.notificationId as string, row.readAt]));
     return rows
       .filter((n) => !n.userId || n.userId === viewer.userId || n.audienceRole === viewer.role)
-      .slice(0, 40);
+      .slice(0, 80)
+      .map((n) => ({
+        ...n,
+        readAt:
+          readMap.get(n._id as string) ??
+          (n.userId === viewer.userId ? n.readAt : undefined),
+      }));
   },
 });
 

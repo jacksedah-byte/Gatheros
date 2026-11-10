@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation } from "./_generated/server";
 import { requireAccess, requireAdmin, requireViewer } from "./lib/access";
@@ -154,6 +155,16 @@ export const convertOpportunity = mutation({
       link: `/projects/${projectId}`,
       audienceRole: "project_manager",
     });
+    if (opp.ownerId && opp.ownerId !== viewer.userId) {
+      await notify(ctx, {
+        userId: opp.ownerId as string,
+        type: "project_assigned",
+        title: `You are managing ${opp.title}`,
+        body: `Project ${code} and its initiation checklist have been assigned to you.`,
+        link: `/projects/${projectId}`,
+        priority: "high",
+      });
+    }
     return projectId;
   },
 });
@@ -893,17 +904,65 @@ export const setDeliverableStatus = mutation({
   },
 });
 
+async function readableNotification(
+  ctx: MutationCtx,
+  id: Id<"notifications">,
+  viewer: Awaited<ReturnType<typeof requireViewer>>,
+) {
+  const n = await ctx.db.get(id);
+  if (!n) throw new ConvexError("Notification not found.");
+  if (n.userId && n.userId !== viewer.userId) throw new ConvexError("Not your notification.");
+  if (!n.userId && n.audienceRole && n.audienceRole !== viewer.role) {
+    throw new ConvexError("This notification is addressed to another role.");
+  }
+  return n;
+}
+
 export const markNotificationRead = mutation({
   args: { id: v.id("notifications") },
   handler: async (ctx, args) => {
     const viewer = await requireViewer(ctx);
-    const n = await ctx.db.get(args.id);
-    if (!n) throw new ConvexError("Notification not found.");
-    if (n.userId && n.userId !== viewer.userId) throw new ConvexError("Not your notification.");
-    if (!n.userId && n.audienceRole && n.audienceRole !== viewer.role) {
-      throw new ConvexError("This notification is addressed to another role.");
+    const notification = await readableNotification(ctx, args.id, viewer);
+    const existing = await ctx.db
+      .query("notificationReads")
+      .withIndex("by_notification_user", (q) =>
+        q.eq("notificationId", notification._id).eq("userId", viewer.userId),
+      )
+      .first();
+    const now = Date.now();
+    if (existing) {
+      await ctx.db.patch(existing._id, { readAt: now });
+    } else {
+      await ctx.db.insert("notificationReads", {
+        notificationId: notification._id,
+        userId: viewer.userId,
+        readAt: now,
+      });
     }
-    await ctx.db.patch(args.id, { readAt: Date.now() });
+    // Personal notifications retain the legacy marker so older clients agree
+    // with the per-user read ledger. Role-wide notifications never use it.
+    if (notification.userId === viewer.userId) {
+      await ctx.db.patch(notification._id, { readAt: now });
+    }
+    return true;
+  },
+});
+
+export const markNotificationUnread = mutation({
+  args: { id: v.id("notifications") },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const notification = await readableNotification(ctx, args.id, viewer);
+    const existing = await ctx.db
+      .query("notificationReads")
+      .withIndex("by_notification_user", (q) =>
+        q.eq("notificationId", notification._id).eq("userId", viewer.userId),
+      )
+      .first();
+    if (existing) await ctx.db.delete(existing._id);
+    if (notification.userId === viewer.userId) {
+      await ctx.db.patch(notification._id, { readAt: undefined });
+    }
     return true;
   },
 });
@@ -913,9 +972,25 @@ export const markAllNotificationsRead = mutation({
   handler: async (ctx) => {
     const viewer = await requireViewer(ctx);
     const rows = await ctx.db.query("notifications").collect();
+    const reads = await ctx.db
+      .query("notificationReads")
+      .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
+      .collect();
+    const readIds = new Set(reads.map((row) => row.notificationId as string));
+    const now = Date.now();
     for (const row of rows) {
       const visible = !row.userId || row.userId === viewer.userId || row.audienceRole === viewer.role;
-      if (visible && !row.readAt) await ctx.db.patch(row._id, { readAt: Date.now() });
+      if (!visible) continue;
+      if (!readIds.has(row._id as string)) {
+        await ctx.db.insert("notificationReads", {
+          notificationId: row._id,
+          userId: viewer.userId,
+          readAt: now,
+        });
+      }
+      if (row.userId === viewer.userId && !row.readAt) {
+        await ctx.db.patch(row._id, { readAt: now });
+      }
     }
     return true;
   },
@@ -1161,6 +1236,14 @@ export const setUserRole = mutation({
       throw new ConvexError("Anonymous evaluation users cannot be made super administrators. Sign in with a verified email first.");
     }
     await ctx.db.patch(args.userId, { gatherRole: args.role as never });
+    await notify(ctx, {
+      userId: args.userId as string,
+      type: "access_role",
+      title: "Your access role changed",
+      body: `Your workspace role is now ${args.role.replace(/_/g, " ")}. Open notifications to review your position and access.`,
+      link: "/notifications",
+      priority: "high",
+    });
     await logAudit(ctx, {
       action: "permission_change",
       entity: "users",

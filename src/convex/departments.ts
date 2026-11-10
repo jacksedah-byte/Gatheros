@@ -145,6 +145,51 @@ export const directory = query({
   },
 });
 
+export const myPosition = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const user = await ctx.db.get(viewer.userId);
+    const departmentId = (user as { departmentId?: string } | null)?.departmentId;
+    const normalizedDepartmentId = departmentId
+      ? ctx.db.normalizeId("departments", departmentId)
+      : null;
+    const department = normalizedDepartmentId ? await ctx.db.get(normalizedDepartmentId) : null;
+    const systems = normalizedDepartmentId
+      ? await ctx.db
+          .query("departmentSystems")
+          .withIndex("by_department", (q) => q.eq("departmentId", normalizedDepartmentId))
+          .collect()
+      : [];
+    const departmentRole = (user as { departmentRole?: string } | null)?.departmentRole ?? "member";
+    return {
+      role: viewer.role,
+      department: department
+        ? {
+            id: department._id as string,
+            name: department.name,
+            code: department.code,
+            role: departmentRole,
+            title: (user as { departmentTitle?: string } | null)?.departmentTitle ?? null,
+            canManage:
+              ["head", "lead"].includes(departmentRole) || isAdminRole(viewer.role),
+            systemCount: systems.filter((system) => system.status !== "archived").length,
+          }
+        : null,
+      ownedSystems: systems
+        .filter((system) => system.ownerId === viewer.userId && system.status !== "archived")
+        .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+        .map((system) => ({
+          id: system._id as string,
+          name: system.name,
+          code: system.code,
+          criticality: system.criticality,
+          status: system.status,
+        })),
+    };
+  },
+});
+
 export const backfillStarterCatalogue = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -490,6 +535,16 @@ export const createSystem = mutation({
       updatedAt: now,
       createdBy: viewer.userId,
     });
+    if (args.ownerId && args.ownerId !== viewer.userId) {
+      await notify(ctx, {
+        userId: args.ownerId as string,
+        type: "system_ownership",
+        title: `You own ${name}`,
+        body: `${name} in ${department.name} has been assigned to you.`,
+        link: "/notifications",
+        priority: criticality === "critical" ? "high" : "normal",
+      });
+    }
     await logAudit(ctx, {
       action: "department_system_created",
       entity: "departmentSystems",
@@ -557,6 +612,26 @@ export const updateSystem = mutation({
       ownerId: args.ownerId,
       updatedAt: Date.now(),
     });
+    if (args.ownerId && args.ownerId !== system.ownerId && args.ownerId !== viewer.userId) {
+      await notify(ctx, {
+        userId: args.ownerId as string,
+        type: "system_ownership",
+        title: `You now own ${name}`,
+        body: `${name} in ${department.name} has been assigned to you.`,
+        link: "/notifications",
+        priority: args.criticality === "critical" ? "high" : "normal",
+      });
+    }
+    if (system.ownerId && system.ownerId !== args.ownerId && system.ownerId !== viewer.userId) {
+      await notify(ctx, {
+        userId: system.ownerId as string,
+        type: "system_ownership",
+        title: `Ownership of ${system.name} changed`,
+        body: `${system.name} in ${department.name} is no longer assigned to you.`,
+        link: "/notifications",
+        priority: "normal",
+      });
+    }
     await logAudit(ctx, {
       action: "department_system_updated",
       entity: "departmentSystems",
@@ -576,6 +651,16 @@ export const archiveSystem = mutation({
     if (!system) throw new ConvexError("System not found.");
     const viewer = await requireDepartmentManager(ctx, system.departmentId);
     await ctx.db.patch(system._id, { status: "archived", updatedAt: Date.now() });
+    if (system.ownerId && system.ownerId !== viewer.userId) {
+      await notify(ctx, {
+        userId: system.ownerId as string,
+        type: "system_ownership",
+        title: `${system.name} archived`,
+        body: "A system you own has been archived. Review the department record if ownership needs reassigning.",
+        link: "/notifications",
+        priority: "normal",
+      });
+    }
     await logAudit(ctx, {
       action: "department_system_archived",
       entity: "departmentSystems",
@@ -615,6 +700,14 @@ export const assignDepartmentUser = mutation({
           (peer as { departmentRole?: string }).departmentRole === "head"
         ) {
           await ctx.db.patch(peer._id, { departmentRole: "member" } as never);
+          await notify(ctx, {
+            userId: peer._id as string,
+            type: "department_assignment",
+            title: `Head of ${department.name} changed`,
+            body: `${user.name ?? user.email ?? "A new head"} has been appointed. You remain a member of ${department.name}.`,
+            link: "/notifications",
+            priority: "normal",
+          });
         }
       }
     }
@@ -633,9 +726,31 @@ export const assignDepartmentUser = mutation({
       body: title
         ? `Your operating title is ${title}.`
         : "Your departmental access and leadership allocation have been updated.",
-      link: "/cms?tab=departments",
+      link: "/notifications",
       priority: args.role === "head" ? "high" : "normal",
     });
+    const leaders = await ctx.db
+      .query("users")
+      .collect()
+      .then((users) =>
+        users.filter(
+          (candidate) =>
+            candidate._id !== user._id &&
+            candidate._id !== viewer.userId &&
+            (candidate as { departmentId?: string }).departmentId === department._id &&
+            ["head", "lead"].includes((candidate as { departmentRole?: string }).departmentRole ?? ""),
+        ),
+      );
+    for (const leader of leaders) {
+      await notify(ctx, {
+        userId: leader._id as string,
+        type: "department_team",
+        title: `Team change in ${department.name}`,
+        body: `${user.name ?? user.email ?? "A team member"} is now ${roleLabel.toLowerCase()} of ${department.name}.`,
+        link: "/notifications",
+        priority: "normal",
+      });
+    }
     await logAudit(ctx, {
       action: "department_assignment",
       entity: "users",
@@ -670,9 +785,33 @@ export const removeDepartmentUser = mutation({
       type: "department_removal",
       title: "Department allocation removed",
       body: department ? `You are no longer assigned to ${department.name}.` : "Your department allocation was removed.",
-      link: "/dashboard",
+      link: "/notifications",
       priority: "normal",
     });
+    if (department) {
+      const leaders = await ctx.db
+        .query("users")
+        .collect()
+        .then((users) =>
+          users.filter(
+            (candidate) =>
+              candidate._id !== user._id &&
+              candidate._id !== viewer.userId &&
+              (candidate as { departmentId?: string }).departmentId === department._id &&
+              ["head", "lead"].includes((candidate as { departmentRole?: string }).departmentRole ?? ""),
+          ),
+        );
+      for (const leader of leaders) {
+        await notify(ctx, {
+          userId: leader._id as string,
+          type: "department_team",
+          title: `Team change in ${department.name}`,
+          body: `${user.name ?? user.email ?? "A team member"} was removed from ${department.name}.`,
+          link: "/notifications",
+          priority: "normal",
+        });
+      }
+    }
     await logAudit(ctx, {
       action: "department_removal",
       entity: "users",

@@ -100,6 +100,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Command",
     items: [
       { label: "Overview", to: "/dashboard", icon: LayoutDashboard, module: "overview" },
+      { label: "Notifications", to: "/notifications", icon: Bell, module: "notifications" },
       { label: "Calendar", to: "/calendar", icon: Calendar, module: "calendar" },
     ],
   },
@@ -184,6 +185,7 @@ const MODULE_BY_PATH: Record<string, string> = {
   cms: "cms",
   reports: "reports",
   assistant: "assistant",
+  notifications: "notifications",
   admin: "admin",
   approvals: "approvals",
 };
@@ -267,6 +269,8 @@ function SidebarNav({
 }) {
   const navigate = useNavigate();
   const { appName, companyName } = useBranding();
+  const notifications = useQuery(api.overview.notifications);
+  const unread = (notifications ?? []).filter((notification) => !notification.readAt).length;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     try {
       const stored = localStorage.getItem("gatheros:nav-groups");
@@ -360,7 +364,11 @@ function SidebarNav({
                   {items.map((item) => (
                     <NavItemRow
                       key={item.to}
-                      item={item}
+                      item={
+                        item.module === "notifications" && unread > 0
+                          ? { ...item, badge: unread > 9 ? "9+" : String(unread) }
+                          : item
+                      }
                       collapsed={collapsed}
                       onNavigate={onNavigate}
                     />
@@ -473,60 +481,123 @@ function CommandPalette({
   );
 }
 
+function notificationIcon(type: string) {
+  if (type.includes("approval")) return CheckCircle2;
+  if (type.includes("task")) return CircleDot;
+  if (type.includes("project")) return FolderKanban;
+  if (type.includes("event")) return CalendarDays;
+  if (type.includes("invoice") || type.includes("payment")) return Banknote;
+  if (type.includes("system") || type.includes("access")) return Building2;
+  if (type.includes("risk") || type.includes("contract") || type.includes("compliance")) return ShieldAlert;
+  return Bell;
+}
+
 function NotificationCentre({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const notifications = useQuery(api.overview.notifications);
+  const me = useQuery(api.overview.me);
   const markRead = useMutation(api.workflows.markNotificationRead);
   const markAll = useMutation(api.workflows.markAllNotificationsRead);
   const navigate = useNavigate();
+  const unread = (notifications ?? []).filter((notification) => !notification.readAt).length;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-md">
         <SheetHeader className="border-b border-border">
-          <div className="flex items-center justify-between">
-            <SheetTitle className="font-display text-base">Notifications</SheetTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-[11px]"
-              onClick={() => void markAll()}
-            >
-              Mark all read
-            </Button>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <SheetTitle className="font-display text-base">Notifications</SheetTitle>
+              <p className="mt-1 text-[11.5px] text-muted-foreground">
+                {me?.department
+                  ? `${titleCase(me.department.role)} · ${me.department.name}`
+                  : "Your workspace updates"}
+                {unread > 0 ? ` · ${unread} unread` : " · all read"}
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => void markAll()}>
+                Mark all read
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-[11px]"
+                onClick={() => {
+                  onOpenChange(false);
+                  navigate("/notifications");
+                }}
+              >
+                View all <ChevronRight className="size-3" />
+              </Button>
+            </div>
           </div>
         </SheetHeader>
         <div className="divide-y divide-border">
-          {(notifications ?? []).map((n) => (
-            <button
-              key={n._id}
-              type="button"
-              className={cn("block w-full px-4 py-3 text-left hover:bg-muted/60", !n.readAt && "bg-[#1F5F8B]/4")}
-              onClick={() => {
-                if (!n.readAt) void markRead({ id: n._id });
-                if (n.link) {
-                  onOpenChange(false);
-                  navigate(n.link);
-                }
-              }}
-            >
-              <div className="flex items-start gap-2.5">
+          {(notifications ?? []).map((n) => {
+            const Icon = notificationIcon(n.type);
+            return (
+              <button
+                key={n._id}
+                type="button"
+                className={cn(
+                  "group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-muted/60",
+                  !n.readAt && "bg-[#1F5F8B]/[0.045]",
+                )}
+                onClick={() => {
+                  if (!n.readAt) void markRead({ id: n._id });
+                  if (n.link) {
+                    onOpenChange(false);
+                    navigate(n.link);
+                  }
+                }}
+              >
                 <span
                   className={cn(
-                    "mt-1.5 size-1.5 shrink-0 rounded-full",
-                    n.priority === "critical" ? "bg-red-600" : n.priority === "high" ? "bg-amber-500" : n.readAt ? "bg-border" : "bg-[#1F5F8B]",
+                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border",
+                    n.readAt
+                      ? "border-border bg-secondary/60 text-muted-foreground"
+                      : "border-[#1F5F8B]/15 bg-[#1F5F8B]/10 text-[#1F5F8B] dark:text-[#8CCFF2]",
                   )}
-                />
-                <div className="min-w-0">
-                  <p className={cn("text-xs leading-5", !n.readAt ? "font-semibold" : "font-medium")}>{n.title}</p>
-                  {n.body && <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{n.body}</p>}
-                  <p className="mt-1 text-[10px] text-muted-foreground/70">
+                >
+                  <Icon className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-start gap-2">
+                    <span className={cn("text-[12.5px] leading-5", !n.readAt ? "font-semibold" : "font-medium")}>
+                      {n.title}
+                    </span>
+                    {!n.readAt && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#1F5F8B]" />}
+                  </span>
+                  {n.body && <span className="mt-1 block text-[11.5px] leading-5 text-muted-foreground">{n.body}</span>}
+                  <span className="mt-1.5 flex items-center gap-2 text-[10.5px] text-muted-foreground/75">
+                    <span
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        n.priority === "critical"
+                          ? "bg-red-600"
+                          : n.priority === "high"
+                            ? "bg-amber-500"
+                            : "bg-[#2F7D5F]",
+                      )}
+                    />
                     {titleCase(n.type)} · {dateTime(n.createdAt)}
-                  </p>
-                </div>
-              </div>
-            </button>
-          ))}
+                  </span>
+                </span>
+                {n.link && (
+                  <ChevronRight className="mt-2 size-3.5 shrink-0 text-muted-foreground/35 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+                )}
+              </button>
+            );
+          })}
           {notifications && notifications.length === 0 && (
-            <p className="px-4 py-10 text-center text-xs text-muted-foreground">No notifications.</p>
+            <div className="px-6 py-14 text-center">
+              <span className="mx-auto flex size-10 items-center justify-center rounded-2xl border border-border bg-secondary/50 text-muted-foreground">
+                <Bell className="size-4" />
+              </span>
+              <p className="mt-3 text-[13px] font-semibold">Nothing needs your attention.</p>
+              <p className="mt-1 text-[11.5px] leading-5 text-muted-foreground">
+                Assignments, approvals and deadlines will appear here.
+              </p>
+            </div>
           )}
         </div>
       </SheetContent>
@@ -605,7 +676,14 @@ function Topbar({
         <Button variant="ghost" size="icon-sm" onClick={() => setDark(!dark)} aria-label="Toggle theme" className="rounded-xl">
           {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </Button>
-        <Button variant="ghost" size="icon-sm" className="relative rounded-xl" onClick={() => setNotificationsOpen(true)} aria-label="Notifications">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="relative rounded-xl"
+          onClick={() => setNotificationsOpen(true)}
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+          title={unread > 0 ? `${unread} unread notification${unread === 1 ? "" : "s"}` : "Notifications"}
+        >
           <Bell className="size-4" />
           {unread > 0 && (
             <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full border-2 border-background bg-[#155F8D] text-[9.5px] font-bold text-white">

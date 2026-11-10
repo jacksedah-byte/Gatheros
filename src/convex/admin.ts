@@ -2,8 +2,8 @@ import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { can, capabilities, requireAccess, requireAdmin, requireViewer } from "./lib/access";
-import { logAudit } from "./lib/audit";
-import { GATHER_ROLES } from "./schema";
+import { logAudit, notify } from "./lib/audit";
+import { GATHER_ROLES, type GatherRole } from "./schema";
 
 const APPROVAL_MODULES: Record<string, "finance" | "procurement" | "bd" | "contracts" | "events"> = {
   invoices: "finance",
@@ -352,6 +352,14 @@ export const setUserRole = mutation({
       throw new ConvexError("Anonymous evaluation users cannot be made super administrators. Sign in with a verified email first.");
     }
     await ctx.db.patch(args.userId, { gatherRole: args.role as never });
+    await notify(ctx, {
+      userId: args.userId as string,
+      type: "access_role",
+      title: "Your access role changed",
+      body: `Your workspace role is now ${capabilities(args.role as GatherRole).label}. Open your position to review what the role can access.`,
+      link: "/notifications",
+      priority: "high",
+    });
     await logAudit(ctx, {
       action: "role_changed",
       entity: "users",

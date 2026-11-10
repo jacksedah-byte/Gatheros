@@ -1034,6 +1034,14 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_user", ["userId"]),
 
+    notificationReads: defineTable({
+      notificationId: v.id("notifications"),
+      userId: v.id("users"),
+      readAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_notification_user", ["notificationId", "userId"]),
+
     approvals: defineTable({
       recordType: v.string(),
       recordId: v.string(),
