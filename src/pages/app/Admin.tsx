@@ -185,7 +185,7 @@ export default function Admin() {
           </div>
           <Panel title="Approval policy">
             <div className="grid gap-2 text-[11px] leading-5 text-muted-foreground sm:grid-cols-2">
-              <p>Configured thresholds are read from workspace settings, not hard-coded. Invoices at or above the invoice threshold must be approved before issue.</p>
+              <p>Configured thresholds are read from workspace settings, not hard-coded. A positive invoice threshold requires approval at or above that value before issue.</p>
               <p>Requests are visible only to roles with read access to the underlying module.</p>
               <p>Self-approval is rejected server-side even if a decision is submitted directly through the API.</p>
               <p>Approving an invoice, expense or purchase order updates its status and records the decision in the audit trail.</p>

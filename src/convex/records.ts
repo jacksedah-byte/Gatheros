@@ -375,7 +375,11 @@ export const list = query({
     // page still renders for roles that cannot read the supporting module.
     if (!can(viewer.role, config.module, "read")) return [];
     const raw = await ctx.db.query(config.table as never).collect();
-    const docs = raw as Record<string, unknown>[];
+    const canSeeConfidential =
+      can(viewer.role, "knowledge", "write") || can(viewer.role, "admin", "read");
+    const docs = (raw as Record<string, unknown>[]).filter(
+      (doc) => config.table !== "documents" || !doc.confidential || canSeeConfidential,
+    );
     const filtered = args.filters?.length
       ? docs.filter((doc) =>
           args.filters!.every((f) => {
@@ -401,10 +405,20 @@ export const get = query({
   args: { entity: v.string(), id: v.string() },
   handler: async (ctx, args) => {
     const config = configFor(args.entity);
-    await requireAccess(ctx, config.module, "read");
+    const viewer = await requireAccess(ctx, config.module, "read");
     const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
     if (!normalized) throw new ConvexError(`${config.label} not found.`);
-    return (await ctx.db.get(normalized as never)) as any;
+    const doc = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
+    if (!doc) throw new ConvexError(`${config.label} not found.`);
+    if (
+      config.table === "documents" &&
+      doc.confidential &&
+      !can(viewer.role, "knowledge", "write") &&
+      !can(viewer.role, "admin", "read")
+    ) {
+      throw new ConvexError("This document is confidential and your role cannot access it.");
+    }
+    return doc as any;
   },
 });
 
