@@ -37,6 +37,12 @@ export const gatherRoleValidator = v.union(
 );
 export type GatherRole = (typeof GATHER_ROLES)[number];
 
+export const DEPARTMENT_ROLES = ["head", "lead", "member"] as const;
+export const departmentRoleValidator = v.union(
+  ...DEPARTMENT_ROLES.map((role) => v.literal(role)),
+);
+export type DepartmentRole = (typeof DEPARTMENT_ROLES)[number];
+
 const optionalText = v.optional(v.string());
 const optionalNumber = v.optional(v.number());
 const optionalId = v.optional(v.id("users"));
@@ -56,6 +62,9 @@ const schema = defineSchema(
       gatherRole: v.optional(gatherRoleValidator),
       title: optionalText,
       department: optionalText,
+      departmentId: v.optional(v.id("departments")),
+      departmentRole: v.optional(departmentRoleValidator),
+      departmentTitle: optionalText,
       phone: optionalText,
       lastSeenAt: optionalNumber,
       disabled: optionalText,
@@ -934,10 +943,13 @@ const schema = defineSchema(
       seoDescription: optionalText,
       linkedProjectId: v.optional(v.id("projects")),
       linkedPropertyId: v.optional(v.id("eventProperties")),
+      departmentId: v.optional(v.id("departments")),
       publishedAt: optionalNumber,
       updatedAt: v.number(),
       authorId: optionalId,
-    }).index("by_status", ["status"]),
+    })
+      .index("by_status", ["status"])
+      .index("by_department", ["departmentId"]),
 
     meetings: defineTable({
       title: v.string(),
@@ -952,6 +964,41 @@ const schema = defineSchema(
       createdAt: v.number(),
       createdBy: optionalId,
     }),
+
+    // ── Departments and their operating systems ──────────────────────────────
+    departments: defineTable({
+      name: v.string(),
+      code: v.string(),
+      description: optionalText,
+      mandate: optionalText,
+      status: v.string(), // active | archived
+      color: optionalText,
+      position: v.number(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+      createdBy: optionalId,
+    })
+      .index("by_code", ["code"])
+      .index("by_status", ["status"]),
+
+    departmentSystems: defineTable({
+      departmentId: v.id("departments"),
+      name: v.string(),
+      code: v.string(),
+      description: optionalText,
+      category: optionalText,
+      status: v.string(), // active | planned | archived
+      criticality: v.string(), // low | medium | high | critical
+      linkedModule: optionalText,
+      url: optionalText,
+      ownerId: optionalId,
+      position: v.number(),
+      createdAt: v.number(),
+      updatedAt: v.number(),
+      createdBy: optionalId,
+    })
+      .index("by_department", ["departmentId"])
+      .index("by_status", ["status"]),
 
     // ── System ──────────────────────────────────────────────────────────────
     comments: defineTable({

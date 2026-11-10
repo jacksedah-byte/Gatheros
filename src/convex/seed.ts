@@ -1,5 +1,6 @@
 import type { MutationCtx } from "./_generated/server";
 import { logAudit } from "./lib/audit";
+import { STARTER_DEPARTMENTS } from "./lib/departments";
 
 const DAY = 86_400_000;
 
@@ -36,6 +37,44 @@ export async function maybeSeedDemo(ctx: MutationCtx, userId: string) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   const today = startOfDay.getTime();
+
+  // ── Departments and their operating systems ─────────────────────────────
+  const departmentIds: Record<string, string> = {};
+  let departmentPosition = 0;
+  for (const starter of STARTER_DEPARTMENTS) {
+    departmentPosition += 1;
+    const departmentId = await ctx.db.insert("departments", {
+      name: starter.name,
+      code: starter.code,
+      description: starter.description,
+      mandate: starter.mandate,
+      status: "active",
+      color: starter.color,
+      position: departmentPosition,
+      createdAt: at(-220),
+      updatedAt: now,
+      createdBy: uid,
+    });
+    departmentIds[starter.code] = departmentId as string;
+    let systemPosition = 0;
+    for (const system of starter.systems) {
+      systemPosition += 1;
+      await ctx.db.insert("departmentSystems", {
+        departmentId,
+        name: system.name,
+        code: system.code,
+        description: system.description,
+        category: system.category,
+        status: "active",
+        criticality: system.criticality,
+        linkedModule: system.linkedModule,
+        position: systemPosition,
+        createdAt: at(-220),
+        updatedAt: now,
+        createdBy: uid,
+      });
+    }
+  }
 
   // ── Organisations & contacts ────────────────────────────────────────────
   const orgData = [
@@ -1196,11 +1235,11 @@ export async function maybeSeedDemo(ctx: MutationCtx, userId: string) {
     });
   }
   const cmsSpecs = [
-    { title: "The Gathering & Co. — home", type: "page", slug: "home", status: "published", summary: "We design and produce gatherings that move people and business forward.", body: "Public homepage content managed from GatherOS." },
-    { title: "What we do", type: "service", slug: "what-we-do", status: "published", summary: "Strategy, event design, production and partnership delivery.", body: "Service overview content." },
-    { title: "FuckUp Nights Nairobi", type: "property", slug: "fuckup-nights-nairobi", status: "published", summary: "Real stories of failure, resilience and reinvention.", body: "Property page copy." },
-    { title: "Summit 2026 — save the date", type: "journal", slug: "summit-2026-save-the-date", status: "review", summary: "The Gathering Summit returns in 2026.", body: "Draft announcement pending approval." },
-    { title: "Creative Industries Expo — case study", type: "case_study", slug: "creative-industries-expo", status: "approved", summary: "A public platform for Nairobi's creative economy.", body: "Case study draft approved for publication." },
+    { title: "The Gathering & Co. — home", type: "page", slug: "home", status: "published", department: "MKT", summary: "We design and produce gatherings that move people and business forward.", body: "Public homepage content managed from GatherOS." },
+    { title: "What we do", type: "service", slug: "what-we-do", status: "published", department: "COMM", summary: "Strategy, event design, production and partnership delivery.", body: "Service overview content." },
+    { title: "FuckUp Nights Nairobi", type: "property", slug: "fuckup-nights-nairobi", status: "published", department: "PROD", summary: "Real stories of failure, resilience and reinvention.", body: "Property page copy." },
+    { title: "Summit 2026 — save the date", type: "journal", slug: "summit-2026-save-the-date", status: "review", department: "MKT", summary: "The Gathering Summit returns in 2026.", body: "Draft announcement pending approval." },
+    { title: "Creative Industries Expo — case study", type: "case_study", slug: "creative-industries-expo", status: "approved", department: "MKT", summary: "A public platform for Nairobi's creative economy.", body: "Case study draft approved for publication." },
   ];
   for (const entry of cmsSpecs) {
     await ctx.db.insert("cmsEntries", {
@@ -1210,6 +1249,7 @@ export async function maybeSeedDemo(ctx: MutationCtx, userId: string) {
       summary: entry.summary,
       body: entry.body,
       status: entry.status,
+      departmentId: departmentIds[entry.department] as never,
       seoTitle: `${entry.title} · The Gathering & Co.`,
       seoDescription: entry.summary,
       publishedAt: entry.status === "published" ? at(-30) : undefined,

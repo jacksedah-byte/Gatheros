@@ -145,7 +145,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Approvals", to: "/admin?tab=approvals", icon: CheckCircle2, module: "approvals" },
       { label: "Monitoring & Evaluation", to: "/mne", icon: Target, module: "mne" },
       { label: "Knowledge & Documents", to: "/knowledge", icon: Library, module: "knowledge" },
-      { label: "Website & CMS", to: "/cms", icon: Globe2, module: "cms" },
+      { label: "CMS & Departments", to: "/cms", icon: Globe2, module: "cms" },
     ],
   },
   {
@@ -625,8 +625,10 @@ function Topbar({
         </Button>
         <div className="mx-1 hidden h-6 w-px bg-border/80 xl:block" />
         <div className="hidden text-right leading-tight xl:block">
-          <p className="max-w-32 truncate text-[11px] font-semibold">{user?.name ?? "Team member"}</p>
-          <p className="mt-0.5 max-w-32 truncate text-[9px] text-muted-foreground">{access?.label ?? "Loading role…"}</p>
+          <p className="max-w-36 truncate text-[11px] font-semibold">{user?.name ?? "Team member"}</p>
+          <p className="mt-0.5 max-w-36 truncate text-[9px] text-muted-foreground">
+            {me?.department ? `${me.department.name} · ${titleCase(me.department.role)}` : access?.label ?? "Loading role…"}
+          </p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -700,7 +702,7 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
-  const [profileForm, setProfileForm] = useState({ name: "", title: "", department: "", phone: "" });
+  const [profileForm, setProfileForm] = useState({ name: "", title: "", phone: "" });
   const initialized = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -721,7 +723,6 @@ export function AppShell() {
     setProfileForm({
       name: profile?.name ?? access?.name ?? "",
       title: profile?.title ?? "",
-      department: profile?.department ?? "",
       phone: profile?.phone ?? "",
     });
     setProfileOpen(true);
@@ -866,7 +867,6 @@ export function AppShell() {
                 await updateProfile({
                   name: profileForm.name,
                   title: profileForm.title || undefined,
-                  department: profileForm.department || undefined,
                   phone: profileForm.phone || undefined,
                 });
                 toast.success("Profile updated");
@@ -893,9 +893,13 @@ export function AppShell() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Department</Label>
-                <Input value={profileForm.department} onChange={(event) => setProfileForm({ ...profileForm, department: event.target.value })} className="h-9 text-sm" />
+                <Input value={profile?.department ?? "Unassigned"} readOnly disabled className="h-9 text-sm" />
               </div>
             </div>
+            <p className="text-[10px] leading-4 text-muted-foreground">
+              Department, head and lead allocation is controlled by a super administrator in CMS &amp; Departments.
+              {profile?.departmentRole ? ` Your role: ${profile.departmentRole}.` : ""}
+            </p>
             <div className="space-y-1.5">
               <Label className="text-xs">Phone</Label>
               <Input value={profileForm.phone} onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })} className="h-9 text-sm" />

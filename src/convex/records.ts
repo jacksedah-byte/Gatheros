@@ -250,14 +250,14 @@ export const ENTITIES: Record<string, EntityConfig> = {
   ]),
   cmsEntries: cfg("cmsEntries", "cms", "CMS entry", ["title", "type", "slug", "status"], [
     "title", "type", "slug", "summary", "body", "status", "seoTitle", "seoDescription",
-    "linkedProjectId", "linkedPropertyId", "publishedAt",
+    "linkedProjectId", "linkedPropertyId", "departmentId", "publishedAt",
   ], { immutable: [] }),
 };
 
 const ID_FILTERS = new Set([
   "organisationId", "projectId", "eventId", "propertyId", "supplierId", "sponsorId",
   "assigneeId", "ownerId", "managerId", "customerId", "personId", "budgetId",
-  "speakerId", "campaignId", "taskId", "requestId", "invoiceId", "purchaseOrderId",
+  "speakerId", "campaignId", "taskId", "requestId", "invoiceId", "purchaseOrderId", "departmentId",
 ]);
 
 function configFor(entity: string) {

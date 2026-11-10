@@ -821,8 +821,22 @@ export const me = query({
       .query("settings")
       .withIndex("by_key", (q) => q.eq("key", "company"))
       .first();
+    const user = await ctx.db.get(viewer.userId);
+    const departmentId = (user as { departmentId?: string } | null)?.departmentId;
+    const normalizedDepartmentId = departmentId
+      ? ctx.db.normalizeId("departments", departmentId)
+      : null;
+    const department = normalizedDepartmentId ? await ctx.db.get(normalizedDepartmentId) : null;
     return {
       ...viewer,
+      department: department
+        ? {
+            id: department._id as string,
+            name: department.name,
+            role: (user as { departmentRole?: string } | null)?.departmentRole ?? "member",
+            title: (user as { departmentTitle?: string } | null)?.departmentTitle ?? null,
+          }
+        : null,
       demoMode: Boolean(demo),
       company: company?.value ?? null,
     };

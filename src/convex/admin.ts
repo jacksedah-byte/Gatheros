@@ -28,11 +28,18 @@ export const myProfile = query({
     const viewer = await requireViewer(ctx);
     const user = await ctx.db.get(viewer.userId);
     if (!user) throw new ConvexError("Your account could not be found.");
+    const departmentId = (user as { departmentId?: string }).departmentId;
+    const normalizedDepartmentId = departmentId
+      ? ctx.db.normalizeId("departments", departmentId)
+      : null;
+    const department = normalizedDepartmentId ? await ctx.db.get(normalizedDepartmentId) : null;
     return {
       name: user.name ?? viewer.name,
       email: user.email ?? null,
       title: user.title ?? null,
-      department: user.department ?? null,
+      department: department?.name ?? user.department ?? null,
+      departmentRole: (user as { departmentRole?: string }).departmentRole ?? null,
+      departmentTitle: (user as { departmentTitle?: string }).departmentTitle ?? null,
       phone: user.phone ?? null,
     };
   },
@@ -42,7 +49,6 @@ export const updateProfile = mutation({
   args: {
     name: v.string(),
     title: v.optional(v.string()),
-    department: v.optional(v.string()),
     phone: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -51,12 +57,11 @@ export const updateProfile = mutation({
     if (!name) throw new ConvexError("Your name cannot be empty.");
     if (name.length > 100) throw new ConvexError("Your name is too long.");
     const title = args.title?.trim() || undefined;
-    const department = args.department?.trim() || undefined;
     const phone = args.phone?.trim() || undefined;
-    if ([title, department, phone].some((value) => value && value.length > 120)) {
+    if ([title, phone].some((value) => value && value.length > 120)) {
       throw new ConvexError("Profile fields must be 120 characters or fewer.");
     }
-    await ctx.db.patch(viewer.userId, { name, title, department, phone });
+    await ctx.db.patch(viewer.userId, { name, title, phone });
     await logAudit(ctx, {
       action: "profile_update",
       entity: "users",
@@ -65,7 +70,7 @@ export const updateProfile = mutation({
       userId: viewer.userId,
       name,
     });
-    return { name, title: title ?? null, department: department ?? null, phone: phone ?? null };
+    return { name, title: title ?? null, phone: phone ?? null };
   },
 });
 
@@ -73,15 +78,25 @@ export const users = query({
   args: {},
   handler: async (ctx) => {
     await requireAccess(ctx, "admin", "read");
-    const users = await ctx.db.query("users").collect();
-    return users.map((u) => ({
-      _id: u._id,
-      name: u.name ?? "Unnamed user",
-      email: u.email ?? null,
-      role: (u as { gatherRole?: string }).gatherRole ?? "executive",
-      lastSeenAt: (u as { lastSeenAt?: number }).lastSeenAt ?? null,
-      isAnonymous: u.isAnonymous ?? false,
-    }));
+    const [users, departments] = await Promise.all([
+      ctx.db.query("users").collect(),
+      ctx.db.query("departments").collect(),
+    ]);
+    return users.map((u) => {
+      const departmentId = (u as { departmentId?: string }).departmentId ?? null;
+      return {
+        _id: u._id,
+        name: u.name ?? "Unnamed user",
+        email: u.email ?? null,
+        role: (u as { gatherRole?: string }).gatherRole ?? "executive",
+        departmentId,
+        departmentName: departmentId ? departments.find((d) => d._id === departmentId)?.name ?? null : null,
+        departmentRole: (u as { departmentRole?: string }).departmentRole ?? null,
+        departmentTitle: (u as { departmentTitle?: string }).departmentTitle ?? null,
+        lastSeenAt: (u as { lastSeenAt?: number }).lastSeenAt ?? null,
+        isAnonymous: u.isAnonymous ?? false,
+      };
+    });
   },
 });
 
@@ -408,6 +423,9 @@ export const setUserRole = mutation({
     }
     const target = await ctx.db.get(args.userId);
     if (!target) throw new ConvexError("User not found.");
+    if (target.isAnonymous && args.role === "super_admin") {
+      throw new ConvexError("Anonymous evaluation users cannot be made super administrators. Sign in with a verified email first.");
+    }
     await ctx.db.patch(args.userId, { gatherRole: args.role as never });
     await logAudit(ctx, {
       action: "role_changed",

@@ -10,9 +10,9 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import { dateTime, KES, num, titleCase } from "@/lib/format";
 import { ROLES } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
-import { AlertOctagon, Bot, CheckCircle2, Database, Play, RefreshCcw, RotateCcw, Settings2, ShieldCheck, Upload, Users } from "lucide-react";
+import { AlertOctagon, ArrowUpRight, Bot, Building2, CheckCircle2, Database, Play, RefreshCcw, RotateCcw, Settings2, ShieldCheck, Upload, Users } from "lucide-react";
 import { useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 const APPROVAL_MODULE: Record<string, string> = {
@@ -34,6 +34,7 @@ export default function Admin() {
   const approvals = useQuery(api.admin.approvals);
   const directory = useQuery(api.admin.directory);
   const users = useQuery(api.admin.users, access?.admin ? {} : "skip");
+  const departments = useQuery(api.departments.directory, access?.modules.admin.read ? {} : "skip");
   const auditLogs = useQuery(api.admin.auditLogs, access?.modules.admin.read ? { limit: 100 } : "skip");
   const automations = useQuery(api.admin.automationRules, access?.modules.admin.read ? {} : "skip");
   const settings = useQuery(api.admin.settings);
@@ -203,9 +204,10 @@ export default function Admin() {
         actions={<StatusPill value={access.admin ? "active" : "restricted"} label={access.admin ? "Super administrator" : titleCase(access.label)} />}
       />
 
-      {!approvalsOnly && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {!approvalsOnly && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <MetricTile label="Pending approvals" value={num(pending.length)} detail={`${KES(pending.reduce((s, a) => s + Number(a.amount ?? 0), 0), true)} value under review`} tone={pending.length ? "warning" : "positive"} icon={<CheckCircle2 className="size-4" />} />
         <MetricTile label="Workspace users" value={num(access.admin ? users?.length : directory?.length)} detail={`${num((users ?? []).filter((u) => u.role === "super_admin").length)} administrators`} icon={<Users className="size-4" />} />
+        <MetricTile label="Departments" value={num(departments?.totals.departments)} detail={`${num(departments?.totals.systems)} systems · ${num(departments?.totals.assignedLeaders)} leaders`} tone="accent" icon={<Building2 className="size-4" />} />
         <MetricTile label="Audit entries" value={num(auditLogs?.length)} detail="Most recent entries shown · append-only" icon={<ShieldCheck className="size-4" />} />
         <MetricTile label="Automation rules" value={num(automations?.rules.length)} detail={`${num(automations?.rules.filter((r) => r.enabled).length)} enabled`} icon={<Bot className="size-4" />} />
       </div>}
@@ -275,10 +277,10 @@ export default function Admin() {
 
         <TabsContent value="users" className="mt-3 space-y-3">
           {access.admin ? (
-            <div className="border border-border bg-card">
+            <div className="border border-border/80 bg-card panel-shadow overflow-hidden rounded-2xl">
               <DataTable
                 rows={(users ?? []).map((u) => ({ ...u }))}
-                searchKeys={["name", "email", "role"]}
+                searchKeys={["name", "email", "role", "departmentName"]}
                 emptyTitle="No users"
                 emptyDescription="Users appear after they sign in to the workspace."
                 columns={[
@@ -304,6 +306,22 @@ export default function Admin() {
                       </select>
                     ),
                   },
+                  {
+                    key: "departmentName",
+                    header: "Department",
+                    hideOnMobile: true,
+                    render: (row) =>
+                      row.departmentName ? (
+                        <div>
+                          <p className="text-[10px] font-medium">{row.departmentName as string}</p>
+                          <p className="text-[8px] uppercase tracking-wide text-muted-foreground">
+                            {titleCase(row.departmentRole as string)}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-[9px] text-muted-foreground">Unassigned</span>
+                      ),
+                  },
                   { key: "lastSeenAt", header: "Last seen", hideOnMobile: true, render: (row) => row.lastSeenAt ? dateTime(row.lastSeenAt as number) : "Not yet" },
                 ]}
               />
@@ -321,7 +339,18 @@ export default function Admin() {
               <p className="mt-2 text-[10px] text-muted-foreground">Role assignment requires super-administrator access.</p>
             </Panel>
           )}
-          <Panel title="Role model" description="Access is enforced on the server for every query and mutation.">
+          <Panel
+            title="Role model"
+            description="Access is enforced on the server for every query and mutation."
+            actions={
+              <Link
+                to="/cms?tab=departments"
+                className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#155F8D] transition-colors hover:text-[#0B6B4F] dark:text-[#8CCFF2]"
+              >
+                Manage departments &amp; systems <ArrowUpRight className="size-3" />
+              </Link>
+            }
+          >
             <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
               {ROLES.map((role) => (
                 <div key={role.value} className="flex items-center justify-between border border-border px-2 py-1.5 text-[10px]">

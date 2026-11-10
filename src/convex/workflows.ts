@@ -28,6 +28,21 @@ export const ensureProfile = mutation({
       const isAnonymous = Boolean((user as { isAnonymous?: boolean }).isAnonymous);
       updates.gatherRole = !isAnonymous && admins.length === 0 ? "super_admin" : "executive";
     }
+    if (
+      updates.gatherRole === "super_admin" &&
+      !(user as { departmentId?: string }).departmentId
+    ) {
+      const executive = await ctx.db
+        .query("departments")
+        .withIndex("by_code", (q) => q.eq("code", "EXEC"))
+        .first();
+      if (executive) {
+        updates.departmentId = executive._id;
+        updates.departmentRole = "head";
+        updates.departmentTitle = "Super Administrator";
+        updates.department = executive.name;
+      }
+    }
     if (!(user as { name?: string }).name && (user as { email?: string }).email) {
       updates.name = (user as { email?: string }).email!.split("@")[0];
     }
@@ -1143,6 +1158,9 @@ export const setUserRole = mutation({
     if (!allowed.includes(args.role)) throw new ConvexError("Unknown role.");
     if (args.userId === viewer.userId && args.role !== "super_admin") {
       throw new ConvexError("You cannot remove your own administrator access.");
+    }
+    if (target.isAnonymous && args.role === "super_admin") {
+      throw new ConvexError("Anonymous evaluation users cannot be made super administrators. Sign in with a verified email first.");
     }
     await ctx.db.patch(args.userId, { gatherRole: args.role as never });
     await logAudit(ctx, {
