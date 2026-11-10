@@ -28,7 +28,9 @@ export default function Projects() {
   const tasks = useQuery(api.records.list, { entity: "tasks" });
   const orgs = useQuery(api.records.list, { entity: "organisations" });
   const directory = useQuery(api.admin.directory);
+  const access = useQuery(api.admin.myAccess);
   const create = useMutation(api.records.create);
+  const canWrite = Boolean(access?.modules.projects.write);
   const [view, setView] = useState<"table" | "board" | "timeline">("table");
   const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -83,9 +85,11 @@ export default function Projects() {
         title="Project delivery"
         description="Commissioned engagements, internal initiatives and event projects. Health is based on visible delivery factors — overdue work, missed milestones, budget variance and recorded risk, not an arbitrary percentage."
         actions={
-          <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" /> New project
-          </Button>
+          canWrite ? (
+            <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" /> New project
+            </Button>
+          ) : <StatusPill value="restricted" label="Read-only access" />
         }
       />
 
@@ -200,7 +204,7 @@ export default function Projects() {
         ]}
       />
 
-      <FormDialog
+      {canWrite && <FormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="New project"
@@ -214,7 +218,7 @@ export default function Projects() {
           toast.success("Project created");
           navigate(`/projects/${id}`);
         }}
-      />
+      />}
     </div>
   );
 }

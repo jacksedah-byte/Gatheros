@@ -152,7 +152,7 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     label: "External Freelancer",
   },
   collaborator: {
-    read: ["projects", "events", "calendar", "knowledge", "guests", "assistant"],
+    read: ["overview", "projects", "events", "calendar", "knowledge", "guests", "assistant"],
     write: ["projects", "events"],
     admin: false,
     label: "External Collaborator",
@@ -171,12 +171,17 @@ export function can(role: GatherRole, moduleName: ModuleName, mode: AccessMode) 
   return list === "all" || list.includes(moduleName);
 }
 
+// Modules with a live request path in the product. Event-stage changes are
+// audited operations, not approval-queue records, so events are excluded.
+const APPROVAL_MODULES: ModuleName[] = ["finance", "procurement", "bd", "contracts"];
+
 export function capabilities(role: GatherRole) {
   const access = ROLE_ACCESS[role] ?? ROLE_ACCESS.reviewer;
   return {
     role,
     label: access.label,
     admin: access.admin,
+    canApprove: APPROVAL_MODULES.some((moduleName) => can(role, moduleName, "write")),
     modules: Object.fromEntries(
       MODULES.map((m) => [m, { read: can(role, m, "read"), write: can(role, m, "write") }]),
     ) as Record<ModuleName, { read: boolean; write: boolean }>,

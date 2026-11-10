@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import { dateTime, KES, num, titleCase } from "@/lib/format";
-import { ROLES, opt } from "@/lib/options";
+import { ROLES } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
 import { AlertOctagon, Bot, CheckCircle2, Database, Play, RefreshCcw, Settings2, ShieldCheck, Users } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -20,12 +20,16 @@ const APPROVAL_MODULE: Record<string, string> = {
   purchaseOrders: "procurement",
   proposals: "bd",
   contracts: "contracts",
-  events: "events",
 };
 
+const ADMIN_TABS = ["approvals", "users", "audit", "automations", "settings", "demo"] as const;
+
 export default function Admin() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") ?? "approvals";
+  const activeTab = (ADMIN_TABS as readonly string[]).includes(requestedTab) ? requestedTab : "approvals";
   const access = useQuery(api.admin.myAccess);
+  const me = useQuery(api.overview.me);
   const approvals = useQuery(api.admin.approvals);
   const directory = useQuery(api.admin.directory);
   const users = useQuery(api.admin.users, access?.admin ? {} : "skip");
@@ -95,11 +99,13 @@ export default function Admin() {
 
   if (!access) return <p className="text-xs text-muted-foreground">Checking your access…</p>;
 
-  if (!access.modules.admin.read) {
+  const approvalsOnly = !access.modules.admin.read && Boolean(access.canApprove);
+
+  if (!access.modules.admin.read && !access.canApprove) {
     return (
       <div className="space-y-5">
         <PageHeader eyebrow="Administration" title="Administration" description="Administrative access is restricted." />
-        <EmptyState title="Administrator access required" description="Your role does not have access to workspace administration. Ask a super administrator if you need access." />
+        <EmptyState title="Administrator access required" description="Your role does not have access to workspace administration or the approvals queue. Ask a super administrator if you need access." />
       </div>
     );
   }
@@ -107,27 +113,40 @@ export default function Admin() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace administration"
-        title="Governance & administration"
-        description="Approvals, access, audit trail, automations and workspace configuration. Administrative actions are themselves audited. Demonstration data is isolated and can be cleared to start a live workspace."
+        eyebrow={approvalsOnly ? "Approvals" : "Workspace administration"}
+        title={approvalsOnly ? "Approval queue" : "Governance & administration"}
+        description={
+          approvalsOnly
+            ? "Review expenses, purchase orders, proposals and contracts you are authorised to decide. Decisions are attributed and recorded in the audit trail; you cannot approve your own request."
+            : "Approvals, access, audit trail, automations and workspace configuration. Administrative actions are themselves audited. Demonstration data is isolated and can be cleared to start a live workspace."
+        }
         actions={<StatusPill value={access.admin ? "active" : "restricted"} label={access.admin ? "Super administrator" : titleCase(access.label)} />}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {!approvalsOnly && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MetricTile label="Pending approvals" value={num(pending.length)} detail={`${KES(pending.reduce((s, a) => s + Number(a.amount ?? 0), 0), true)} value under review`} tone={pending.length ? "warning" : "positive"} icon={<CheckCircle2 className="size-4" />} />
         <MetricTile label="Workspace users" value={num(access.admin ? users?.length : directory?.length)} detail={`${num((users ?? []).filter((u) => u.role === "super_admin").length)} administrators`} icon={<Users className="size-4" />} />
         <MetricTile label="Audit entries" value={num(auditLogs?.length)} detail="Most recent entries shown · append-only" icon={<ShieldCheck className="size-4" />} />
         <MetricTile label="Automation rules" value={num(automations?.rules.length)} detail={`${num(automations?.rules.filter((r) => r.enabled).length)} enabled`} icon={<Bot className="size-4" />} />
-      </div>
+      </div>}
 
-      <Tabs defaultValue={searchParams.get("tab") ?? "approvals"}>
+      <Tabs
+        value={approvalsOnly ? "approvals" : activeTab}
+        onValueChange={(value) => {
+          setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            next.set("tab", value);
+            return next;
+          }, { replace: true });
+        }}
+      >
         <TabsList className="h-8 flex-wrap">
           <TabsTrigger value="approvals" className="text-xs">Approvals</TabsTrigger>
-          <TabsTrigger value="users" className="text-xs">Users & roles</TabsTrigger>
-          <TabsTrigger value="audit" className="text-xs">Audit trail</TabsTrigger>
-          <TabsTrigger value="automations" className="text-xs">Automations</TabsTrigger>
-          <TabsTrigger value="settings" className="text-xs">Settings</TabsTrigger>
-          <TabsTrigger value="demo" className="text-xs">Demonstration data</TabsTrigger>
+          {!approvalsOnly && <TabsTrigger value="users" className="text-xs">Users & roles</TabsTrigger>}
+          {!approvalsOnly && <TabsTrigger value="audit" className="text-xs">Audit trail</TabsTrigger>}
+          {!approvalsOnly && <TabsTrigger value="automations" className="text-xs">Automations</TabsTrigger>}
+          {!approvalsOnly && <TabsTrigger value="settings" className="text-xs">Settings</TabsTrigger>}
+          {!approvalsOnly && <TabsTrigger value="demo" className="text-xs">Demonstration data</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="approvals" className="mt-3 space-y-3">
@@ -166,7 +185,7 @@ export default function Admin() {
           </div>
           <Panel title="Approval policy">
             <div className="grid gap-2 text-[11px] leading-5 text-muted-foreground sm:grid-cols-2">
-              <p>Configured thresholds determine when financial records must enter the approval queue; they are configurable, not hard-coded.</p>
+              <p>Configured thresholds are read from workspace settings, not hard-coded. Invoices at or above the invoice threshold must be approved before issue.</p>
               <p>Requests are visible only to roles with read access to the underlying module.</p>
               <p>Self-approval is rejected server-side even if a decision is submitted directly through the API.</p>
               <p>Approving an invoice, expense or purchase order updates its status and records the decision in the audit trail.</p>
@@ -260,6 +279,8 @@ export default function Admin() {
             <Button
               size="sm"
               className="gap-1.5"
+              disabled={!access.admin}
+              title={access.admin ? undefined : "Administrator access is required"}
               onClick={async () => {
                 try {
                   const executed = await runAutomations();
@@ -289,6 +310,7 @@ export default function Admin() {
                     size="sm"
                     variant="outline"
                     className="h-6 text-[10px]"
+                    disabled={!access.admin}
                     onClick={async () => {
                       try {
                         await toggleAutomation({ ruleId: rule._id as never });
@@ -320,6 +342,11 @@ export default function Admin() {
         </TabsContent>
 
         <TabsContent value="settings" className="mt-3 space-y-4">
+          {!access.admin && (
+            <p className="border border-border bg-muted/30 px-3 py-2 text-[10px] text-muted-foreground">
+              Workspace settings are read-only for your role. Only a super administrator can change company policy, approval thresholds or stored configuration.
+            </p>
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Company profile" description="Used on generated documents and operational screens.">
               <div className="space-y-3">
@@ -331,7 +358,7 @@ export default function Admin() {
                   <div className="space-y-1.5"><Label className="text-xs">Tax label</Label><Input value={company.taxLabel} onChange={(e) => setCompany({ ...company, taxLabel: e.target.value })} className="h-9 text-sm" /></div>
                 </div>
                 <div className="space-y-1.5"><Label className="text-xs">Default tax rate (%)</Label><Input type="number" value={company.defaultTaxRate} onChange={(e) => setCompany({ ...company, defaultTaxRate: Number(e.target.value) })} className="h-9 text-sm" /></div>
-                <Button size="sm" disabled={settingsSaving} onClick={() => saveSettings("company", company)}>Save company profile</Button>
+                <Button size="sm" disabled={settingsSaving || !access.admin} onClick={() => saveSettings("company", company)}>Save company profile</Button>
               </div>
             </Panel>
 
@@ -340,7 +367,7 @@ export default function Admin() {
                 <div className="space-y-1.5"><Label className="text-xs">Expense approval threshold (KES)</Label><Input type="number" value={thresholds.expense} onChange={(e) => setThresholds({ ...thresholds, expense: Number(e.target.value) })} className="h-9 text-sm" /></div>
                 <div className="space-y-1.5"><Label className="text-xs">Purchase order threshold (KES)</Label><Input type="number" value={thresholds.purchaseOrder} onChange={(e) => setThresholds({ ...thresholds, purchaseOrder: Number(e.target.value) })} className="h-9 text-sm" /></div>
                 <div className="space-y-1.5"><Label className="text-xs">Invoice approval threshold (KES)</Label><Input type="number" value={thresholds.invoice} onChange={(e) => setThresholds({ ...thresholds, invoice: Number(e.target.value) })} className="h-9 text-sm" /></div>
-                <Button size="sm" disabled={settingsSaving} onClick={() => saveSettings("approval_thresholds", thresholds)}>Save thresholds</Button>
+                <Button size="sm" disabled={settingsSaving || !access.admin} onClick={() => saveSettings("approval_thresholds", thresholds)}>Save thresholds</Button>
                 <p className="text-[10px] leading-4 text-muted-foreground">Changing thresholds affects future approval policy. Existing approvals are not retroactively altered.</p>
               </div>
             </Panel>
@@ -371,8 +398,9 @@ export default function Admin() {
                 Resetting deletes all operational records and reseeds the demonstration dataset. Clearing removes everything and places the workspace in live mode — only do this when you are ready to capture real records.
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDemoAction("reset")}><RefreshCcw className="size-3.5" /> Reset demonstration data</Button>
-                <Button variant="destructive" size="sm" className="gap-1.5" onClick={() => setDemoAction("clear")}><AlertOctagon className="size-3.5" /> Clear and start live</Button>
+                <Button variant="outline" size="sm" className="gap-1.5" disabled={!access.admin} onClick={() => setDemoAction("reset")}><RefreshCcw className="size-3.5" /> Reset demonstration data</Button>
+                <Button variant="destructive" size="sm" className="gap-1.5" disabled={!access.admin} onClick={() => setDemoAction("clear")}><AlertOctagon className="size-3.5" /> Clear and start live</Button>
+                {!access.admin && <p className="w-full text-[10px] text-muted-foreground">Only a super administrator can reset or clear the workspace dataset.</p>}
               </div>
             </div>
           </Panel>
@@ -401,9 +429,11 @@ export default function Admin() {
         items={[
           { label: "Approved requests", value: num((approvals ?? []).filter((a) => a.status === "approved").length) },
           { label: "Rejected requests", value: num((approvals ?? []).filter((a) => a.status === "rejected").length) },
-          { label: "Enabled automations", value: num(automations?.rules.filter((r) => r.enabled).length) },
-          { label: "Users", value: num(access.admin ? users?.length : directory?.length) },
-          { label: "Workspace mode", value: "Demonstration" },
+          ...(!approvalsOnly ? [
+            { label: "Enabled automations", value: num(automations?.rules.filter((r) => r.enabled).length) },
+            { label: "Users", value: num(access.admin ? users?.length : directory?.length) },
+            { label: "Workspace mode", value: me?.demoMode ? "Demonstration" : "Live" },
+          ] : []),
         ]}
       />
 

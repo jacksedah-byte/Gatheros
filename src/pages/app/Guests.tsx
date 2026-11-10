@@ -69,9 +69,11 @@ export default function Guests() {
         title="Guest operations"
         description="Registration, ticketing, approval and check-in in one record. Payment status is only set to paid when verified — submitting a form never marks a payment as received."
         actions={
-          <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" /> Register guest
-          </Button>
+          canWrite ? (
+            <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" /> Register guest
+            </Button>
+          ) : <StatusPill value="restricted" label="Read-only access" />
         }
       />
 
@@ -187,7 +189,7 @@ export default function Guests() {
         ]}
       />
 
-      <FormDialog
+      {canWrite && <FormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Register guest"
@@ -205,9 +207,9 @@ export default function Guests() {
           });
           toast.success("Guest registered");
         }}
-      />
+      />}
 
-      <FormDialog
+      {canWrite && <FormDialog
         open={tierOpen}
         onOpenChange={setTierOpen}
         title="Add ticket tier"
@@ -217,7 +219,7 @@ export default function Guests() {
           await create({ entity: "ticketTiers", values });
           toast.success("Ticket tier added");
         }}
-      />
+      />}
     </div>
   );
 }

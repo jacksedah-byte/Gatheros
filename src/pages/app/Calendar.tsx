@@ -1,12 +1,13 @@
-import { PageHeader, Panel, StatusPill, SummaryStrip } from "@/components/app/primitives";
+import { FormDialog, PageHeader, Panel, SummaryStrip, type FormField } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { date, num } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useQuery } from "convex/react";
-import { ChevronLeft, ChevronRight, CalendarDays, ExternalLink } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { ChevronLeft, ChevronRight, CalendarDays, ExternalLink, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { toast } from "sonner";
 
 const TYPE_STYLES: Record<string, string> = {
   Event: "bg-[#76528F] text-white",
@@ -31,6 +32,25 @@ export default function Calendar() {
     return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   });
   const [selectedDay, setSelectedDay] = useState(() => startOfDay(Date.now()));
+  const [meetingOpen, setMeetingOpen] = useState(false);
+  const access = useQuery(api.admin.myAccess);
+  const lookups = useQuery(api.overview.lookups);
+  const projects = useQuery(api.records.list, { entity: "projects" });
+  const events = useQuery(api.records.list, { entity: "events" });
+  const create = useMutation(api.records.create);
+  const canWrite = Boolean(access?.modules.calendar.write);
+
+  const meetingFields: FormField[] = [
+    { key: "title", label: "Meeting title", required: true, full: true },
+    { key: "date", label: "Date & time", type: "datetime-local", required: true },
+    { key: "projectId", label: "Project", type: "select", options: (projects ?? []).map((p) => ({ value: p._id as string, label: `${p.code} · ${p.name}` })) },
+    { key: "eventId", label: "Event", type: "select", options: (events ?? []).map((e) => ({ value: e._id as string, label: e.title as string })) },
+    { key: "organisationId", label: "Organisation", type: "select", options: (lookups?.organisations ?? []).map((o) => ({ value: o._id, label: o.name })) },
+    { key: "attendees", label: "Attendees (comma separated)", type: "tags" },
+    { key: "agenda", label: "Agenda", type: "textarea" },
+    { key: "minutes", label: "Minutes", type: "textarea" },
+    { key: "decisions", label: "Decisions", type: "textarea" },
+  ];
 
   const monthStart = cursor;
   const monthDate = new Date(cursor);
@@ -69,6 +89,11 @@ export default function Calendar() {
         description="A unified view of events, project deadlines, milestones, meetings, invoice due dates, contract expiries, compliance obligations and licence renewals. Each item links to its source record."
         actions={
           <div className="flex items-center gap-1">
+            {canWrite && (
+              <Button size="sm" className="mr-1 gap-1.5" onClick={() => setMeetingOpen(true)}>
+                <Plus className="size-3.5" /> New meeting
+              </Button>
+            )}
             <Button variant="outline" size="icon-sm" onClick={() => shiftMonth(-1)} aria-label="Previous month"><ChevronLeft className="size-4" /></Button>
             <Button variant="outline" size="sm" onClick={() => { const d = new Date(); setCursor(new Date(d.getFullYear(), d.getMonth(), 1).getTime()); setSelectedDay(startOfDay(d.getTime())); }}>Today</Button>
             <Button variant="outline" size="icon-sm" onClick={() => shiftMonth(1)} aria-label="Next month"><ChevronRight className="size-4" /></Button>
@@ -160,6 +185,19 @@ export default function Calendar() {
           </Panel>
         </div>
       </div>
+
+      <FormDialog
+        open={meetingOpen}
+        onOpenChange={setMeetingOpen}
+        title="Schedule meeting"
+        description="Meetings appear on the operating calendar and link back to their project, event or organisation."
+        fields={meetingFields}
+        submitLabel="Schedule meeting"
+        onSubmit={async (values) => {
+          await create({ entity: "meetings", values });
+          toast.success("Meeting scheduled");
+        }}
+      />
 
       <SummaryStrip
         items={[

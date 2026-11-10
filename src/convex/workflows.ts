@@ -415,11 +415,45 @@ export const issueInvoice = mutation({
       throw new ConvexError("Only draft invoices can be issued.");
     }
     if (!invoice.lineItems.length) throw new ConvexError("Add at least one line item before issuing.");
-    const values = recalculateInvoice({ ...invoice }) as { subtotal: number; taxAmount: number; total: number };
+    const approvalSetting = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "approval_thresholds"))
+      .first();
+    const invoiceThreshold = Number(
+      (approvalSetting?.value as { invoice?: number } | undefined)?.invoice ?? 0,
+    );
+    const requiresApproval = invoice.status === "pending_approval" || (invoiceThreshold > 0 && invoice.total >= invoiceThreshold);
+    if (requiresApproval) {
+      const approved = await ctx.db
+        .query("approvals")
+        .collect()
+        .then((rows) =>
+          rows.some(
+            (row) =>
+              row.recordType === "invoices" &&
+              row.recordId === args.invoiceId &&
+              row.status === "approved",
+          ),
+        );
+      if (!approved) {
+        throw new ConvexError(
+          "This invoice requires approval before issue. Request approval and wait for a decision.",
+        );
+      }
+    }
+    const values = recalculateInvoice({ ...invoice }) as {
+      subtotal: number;
+      taxAmount: number;
+      total: number;
+      amountPaid: number;
+    };
     await ctx.db.patch(args.invoiceId, {
       status: "issued",
       issueDate: invoice.issueDate || Date.now(),
-      ...values,
+      subtotal: values.subtotal,
+      taxAmount: values.taxAmount,
+      total: values.total,
+      amountPaid: values.amountPaid,
       approvedBy: viewer.userId as never,
       approvedAt: Date.now(),
     });
@@ -597,14 +631,29 @@ export const requestApproval = mutation({
       purchaseOrders: "procurement",
       proposals: "bd",
       contracts: "contracts",
-      events: "events",
     };
     const moduleName = moduleFor[args.recordType];
     if (!moduleName) throw new ConvexError("This record type does not support approvals.");
     await requireAccess(ctx, moduleName, "write");
+    const recordId = ctx.db.normalizeId(args.recordType as never, args.recordId) as string | null;
+    if (!recordId) throw new ConvexError("The record requesting approval was not found.");
+    const alreadyPending = await ctx.db
+      .query("approvals")
+      .collect()
+      .then((rows) =>
+        rows.some(
+          (row) =>
+            row.recordType === args.recordType &&
+            row.recordId === recordId &&
+            row.status === "pending",
+        ),
+      );
+    if (alreadyPending) {
+      throw new ConvexError("This record already has a pending approval request.");
+    }
     const id = await ctx.db.insert("approvals", {
       recordType: args.recordType,
-      recordId: args.recordId,
+      recordId,
       title: args.title,
       requestedBy: viewer.userId as never,
       assignedTo: args.assignedTo,
@@ -613,19 +662,48 @@ export const requestApproval = mutation({
       createdAt: Date.now(),
       dueDate: args.dueDate ?? Date.now() + 3 * DAY,
     });
-    const target = await ctx.db.get(args.recordId as never);
-    if (target && "status" in (target as object)) {
-      const status = args.recordType === "invoices" ? "pending_approval" : "pending_approval";
-      await ctx.db.patch(args.recordId as never, { status } as never);
+    const target = await ctx.db.get(recordId as never);
+    if (target) {
+      if (args.recordType === "contracts") {
+        await ctx.db.patch(recordId as never, { approvalStatus: "review" } as never);
+      } else if (args.recordType === "proposals") {
+        await ctx.db.patch(recordId as never, { status: "internal_review" } as never);
+      } else if (["invoices", "expenses", "purchaseOrders"].includes(args.recordType)) {
+        await ctx.db.patch(recordId as never, { status: "pending_approval" } as never);
+      }
     }
+    const approverRole: Record<string, string> = {
+      finance: "finance_manager",
+      procurement: "procurement_officer",
+      bd: "bd_manager",
+      contracts: "ops_manager",
+      events: "event_producer",
+    };
+    const modulePath: Record<string, string> = {
+      finance: "/finance",
+      procurement: "/procurement",
+      bd: "/business-development",
+      contracts: "/contracts",
+      events: "/events",
+    };
     await notify(ctx, {
       type: "approval_request",
       title: `Approval required: ${args.title}`,
       body: args.amount ? `Amount: KES ${args.amount.toLocaleString("en-KE")}.` : "Open the approvals queue to review.",
       link: "/admin?tab=approvals",
-      audienceRole: "finance_manager",
+      audienceRole: approverRole[moduleName],
       priority: "high",
     });
+    if (args.assignedTo) {
+      await notify(ctx, {
+        type: "approval_request",
+        title: `Approval required: ${args.title}`,
+        body: "The request has been assigned to you for a decision.",
+        link: modulePath[moduleName],
+        userId: args.assignedTo as string,
+        priority: "high",
+      });
+    }
     await logAudit(ctx, {
       action: "request_approval",
       entity: args.recordType,
@@ -658,7 +736,6 @@ export const decideApproval = mutation({
       purchaseOrders: "procurement",
       proposals: "bd",
       contracts: "contracts",
-      events: "events",
     };
     const moduleName = moduleFor[approval.recordType] ?? "finance";
     await requireAccess(ctx, moduleName, "write");
@@ -671,24 +748,29 @@ export const decideApproval = mutation({
     });
     const target = await ctx.db.get(approval.recordId as never);
     if (target) {
-      const statusMap: Record<string, Record<string, string>> = {
-        invoices: { approved: "issued", rejected: "draft" },
-        expenses: { approved: "approved", rejected: "rejected" },
-        purchaseOrders: { approved: "issued", rejected: "cancelled" },
-        proposals: { approved: "approved", rejected: "draft" },
-        contracts: { approved: "approved", rejected: "draft" },
-      };
-      const status = statusMap[approval.recordType]?.[args.decision];
-      if (status) {
+      if (approval.recordType === "contracts") {
         await ctx.db.patch(approval.recordId as never, {
-          status,
-          ...(args.decision === "approved" && approval.recordType === "invoices"
-            ? { approvedBy: viewer.userId, approvedAt: now }
-            : {}),
-          ...(args.decision === "approved" && approval.recordType === "expenses"
-            ? { approvedBy: viewer.userId, approvedAt: now }
-            : {}),
+          approvalStatus: args.decision === "approved" ? "approved" : "rejected",
         } as never);
+      } else {
+        const statusMap: Record<string, Record<string, string>> = {
+          invoices: { approved: "issued", rejected: "draft" },
+          expenses: { approved: "approved", rejected: "rejected" },
+          purchaseOrders: { approved: "issued", rejected: "cancelled" },
+          proposals: { approved: "approved", rejected: "draft" },
+        };
+        const status = statusMap[approval.recordType]?.[args.decision];
+        if (status) {
+          await ctx.db.patch(approval.recordId as never, {
+            status,
+            ...(args.decision === "approved" && approval.recordType === "invoices"
+              ? { approvedBy: viewer.userId, approvedAt: now }
+              : {}),
+            ...(args.decision === "approved" && approval.recordType === "expenses"
+              ? { approvedBy: viewer.userId, approvedAt: now }
+              : {}),
+          } as never);
+        }
       }
     }
     await logActivity(ctx, {
@@ -708,12 +790,18 @@ export const decideApproval = mutation({
       name: viewer.name,
     });
     if (approval.requestedBy) {
+      const decisionLink =
+        moduleName === "procurement" ? "/procurement"
+          : moduleName === "bd" ? "/business-development"
+            : moduleName === "contracts" ? "/contracts"
+              : moduleName === "events" ? "/events"
+                : "/finance";
       await notify(ctx, {
         userId: approval.requestedBy as string,
         type: "approval_decided",
         title: `${approval.title} ${args.decision}`,
         body: args.reason ?? "The approval queue item has been decided.",
-        link: "/finance",
+        link: decisionLink,
         priority: "normal",
       });
     }
@@ -799,6 +887,9 @@ export const markNotificationRead = mutation({
     const n = await ctx.db.get(args.id);
     if (!n) throw new ConvexError("Notification not found.");
     if (n.userId && n.userId !== viewer.userId) throw new ConvexError("Not your notification.");
+    if (!n.userId && n.audienceRole && n.audienceRole !== viewer.role) {
+      throw new ConvexError("This notification is addressed to another role.");
+    }
     await ctx.db.patch(args.id, { readAt: Date.now() });
     return true;
   },
@@ -808,9 +899,10 @@ export const markAllNotificationsRead = mutation({
   args: {},
   handler: async (ctx) => {
     const viewer = await requireViewer(ctx);
-    const rows = await ctx.db.query("notifications").withIndex("by_user", (q) => q.eq("userId", viewer.userId as never)).collect();
+    const rows = await ctx.db.query("notifications").collect();
     for (const row of rows) {
-      if (!row.readAt) await ctx.db.patch(row._id, { readAt: Date.now() });
+      const visible = !row.userId || row.userId === viewer.userId || row.audienceRole === viewer.role;
+      if (visible && !row.readAt) await ctx.db.patch(row._id, { readAt: Date.now() });
     }
     return true;
   },

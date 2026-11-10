@@ -9,6 +9,13 @@ const DAY = 86_400_000;
  * data in the interface. Nothing here is presented as a real company figure.
  */
 export async function maybeSeedDemo(ctx: MutationCtx, userId: string) {
+  const mode = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "workspace_mode"))
+    .first();
+  // Clearing the demonstration workspace is a deliberate one-way switch to
+  // live operations. It must not silently reseed on the next sign-in.
+  if (mode?.value === "live") return false;
   const existing = await ctx.db
     .query("settings")
     .withIndex("by_key", (q) => q.eq("key", "demo_seed_version"))

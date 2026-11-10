@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import type { ModuleName } from "./lib/access";
-import { requireAccess, requireViewer } from "./lib/access";
+import { can, requireAccess, requireViewer } from "./lib/access";
 import { logActivity, logAudit } from "./lib/audit";
 
 type EntityConfig = {
@@ -37,7 +37,7 @@ function cfg(
 }
 
 export const ENTITIES: Record<string, EntityConfig> = {
-  organisations: cfg("organisations", "crm", "Organisation", ["name", "type", "accountStatus"], [
+  organisations: cfg("organisations", "crm", "Organisation", ["ref", "name", "type", "accountStatus"], [
     "name", "tradingName", "industry", "type", "country", "county", "address", "website",
     "email", "phone", "primaryContactName", "ownerId", "accountStatus", "classification", "notes", "ref",
   ]),
@@ -45,16 +45,16 @@ export const ENTITIES: Record<string, EntityConfig> = {
     "name", "organisationId", "jobTitle", "email", "phone", "preferredChannel",
     "category", "ownerId", "notes", "consentStatus",
   ]),
-  leads: cfg("leads", "bd", "Lead", ["organisationName", "priority", "qualification", "status"], [
+  leads: cfg("leads", "bd", "Lead", ["ref", "organisationName", "priority", "qualification", "status"], [
     "ref", "organisationName", "contactName", "email", "phone", "industry",
     "opportunityType", "description", "value", "currency", "source", "ownerId",
     "receivedAt", "priority", "qualification", "nextAction", "followUpAt", "status",
   ]),
-  opportunities: cfg("opportunities", "bd", "Opportunity", ["title", "stage", "value"], [
+  opportunities: cfg("opportunities", "bd", "Opportunity", ["ref", "title", "stage", "value", "probability"], [
     "ref", "title", "organisationId", "leadId", "stage", "value", "probability",
     "expectedCloseDate", "ownerId", "serviceCategory", "notes", "lostReason", "projectId",
   ]),
-  proposals: cfg("proposals", "bd", "Proposal", ["title", "version", "status"], [
+  proposals: cfg("proposals", "bd", "Proposal", ["ref", "title", "version", "status"], [
     "ref", "title", "organisationId", "opportunityId", "type", "scope", "deliverables",
     "price", "currency", "version", "status", "assumptions", "exclusions",
     "submittedAt", "decisionAt", "notes",
@@ -186,7 +186,7 @@ export const ENTITIES: Record<string, EntityConfig> = {
     "startDate", "renewalDate", "outcomes", "status", "notes",
   ]),
 
-  registrations: cfg("registrations", "guests", "Registration", ["eventId", "guestName", "status", "paymentStatus"], [
+  registrations: cfg("registrations", "guests", "Registration", ["ref", "eventId", "guestName", "status", "paymentStatus"], [
     "ref", "eventId", "guestName", "email", "phone", "organisation", "ticketTierId",
     "ticketCategory", "status", "paymentStatus", "checkInAt", "dietary",
     "accessibility", "customAnswers", "approvedBy",
@@ -274,6 +274,47 @@ function pickAllowed(config: EntityConfig, values: Record<string, unknown>) {
   return out;
 }
 
+const UPDATED_AT_TABLES = new Set([
+  "projects",
+  "events",
+  "opportunities",
+  "runSheetEntries",
+  "cmsEntries",
+]);
+
+const REF_PREFIX: Record<string, string> = {
+  organisations: "ORG",
+  leads: "LEAD",
+  opportunities: "OPP",
+  proposals: "PROP",
+  registrations: "REG",
+};
+
+function applyOperationalDefaults(
+  config: EntityConfig,
+  values: Record<string, unknown>,
+  now = Date.now(),
+) {
+  if (config.required.includes("ref") && !values.ref) {
+    const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+    values.ref = `${REF_PREFIX[config.table] ?? "REF"}-${suffix}`;
+  }
+  if (config.table === "leads" && !values.receivedAt) values.receivedAt = now;
+  if (config.table === "opportunities" && values.probability === undefined) values.probability = 0;
+  if (config.table === "projects" && !values.health) values.health = "on_track";
+  if (config.table === "events" && !values.riskLevel) values.riskLevel = "medium";
+  if (config.table === "budgetLines") {
+    if (values.committed === undefined) values.committed = 0;
+    if (values.actual === undefined) values.actual = 0;
+  }
+  if (config.table === "invoices") {
+    if (!values.currency) values.currency = "KES";
+    if (!values.status) values.status = "draft";
+  }
+  if (UPDATED_AT_TABLES.has(config.table)) values.updatedAt = now;
+  return values;
+}
+
 function validateRequired(config: EntityConfig, values: Record<string, unknown>) {
   const missing = config.required.filter((key) => {
     const value = values[key];
@@ -310,7 +351,9 @@ export async function readEntity(
   id: string,
 ) {
   const config = configFor(entity);
-  return await ctx.db.get(id as never).then((doc) => {
+  const normalized = ctx.db.normalizeId(config.table as never, id) as string | null;
+  if (!normalized) throw new ConvexError(`${config.label} not found.`);
+  return await ctx.db.get(normalized as never).then((doc) => {
     if (!doc) throw new ConvexError(`${config.label} not found.`);
     return doc;
   });
@@ -326,7 +369,11 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     const config = configFor(args.entity);
-    await requireAccess(ctx, config.module, "read");
+    const viewer = await requireViewer(ctx);
+    // Supporting datasets (client names, event options, suppliers) are read by
+    // pages in other modules. Return no rows rather than throwing so a permitted
+    // page still renders for roles that cannot read the supporting module.
+    if (!can(viewer.role, config.module, "read")) return [];
     const raw = await ctx.db.query(config.table as never).collect();
     const docs = raw as Record<string, unknown>[];
     const filtered = args.filters?.length
@@ -355,7 +402,21 @@ export const get = query({
   handler: async (ctx, args) => {
     const config = configFor(args.entity);
     await requireAccess(ctx, config.module, "read");
-    return (await ctx.db.get(args.id as never)) as any;
+    const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
+    if (!normalized) throw new ConvexError(`${config.label} not found.`);
+    return (await ctx.db.get(normalized as never)) as any;
+  },
+});
+
+export const entityAccess = query({
+  args: { entity: v.string() },
+  handler: async (ctx, args) => {
+    const config = configFor(args.entity);
+    const viewer = await requireViewer(ctx);
+    return {
+      read: can(viewer.role, config.module, "read"),
+      write: can(viewer.role, config.module, "write"),
+    };
   },
 });
 
@@ -365,13 +426,19 @@ export const create = mutation({
     const config = configFor(args.entity);
     const viewer = await requireAccess(ctx, config.module, "write");
     let values = pickAllowed(config, args.values ?? {}) as Record<string, unknown>;
+    const now = Date.now();
+    values = applyOperationalDefaults(config, values, now);
     validateRequired(config, values);
+    if (config.table === "expenses" && ["approved", "rejected", "reimbursed"].includes(String(values.status))) {
+      throw new ConvexError("Expenses enter as draft or submitted. Approval is recorded through the approvals queue.");
+    }
     if (args.entity === "invoices") values = recalculateInvoice(values);
     if (args.entity === "risks") {
       values.score = Number(values.likelihood ?? 1) * Number(values.impact ?? 1);
     }
-    values.createdAt = Date.now();
+    values.createdAt = now;
     if (config.fields.includes("createdBy")) values.createdBy = viewer.userId;
+    if (config.table === "cmsEntries") values.authorId = viewer.userId;
     const id = await ctx.db.insert(config.table as never, values as never);
     await logActivity(ctx, {
       recordType: config.table,
@@ -398,14 +465,37 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const config = configFor(args.entity);
     const viewer = await requireAccess(ctx, config.module, "write");
-    const existing = (await ctx.db.get(args.id as never)) as Record<string, unknown> | null;
+    const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
+    if (!normalized) throw new ConvexError(`${config.label} not found.`);
+    const existing = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
     if (!existing) throw new ConvexError(`${config.label} not found.`);
     let values = pickAllowed(config, args.values ?? {});
+    if (config.table === "expenses") {
+      const nextStatus = values.status;
+      if (nextStatus === "approved" && existing.status !== "approved") {
+        throw new ConvexError("Approval decisions are recorded through the approvals queue, not by editing an expense.");
+      }
+      if (nextStatus === "rejected" && existing.status !== "rejected") {
+        throw new ConvexError("Rejection decisions are recorded through the approvals queue, not by editing an expense.");
+      }
+      if (nextStatus === "reimbursed" && existing.status !== "approved") {
+        throw new ConvexError("Only an approved expense can be marked reimbursed.");
+      }
+    }
+    if (UPDATED_AT_TABLES.has(config.table)) values.updatedAt = Date.now();
     for (const field of config.immutable ?? []) {
       if (field in values) delete values[field];
     }
     if (args.entity === "invoices") {
-      values = recalculateInvoice({ ...existing, ...values });
+      const recalculated = recalculateInvoice({ ...existing, ...values });
+      values = {
+        ...values,
+        subtotal: recalculated.subtotal,
+        taxAmount: recalculated.taxAmount,
+        total: recalculated.total,
+        amountPaid: recalculated.amountPaid,
+        status: recalculated.status,
+      };
     }
     if (args.entity === "risks") {
       values.score = Number(values.likelihood ?? existing.likelihood ?? 1) *
@@ -414,7 +504,7 @@ export const update = mutation({
     if (args.entity === "tasks" && values.status === "done" && existing.status !== "done") {
       values.completedAt = Date.now();
     }
-    await ctx.db.patch(args.id as never, values as never);
+    await ctx.db.patch(normalized as never, values as never);
     const changed = Object.keys(values).filter((k) => k !== "updatedAt");
     const statusChange = values.status && values.status !== existing.status;
     await logActivity(ctx, {
@@ -446,12 +536,14 @@ export const archive = mutation({
   handler: async (ctx, args) => {
     const config = configFor(args.entity);
     const viewer = await requireAccess(ctx, config.module, "write");
-    const existing = (await ctx.db.get(args.id as never)) as Record<string, unknown> | null;
+    const normalized = ctx.db.normalizeId(config.table as never, args.id) as string | null;
+    if (!normalized) throw new ConvexError(`${config.label} not found.`);
+    const existing = (await ctx.db.get(normalized as never)) as Record<string, unknown> | null;
     if (!existing) throw new ConvexError(`${config.label} not found.`);
     if (["finance", "contracts"].includes(config.module) && !["super_admin", "executive", "finance_manager"].includes(viewer.role)) {
       throw new ConvexError("Financial and legal records can only be archived by authorised finance or executive users.");
     }
-    await ctx.db.patch(args.id as never, { status: "archived" } as never);
+    await ctx.db.patch(normalized as never, { status: "archived" } as never);
     await logActivity(ctx, {
       recordType: config.table,
       recordId: args.id,
@@ -478,10 +570,16 @@ function reasonSummary(label: string, existing: Record<string, unknown>, reason?
   }`;
 }
 
+function moduleForRecordType(recordType: string) {
+  return Object.values(ENTITIES).find((config) => config.table === recordType)?.module;
+}
+
 export const activity = query({
   args: { recordType: v.string(), recordId: v.string() },
   handler: async (ctx, args) => {
-    await requireViewer(ctx);
+    const moduleName = moduleForRecordType(args.recordType);
+    if (moduleName) await requireAccess(ctx, moduleName, "read");
+    else await requireViewer(ctx);
     const activities = await ctx.db
       .query("activities")
       .withIndex("by_record", (q) =>
@@ -504,12 +602,19 @@ export const activity = query({
 export const addComment = mutation({
   args: { recordType: v.string(), recordId: v.string(), body: v.string() },
   handler: async (ctx, args) => {
-    const viewer = await requireViewer(ctx);
+    const moduleName = moduleForRecordType(args.recordType);
+    const viewer = moduleName
+      ? await requireAccess(ctx, moduleName, "write")
+      : await requireViewer(ctx);
+    const normalized = moduleName
+      ? ctx.db.normalizeId(args.recordType as never, args.recordId) as string | null
+      : args.recordId;
+    if (!normalized) throw new ConvexError("Record not found.");
     const body = args.body.trim();
     if (!body) throw new ConvexError("Comment cannot be empty.");
     const id = await ctx.db.insert("comments", {
       recordType: args.recordType,
-      recordId: args.recordId,
+      recordId: normalized,
       body,
       authorId: viewer.userId as never,
       authorName: viewer.name,
@@ -517,7 +622,7 @@ export const addComment = mutation({
     });
     await logActivity(ctx, {
       recordType: args.recordType,
-      recordId: args.recordId,
+      recordId: normalized,
       type: "comment",
       summary: `${viewer.name} commented.`,
       userId: viewer.userId,

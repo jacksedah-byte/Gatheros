@@ -29,6 +29,9 @@ export default function Reports() {
   const totals = data?.totals;
   const projectRows = data?.projectRows ?? [];
   const eventRows = data?.eventRows ?? [];
+  const finance = Boolean(data?.permissions.finance);
+  const eventsAllowed = Boolean(data?.permissions.events);
+  const auditAllowed = Boolean(data?.permissions.audit);
 
   const totalBudget = projectRows.reduce((s, p) => s + Number(p.budget ?? 0), 0);
   const totalActual = projectRows.reduce((s, p) => s + Number(p.actual ?? 0), 0);
@@ -39,6 +42,18 @@ export default function Reports() {
   const print = (kind: "summary" | "projects" | "events" | "audit") => {
     if (!data || !totals) {
       toast.error("Report data is still loading.");
+      return;
+    }
+    if ((kind === "summary" || kind === "projects") && !finance) {
+      toast.error("Financial reporting requires finance access.");
+      return;
+    }
+    if (kind === "events" && !eventsAllowed) {
+      toast.error("Event reporting is not available to your role.");
+      return;
+    }
+    if (kind === "audit" && !auditAllowed) {
+      toast.error("The audit extract requires administration access.");
       return;
     }
     const title =
@@ -111,13 +126,25 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricTile label="Revenue invoiced" value={KES(totals?.revenue, true)} detail={`${KES(totals?.collected, true)} cash recorded as collected`} icon={<TrendingUp className="size-4" />} />
-        <MetricTile label="Approved expenditure" value={KES(totals?.expenditure, true)} detail={`Budget utilisation ${pct(totalBudget ? (totalActual / totalBudget) * 100 : 0)} across ${projectRows.length} projects`} icon={<TrendingDown className="size-4" />} />
-        <MetricTile label="Receivables outstanding" value={KES(totals?.receivable, true)} detail={`${num(totals?.pendingApprovals)} approvals pending`} tone={(totals?.receivable ?? 0) > 0 ? "warning" : "positive"} />
-        <MetricTile label="Attendance" value={`${num(totals?.attendance)} / ${num(totals?.registrations)}`} detail={`${num(totals?.eventsDelivered)} events delivered · ${num(totals?.overdueTasks)} overdue tasks`} icon={<BarChart3 className="size-4" />} />
+        {finance ? (
+          <>
+            <MetricTile label="Revenue invoiced" value={KES(totals?.revenue, true)} detail={`${KES(totals?.collected, true)} cash recorded as collected`} icon={<TrendingUp className="size-4" />} />
+            <MetricTile label="Approved expenditure" value={KES(totals?.expenditure, true)} detail={`Budget utilisation ${pct(totalBudget ? (totalActual / totalBudget) * 100 : 0)} across ${projectRows.length} projects`} icon={<TrendingDown className="size-4" />} />
+            <MetricTile label="Receivables outstanding" value={KES(totals?.receivable, true)} detail={`${num(totals?.pendingApprovals)} approvals pending`} tone={(totals?.receivable ?? 0) > 0 ? "warning" : "positive"} />
+            <MetricTile label="Attendance" value={`${num(totals?.attendance)} / ${num(totals?.registrations)}`} detail={`${num(totals?.eventsDelivered)} events delivered · ${num(totals?.overdueTasks)} overdue tasks`} icon={<BarChart3 className="size-4" />} />
+          </>
+        ) : (
+          <>
+            <MetricTile label="Events delivered" value={num(totals?.eventsDelivered)} detail="Completed or closed events in the selected period" icon={<BarChart3 className="size-4" />} />
+            <MetricTile label="Attendance" value={num(totals?.attendance)} detail={`${num(totals?.registrations)} recorded registrations`} icon={<BarChart3 className="size-4" />} />
+            <MetricTile label="Overdue tasks" value={num(totals?.overdueTasks)} detail="Open work past its recorded due date" tone={(totals?.overdueTasks ?? 0) > 0 ? "warning" : "neutral"} />
+            <MetricTile label="Projects reported" value={num(projectRows.length)} detail="Project financial detail requires finance access" />
+          </>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12">
+        {finance && (
         <Panel className="lg:col-span-8" title="Financial contribution" description="Invoiced revenue against approved expenditure for the selected period.">
           <div className="space-y-4">
             {[
@@ -143,15 +170,16 @@ export default function Reports() {
             </div>
           </div>
         </Panel>
+        )}
 
-        <Panel className="lg:col-span-4" title="Report pack" description="Generate a print-ready report.">
+        <Panel className={finance ? "lg:col-span-4" : "lg:col-span-12"} title="Report pack" description="Generate a print-ready report.">
           <div className="space-y-2">
             {[
-              { kind: "summary" as const, label: "Executive summary", icon: FileText },
-              { kind: "projects" as const, label: "Project profitability", icon: BarChart3 },
-              { kind: "events" as const, label: "Event performance", icon: Download },
-              { kind: "audit" as const, label: "Audit trail extract", icon: FileText },
-            ].map((item) => (
+              { kind: "summary" as const, label: "Executive summary", icon: FileText, allowed: finance },
+              { kind: "projects" as const, label: "Project profitability", icon: BarChart3, allowed: finance },
+              { kind: "events" as const, label: "Event performance", icon: Download, allowed: eventsAllowed },
+              { kind: "audit" as const, label: "Audit trail extract", icon: FileText, allowed: auditAllowed },
+            ].filter((item) => item.allowed).map((item) => (
               <Button key={item.kind} variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => print(item.kind)}>
                 <item.icon className="size-3.5" /> {item.label}
               </Button>
@@ -161,6 +189,7 @@ export default function Reports() {
         </Panel>
       </div>
 
+      {finance && (
       <Panel title="Project profitability" description="Invoiced revenue and approved expenditure recorded against each project." bodyClassName="p-0">
         <DataTable
           rows={projectRows.map((p) => ({ ...p }))}
@@ -179,7 +208,9 @@ export default function Reports() {
           emptyDescription="Project financial performance appears once projects, invoices and expenses are recorded."
         />
       </Panel>
+      )}
 
+      {eventsAllowed && (
       <Panel title="Event performance" description="Registration, attendance and budget by event." bodyClassName="p-0">
         <DataTable
           rows={eventRows.map((e) => ({ ...e }))}
@@ -189,23 +220,26 @@ export default function Reports() {
             { key: "title", header: "Event", render: (row) => <span className="font-medium">{row.title as string}</span> },
             { key: "status", header: "Status", render: (row) => <StatusPill value={row.status as string} /> },
             { key: "startDate", header: "Date", hideOnMobile: true, render: (row) => date(row.startDate as number) },
-            { key: "budget", header: "Budget", align: "right", hideOnMobile: true, render: (row) => KES(Number(row.budget), true) },
-            { key: "registered", header: "Registered", align: "right" },
-            { key: "checkedIn", header: "Checked in", align: "right" },
-            { key: "attendanceRate", header: "Attendance", align: "right", render: (row) => <span className={Number(row.registered) && Number(row.checkedIn) / Number(row.registered) < 0.5 ? "text-amber-700 dark:text-amber-400" : ""}>{pct(Number(row.registered) ? (Number(row.checkedIn) / Number(row.registered)) * 100 : 0)}</span> },
+            { key: "budget", header: "Budget", align: "right", hideOnMobile: true, render: (row) => finance ? KES(Number(row.budget), true) : "—" },
+            { key: "registered", header: "Registered", align: "right", render: (row) => row.registered == null ? "—" : String(row.registered) },
+            { key: "checkedIn", header: "Checked in", align: "right", render: (row) => row.checkedIn == null ? "—" : String(row.checkedIn) },
+            { key: "attendanceRate", header: "Attendance", align: "right", render: (row) => row.registered == null ? "—" : <span className={Number(row.registered) && Number(row.checkedIn) / Number(row.registered) < 0.5 ? "text-amber-700 dark:text-amber-400" : ""}>{pct(Number(row.registered) ? (Number(row.checkedIn) / Number(row.registered)) * 100 : 0)}</span> },
           ]}
           emptyTitle="No event records"
           emptyDescription="Event performance appears once events and registrations are recorded."
         />
       </Panel>
+      )}
 
       <SummaryStrip
         items={[
-          { label: "Projects reported", value: num(projectRows.length) },
-          { label: "Events reported", value: num(eventRows.length) },
-          { label: "Loss-making projects", value: num(projectRows.filter((p) => Number(p.margin) < 0).length), tone: "danger" },
-          { label: "Budget overruns", value: num(projectRows.filter((p) => Number(p.actual) > Number(p.budget) && Number(p.budget) > 0).length), tone: "warning" },
-          { label: "Audit entries shown", value: num(data?.auditTrail?.length) },
+          ...(finance ? [{ label: "Projects reported", value: num(projectRows.length) }] : []),
+          ...(eventsAllowed ? [{ label: "Events reported", value: num(eventRows.length) }] : []),
+          ...(finance ? [
+            { label: "Loss-making projects", value: num(projectRows.filter((p) => Number(p.margin) < 0).length), tone: "danger" as const },
+            { label: "Budget overruns", value: num(projectRows.filter((p) => Number(p.actual) > Number(p.budget) && Number(p.budget) > 0).length), tone: "warning" as const },
+          ] : []),
+          ...(auditAllowed ? [{ label: "Audit entries shown", value: num(data?.auditTrail?.length) }] : []),
         ]}
       />
     </div>

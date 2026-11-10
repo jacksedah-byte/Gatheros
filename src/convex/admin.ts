@@ -12,7 +12,6 @@ const APPROVAL_MODULES: Record<string, "finance" | "procurement" | "bd" | "contr
   purchaseOrders: "procurement",
   proposals: "bd",
   contracts: "contracts",
-  events: "events",
 };
 
 export const myAccess = query({
@@ -20,6 +19,53 @@ export const myAccess = query({
   handler: async (ctx) => {
     const viewer = await requireViewer(ctx);
     return { userId: viewer.userId, name: viewer.name, email: viewer.user.email ?? null, ...capabilities(viewer.role) };
+  },
+});
+
+export const myProfile = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const user = await ctx.db.get(viewer.userId);
+    if (!user) throw new ConvexError("Your account could not be found.");
+    return {
+      name: user.name ?? viewer.name,
+      email: user.email ?? null,
+      title: user.title ?? null,
+      department: user.department ?? null,
+      phone: user.phone ?? null,
+    };
+  },
+});
+
+export const updateProfile = mutation({
+  args: {
+    name: v.string(),
+    title: v.optional(v.string()),
+    department: v.optional(v.string()),
+    phone: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const name = args.name.trim();
+    if (!name) throw new ConvexError("Your name cannot be empty.");
+    if (name.length > 100) throw new ConvexError("Your name is too long.");
+    const title = args.title?.trim() || undefined;
+    const department = args.department?.trim() || undefined;
+    const phone = args.phone?.trim() || undefined;
+    if ([title, department, phone].some((value) => value && value.length > 120)) {
+      throw new ConvexError("Profile fields must be 120 characters or fewer.");
+    }
+    await ctx.db.patch(viewer.userId, { name, title, department, phone });
+    await logAudit(ctx, {
+      action: "profile_update",
+      entity: "users",
+      entityId: viewer.userId,
+      summary: `${name} updated their own profile.`,
+      userId: viewer.userId,
+      name,
+    });
+    return { name, title: title ?? null, department: department ?? null, phone: phone ?? null };
   },
 });
 
@@ -42,12 +88,15 @@ export const users = query({
 export const directory = query({
   args: {},
   handler: async (ctx) => {
-    await requireViewer(ctx);
+    const viewer = await requireViewer(ctx);
+    const canSeeEmail = can(viewer.role, "admin", "read");
     const users = await ctx.db.query("users").collect();
     return users.map((u) => ({
       _id: u._id,
       name: u.name ?? u.email?.split("@")[0] ?? "Team member",
-      email: u.email ?? null,
+      // Assignee pickers only need names. Email addresses are personal data and
+      // are limited to roles that can administer the user directory.
+      email: canSeeEmail ? u.email ?? null : null,
     }));
   },
 });
@@ -59,7 +108,7 @@ export const approvals = query({
     const rows = await ctx.db.query("approvals").order("desc").take(100);
     return rows.filter((row) => {
       const moduleName = APPROVAL_MODULES[row.recordType];
-      return !moduleName || can(viewer.role, moduleName, "read");
+      return Boolean(moduleName && can(viewer.role, moduleName, "read"));
     });
   },
 });

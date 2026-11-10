@@ -327,24 +327,23 @@ export function DataTable({
   bulkActions?: (rows: Row[]) => ReactNode;
 }) {
   const storageKey = savedViewKey ? `gatheros:view:${savedViewKey}` : null;
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const readSavedView = () => {
+    if (!storageKey) return {} as { query?: string; sort?: { key: string; dir: "asc" | "desc" } };
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) ?? "{}") as {
+        query?: string;
+        sort?: { key: string; dir: "asc" | "desc" };
+      };
+    } catch {
+      return {};
+    }
+  };
+  const [query, setQuery] = useState(() => readSavedView().query ?? "");
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
+    () => readSavedView().sort ?? null,
+  );
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Row[]>([]);
-
-  useEffect(() => {
-    if (!storageKey) return;
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { query?: string; sort?: typeof sort };
-        if (parsed.query) setQuery(parsed.query);
-        if (parsed.sort) setSort(parsed.sort);
-      }
-    } catch {
-      // ignore malformed saved view
-    }
-  }, [storageKey]);
 
   useEffect(() => {
     if (!storageKey) return;
@@ -632,7 +631,11 @@ export function FormDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const missing = fields.filter((f) => f.required && !values[f.key]);
+    const missing = fields.filter((f) => {
+      if (!f.required) return false;
+      const value = values[f.key];
+      return value === undefined || value === null || value === "";
+    });
     if (missing.length) {
       setError(`Complete required fields: ${missing.map((f) => f.label).join(", ")}.`);
       return;
@@ -766,12 +769,14 @@ export function ActivityFeed({
     recordType && recordId ? { recordType, recordId } : "skip",
   );
   const addComment = useMutation(api.records.addComment);
+  const permissions = useQuery(api.records.entityAccess, { entity: recordType });
+  const canComment = Boolean(permissions?.write);
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
 
   return (
     <div className="space-y-4">
-      <form
+      {canComment && <form
         className="flex items-start gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -798,7 +803,7 @@ export function ActivityFeed({
         <Button type="submit" size="sm" disabled={saving || !body.trim()} className="gap-1.5">
           <MessageSquare className="size-3.5" /> Add
         </Button>
-      </form>
+      </form>}
       {!data ? (
         <p className="text-xs text-muted-foreground">Loading activity…</p>
       ) : (
@@ -967,6 +972,8 @@ export function EntityManager({
   const create = useMutation(api.records.create);
   const update = useMutation(api.records.update);
   const archive = useMutation(api.records.archive);
+  const permissions = useQuery(api.records.entityAccess, { entity });
+  const canWrite = Boolean(permissions?.write);
   const [createOpen, setCreateOpen] = useState(Boolean(initialCreateOpen));
   const [selected, setSelected] = useState<Row | null>(null);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -986,6 +993,7 @@ export function EntityManager({
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs text-muted-foreground">
             {rows === undefined ? "Loading…" : `${filteredRows.length} ${(plural ?? singular).toLowerCase()}`}
+            {permissions && !permissions.write && <span className="ml-2 text-[9px] uppercase tracking-wide">· Read only</span>}
           </p>
           {filters.map((filter) => (
             <select
@@ -1008,7 +1016,7 @@ export function EntityManager({
         </div>
         <div className="flex items-center gap-2">
           {headerActions}
-          {!hideCreate && (
+          {!hideCreate && canWrite && (
             <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
               <Plus className="size-3.5" /> New {singular.toLowerCase()}
             </Button>
@@ -1036,7 +1044,7 @@ export function EntityManager({
         />
       </div>
 
-      {!hideCreate && (
+      {!hideCreate && canWrite && (
         <FormDialog
           open={createOpen}
           onOpenChange={setCreateOpen}
@@ -1053,7 +1061,7 @@ export function EntityManager({
         />
       )}
 
-      {editing && (
+      {editing && canWrite && (
         <FormDialog
           open={Boolean(editing)}
           onOpenChange={(open) => !open && setEditing(null)}
@@ -1085,7 +1093,7 @@ export function EntityManager({
         fields={detailFields ?? fields}
         children={selected && detailExtra ? detailExtra(selected) : undefined}
         actions={
-          selected && (
+          selected && canWrite && (
             <>
               <Button size="sm" variant="outline" onClick={() => setEditing(selected)}>
                 Edit record
@@ -1105,7 +1113,7 @@ export function EntityManager({
         }
       />
 
-      <Dialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+      <Dialog open={confirmArchive && canWrite} onOpenChange={setConfirmArchive}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Archive this record?</DialogTitle>

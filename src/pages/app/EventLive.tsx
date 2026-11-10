@@ -40,6 +40,9 @@ export default function EventLive() {
   const talentAllowed = Boolean(access?.modules.talent.read);
   const riskAllowed = Boolean(access?.modules.risk.read);
   const procurementAllowed = Boolean(access?.modules.procurement.read);
+  const canWrite = Boolean(access?.modules.events.write);
+  const canCheckIn = Boolean(access?.modules.guests.write);
+  const canRecordIncident = Boolean(access?.modules.risk.write);
   const registrations = useQuery(api.records.list, id && guestsAllowed ? { entity: "registrations", filters: [{ field: "eventId", value: id }] } : "skip");
   const tasks = useQuery(api.records.list, id ? { entity: "tasks", filters: [{ field: "eventId", value: id }] } : "skip");
   const eventSpeakers = useQuery(api.records.list, id && talentAllowed ? { entity: "eventSpeakers", filters: [{ field: "eventId", value: id }] } : "skip");
@@ -156,6 +159,7 @@ export default function EventLive() {
                     <button
                       key={status}
                       type="button"
+                      disabled={!canWrite}
                       onClick={async () => {
                         try {
                           await update({ entity: "runSheetEntries", id: current._id, values: { status, version: Number(current.version) + 1 } });
@@ -275,7 +279,7 @@ export default function EventLive() {
                         <span className="hidden text-[9px] text-[#7c7871] sm:inline">{guest.ticketCategory as string ?? "—"}</span>
                         {guest.checkInAt ? (
                           <span className="flex items-center gap-1 text-[9px] text-[#9BC4B4]"><CheckCircle2 className="size-3" /> {new Date(Number(guest.checkInAt)).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}</span>
-                        ) : (
+                        ) : canCheckIn ? (
                           <Button
                             size="sm"
                             className="h-6 bg-[#B49A70] text-[10px] text-[#14110c] hover:bg-[#c8b087]"
@@ -290,6 +294,8 @@ export default function EventLive() {
                           >
                             Check in
                           </Button>
+                        ) : (
+                          <span className="text-[9px] text-[#7c7871]">Not checked in</span>
                         )}
                       </div>
                     ))}
@@ -304,7 +310,7 @@ export default function EventLive() {
             <div className="border border-[#2A2A2A] bg-[#141414] p-3">
               <div className="flex items-center justify-between">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C8C4BC]">Incident log</p>
-                {riskAllowed && (
+                {riskAllowed && canRecordIncident && (
                   <button type="button" onClick={() => setIncidentOpen(true)} className="text-[10px] text-[#D5BD96] hover:underline">
                     Record incident
                   </button>
@@ -347,6 +353,7 @@ export default function EventLive() {
                 <Megaphone className="size-3.5 text-[#B49A70]" />
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C8C4BC]">Team announcements</p>
               </div>
+              {canWrite ? (
               <form
                 className="mt-2 flex gap-1.5"
                 onSubmit={async (e) => {
@@ -369,6 +376,9 @@ export default function EventLive() {
                 />
                 <Button type="submit" size="sm" className="h-8 bg-[#30203F] text-[10px] text-[#F2F0EC] hover:bg-[#3b2a4d]">Post</Button>
               </form>
+              ) : (
+                <p className="mt-2 text-[10px] text-[#7c7871]">Your role can view announcements but not post them.</p>
+              )}
               <div className="mt-2 space-y-1">
                 {(activity?.comments ?? []).filter((c) => c.body.startsWith("[Event-day announcement]")).slice(-3).reverse().map((comment) => (
                   <p key={comment._id} className="border-l border-[#B49A70]/50 pl-2 text-[10px] leading-4 text-[#C8C4BC]">

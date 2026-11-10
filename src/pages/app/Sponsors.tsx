@@ -7,8 +7,14 @@ import { SPONSOR_STAGES, opt } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
 import { Handshake, HeartHandshake, Megaphone, Target } from "lucide-react";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router";
 
 export default function Sponsors() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") ?? "sponsors";
+  const activeTab = ["sponsors", "commitments", "packages", "partners"].includes(requestedTab)
+    ? requestedTab
+    : "sponsors";
   const sponsors = useQuery(api.records.list, { entity: "sponsors" });
   const sponsorships = useQuery(api.records.list, { entity: "sponsorships" });
   const packages = useQuery(api.records.list, { entity: "sponsorshipPackages" });
@@ -17,6 +23,8 @@ export default function Sponsors() {
   const properties = useQuery(api.records.list, { entity: "eventProperties" });
   const lookups = useQuery(api.overview.lookups);
   const directory = useQuery(api.admin.directory);
+  const access = useQuery(api.admin.myAccess);
+  const canWrite = Boolean(access?.modules.sponsors.write);
   const setDeliverable = useMutation(api.workflows.setDeliverableStatus);
 
   const sponsorOptions = (sponsors ?? []).map((s) => ({ value: s._id as string, label: s.name as string }));
@@ -93,7 +101,16 @@ export default function Sponsors() {
         <MetricTile label="Benefits outstanding" value={num(outstandingBenefits.length)} detail="Promised or in progress deliverables" tone={outstandingBenefits.length ? "warning" : "positive"} />
       </div>
 
-      <Tabs defaultValue="sponsors">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            next.set("tab", value);
+            return next;
+          }, { replace: true });
+        }}
+      >
         <TabsList className="h-8 flex-wrap">
           <TabsTrigger value="sponsors" className="text-xs">Sponsors</TabsTrigger>
           <TabsTrigger value="commitments" className="text-xs">Commitments & fulfilment</TabsTrigger>
@@ -168,8 +185,9 @@ export default function Sponsors() {
                             toast.error(err instanceof Error ? err.message : "Could not update deliverable");
                           }
                         }}
-                        className="h-5 rounded border border-border bg-transparent px-1 text-[9px]"
+                        className="h-5 rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
                         aria-label={`Status for ${deliverable.benefit}`}
+                        disabled={!canWrite}
                       >
                         {["promised", "in_progress", "delivered"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
                       </select>

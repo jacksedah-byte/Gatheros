@@ -30,20 +30,17 @@ import {
   BUDGET_CATEGORIES,
   EXPENSE_CATEGORIES,
   EXPENSE_STATUS,
-  INVOICE_STATUS,
   PAYMENT_METHODS,
   opt,
 } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import {
-  Banknote,
   CircleDollarSign,
   Download,
   FilePlus2,
   Landmark,
   Plus,
-  Receipt,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -70,6 +67,9 @@ export default function Finance() {
   const settings = useQuery(api.admin.settings);
   const access = useQuery(api.admin.myAccess);
   const canWrite = Boolean(access?.modules.finance.write);
+  const invoiceThreshold = Number(
+    ((settings?.find((row) => row.key === "approval_thresholds")?.value as Record<string, number> | undefined)?.invoice ?? 0),
+  );
   const update = useMutation(api.records.update);
   const create = useMutation(api.records.create);
   const issueInvoice = useMutation(api.workflows.issueInvoice);
@@ -89,18 +89,23 @@ export default function Finance() {
   const [paymentMethod, setPaymentMethod] = useState("bank_transfer");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") ?? "overview";
+  const activeTab = ["overview", "invoices", "expenses", "budgets", "receivables", "ledger"].includes(requestedTab)
+    ? requestedTab
+    : "overview";
+  const changeTab = (value: string) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set("tab", value);
+      next.delete("new");
+      return next;
+    }, { replace: true });
+  };
 
   useEffect(() => {
     if (searchParams.get("new") === "expense") setExpenseOpen(true);
   }, [searchParams]);
-
-  useEffect(() => {
-    const configured = settings?.find((row) => row.key === "company")?.value as { defaultTaxRate?: number } | undefined;
-    if (configured?.defaultTaxRate !== undefined) {
-      setInvoiceForm((current) => current.taxRate === "" ? { ...current, taxRate: String(configured.defaultTaxRate) } : current);
-    }
-  }, [settings]);
 
   const [invoiceLines, setInvoiceLines] = useState<LineItem[]>([{ description: "", quantity: 1, unitPrice: 0 }]);
   const [invoiceForm, setInvoiceForm] = useState({
@@ -114,6 +119,13 @@ export default function Finance() {
     issueType: "client",
     notes: "",
   });
+
+  useEffect(() => {
+    const configured = settings?.find((row) => row.key === "company")?.value as { defaultTaxRate?: number } | undefined;
+    if (configured?.defaultTaxRate !== undefined) {
+      setInvoiceForm((current) => current.taxRate === "" ? { ...current, taxRate: String(configured.defaultTaxRate) } : current);
+    }
+  }, [settings]);
 
   const orgOptions = (lookups?.organisations ?? []).map((o) => ({ value: o._id, label: o.name }));
   const projectOptions = (projects ?? []).map((p) => ({ value: p._id as string, label: `${p.code} · ${p.name}` }));
@@ -164,7 +176,7 @@ export default function Finance() {
     { key: "taxAmount", label: "Tax amount", type: "number" },
     { key: "paymentMethod", label: "Payment method", type: "select", options: PAYMENT_METHODS },
     { key: "submittedBy", label: "Submitted by" },
-    { key: "status", label: "Status", type: "select", required: true, options: EXPENSE_STATUS, defaultValue: "submitted" },
+    { key: "status", label: "Status", type: "select", required: true, options: EXPENSE_STATUS, defaultValue: "submitted", help: "New expenses enter as draft or submitted. Approved and rejected statuses are set through the Approvals queue, never by editing the expense." },
     { key: "notes", label: "Notes", type: "textarea" },
   ];
 
@@ -213,7 +225,9 @@ export default function Finance() {
   ];
 
   const submitInvoice = async () => {
-    const validLines = invoiceLines.filter((line) => line.description.trim() && line.unitPrice >= 0);
+    const validLines = invoiceLines.filter(
+      (line) => line.description.trim() && Number(line.quantity) > 0 && Number(line.unitPrice) >= 0,
+    );
     if (!invoiceForm.organisationId) {
       toast.error("Select a client before creating the invoice.");
       return;
@@ -277,7 +291,7 @@ export default function Finance() {
         <MetricTile label="Net recorded movement" value={KES(netMovement, true)} detail="Confirmed receipts less approved expenditure — not a bank balance" tone={netMovement < 0 ? "danger" : "positive"} />
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs value={activeTab} onValueChange={changeTab}>
         <TabsList className="h-8 flex-wrap">
           <TabsTrigger value="overview" className="text-xs">Overview</TabsTrigger>
           <TabsTrigger value="invoices" className="text-xs">Invoices</TabsTrigger>
@@ -759,8 +773,6 @@ export default function Finance() {
           { key: "projectId", label: "Project", type: "select", options: projectOptions },
           { key: "issueDate", label: "Issue date", type: "date" },
           { key: "dueDate", label: "Due date", type: "date" },
-          { key: "total", label: "Total", type: "number" },
-          { key: "amountPaid", label: "Amount paid", type: "number" },
           { key: "paymentTerms", label: "Payment terms" },
           { key: "issueType", label: "Invoice type" },
           { key: "notes", label: "Notes", type: "textarea", full: true },
@@ -768,7 +780,29 @@ export default function Finance() {
         actions={
           selectedInvoice && canWrite ? (
             <>
-              {["draft", "pending_approval"].includes(String(selectedInvoice.status)) && (
+              {selectedInvoice.status === "draft" && invoiceThreshold > 0 && Number(selectedInvoice.total) >= invoiceThreshold && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await requestApproval({
+                        recordType: "invoices",
+                        recordId: selectedInvoice._id,
+                        title: `${selectedInvoice.number} — ${orgName(selectedInvoice.organisationId)}`,
+                        amount: Number(selectedInvoice.total),
+                      });
+                      setSelectedInvoice({ ...selectedInvoice, status: "pending_approval" });
+                      toast.success("Invoice sent for approval");
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Could not submit invoice for approval");
+                    }
+                  }}
+                >
+                  Request approval
+                </Button>
+              )}
+              {selectedInvoice.status === "draft" && !(invoiceThreshold > 0 && Number(selectedInvoice.total) >= invoiceThreshold) && (
                 <Button
                   size="sm"
                   onClick={async () => {
@@ -802,6 +836,11 @@ export default function Finance() {
         }
       >
         <div>
+          <div className="mb-3 grid grid-cols-3 gap-2 rounded border border-border bg-muted/30 p-2 text-[11px]">
+            <span>Total<strong className="mt-0.5 block tabular-nums">{KES(selectedInvoice?.total ?? 0)}</strong></span>
+            <span>Paid<strong className="mt-0.5 block tabular-nums">{KES(selectedInvoice?.amountPaid ?? 0)}</strong></span>
+            <span>Balance<strong className="mt-0.5 block tabular-nums">{KES(selectedInvoice ? outstanding(selectedInvoice) : 0)}</strong></span>
+          </div>
           <p className="label-eyebrow mb-1 text-muted-foreground">Line items</p>
           <table className="w-full text-[11px]">
             <tbody>
@@ -814,11 +853,8 @@ export default function Finance() {
               ))}
             </tbody>
           </table>
-          <div className="mt-2 flex justify-end gap-6 text-[11px]">
-            <span>Balance <strong className="tabular-nums">{KES(selectedInvoice ? outstanding(selectedInvoice) : 0)}</strong></span>
-          </div>
           <p className="mt-2 text-[10px] text-muted-foreground">
-            Invoices are issued through GatherOS and can be exported. eTIMS transmission is not connected; statutory invoicing remains with the accounting platform.
+            Amounts are recalculated from line items. Payments are recorded through “Record payment” so every receipt has a payment record. eTIMS transmission is not connected; statutory invoicing remains with the accounting platform.
           </p>
         </div>
       </DetailSheet>

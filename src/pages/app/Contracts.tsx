@@ -24,6 +24,8 @@ export default function Contracts() {
   const contracts = useQuery(api.records.list, { entity: "contracts" });
   const projects = useQuery(api.records.list, { entity: "projects" });
   const directory = useQuery(api.admin.directory);
+  const access = useQuery(api.admin.myAccess);
+  const canWrite = Boolean(access?.modules.contracts.write);
   const request = useMutation(api.workflows.requestApproval);
   const update = useMutation(api.records.update);
 
@@ -93,9 +95,9 @@ export default function Contracts() {
         detailExtra={(row) => (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
-              {!["signed", "executed"].includes(String(row.signatureStatus)) && (
+              {canWrite && !["signed", "executed"].includes(String(row.signatureStatus)) && (
                 <>
-                  {row.approvalStatus !== "approved" && (
+                  {!["approved", "review"].includes(String(row.approvalStatus)) && (
                     <Button
                       size="sm"
                       variant="outline"

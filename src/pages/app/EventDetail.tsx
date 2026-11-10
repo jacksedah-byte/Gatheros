@@ -63,6 +63,8 @@ export default function EventDetail() {
   const sponsorsAllowed = Boolean(access?.modules.sponsors.read);
   const procurementAllowed = Boolean(access?.modules.procurement.read);
   const mneAllowed = Boolean(access?.modules.mne.read);
+  const canWrite = Boolean(access?.modules.events.write);
+  const riskCanWrite = Boolean(access?.modules.risk.write);
   const speakers = useQuery(api.records.list, talentAllowed ? { entity: "speakers" } : "skip");
   const registrations = useQuery(api.records.list, id && guestsAllowed ? { entity: "registrations", filters: [{ field: "eventId", value: id }] } : "skip");
   const sponsorships = useQuery(api.records.list, id && sponsorsAllowed ? { entity: "sponsorships", filters: [{ field: "eventId", value: id }] } : "skip");
@@ -296,10 +298,10 @@ export default function EventDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditOpen(true)}>
+          {canWrite && <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditOpen(true)}>
             <Pencil className="size-3.5" /> Edit
-          </Button>
-          <Button
+          </Button>}
+          {canWrite && <Button
             variant="outline"
             size="sm"
             className="gap-1.5"
@@ -317,7 +319,7 @@ export default function EventDetail() {
             }}
           >
             Advance stage <ArrowRight className="size-3.5" />
-          </Button>
+          </Button>}
           <Button size="sm" className="gap-1.5" onClick={() => navigate(`/events/${id}/live`)}>
             <RadioTower className="size-3.5" /> Command centre
           </Button>
@@ -352,6 +354,7 @@ export default function EventDetail() {
                 <button
                   key={stage.value}
                   type="button"
+                  disabled={!canWrite}
                   onClick={async () => {
                     try {
                       await advance({ eventId: id as never, stage: stage.value });
@@ -393,7 +396,7 @@ export default function EventDetail() {
                 title="Planning checklist"
                 description="Apply a reusable checklist by event category. This generates standard tasks, milestones and an initial run of show."
                 actions={
-                  <Button
+                  canWrite ? <Button
                     size="sm"
                     variant="outline"
                     className="gap-1.5"
@@ -407,7 +410,7 @@ export default function EventDetail() {
                     }}
                   >
                     <Sparkles className="size-3.5" /> Apply playbook
-                  </Button>
+                  </Button> : undefined
                 }
               >
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -463,7 +466,7 @@ export default function EventDetail() {
                   <button type="button" onClick={() => navigate("/suppliers")} className="flex w-full justify-between hover:text-[#76528F]">
                     <span>Venue and suppliers</span><span className="text-muted-foreground">{venueName} →</span>
                   </button>
-                  <button type="button" onClick={() => navigate(`/finance?event=${id}`)} className="flex w-full justify-between hover:text-[#76528F]">
+                  <button type="button" onClick={() => navigate("/finance")} className="flex w-full justify-between hover:text-[#76528F]">
                     <span>Event financials</span><span className="text-muted-foreground">{financeAllowed ? "Open →" : "Restricted"}</span>
                   </button>
                 </div>
@@ -475,7 +478,7 @@ export default function EventDetail() {
         <TabsContent value="plan" className="mt-3 space-y-4">
           <Panel
             title="Event tasks"
-            actions={<Button size="sm" variant="outline" onClick={() => setTaskOpen(true)}><Plus className="mr-1 size-3.5" /> Task</Button>}
+            actions={canWrite ? <Button size="sm" variant="outline" onClick={() => setTaskOpen(true)}><Plus className="mr-1 size-3.5" /> Task</Button> : undefined}
             bodyClassName="p-0"
           >
             <div className="divide-y divide-border">
@@ -484,6 +487,7 @@ export default function EventDetail() {
                   <button
                     type="button"
                     aria-label="Toggle task"
+                    disabled={!canWrite}
                     onClick={async () => {
                       try {
                         await update({ entity: "tasks", id: task._id, values: { status: task.status === "done" ? "todo" : "done" } });
@@ -511,7 +515,7 @@ export default function EventDetail() {
 
           <Panel
             title="Event milestones"
-            actions={<Button size="sm" variant="outline" onClick={() => setMilestoneOpen(true)}><Plus className="mr-1 size-3.5" /> Milestone</Button>}
+            actions={canWrite ? <Button size="sm" variant="outline" onClick={() => setMilestoneOpen(true)}><Plus className="mr-1 size-3.5" /> Milestone</Button> : undefined}
             bodyClassName="p-0"
           >
             <div className="divide-y divide-border">
@@ -552,7 +556,7 @@ export default function EventDetail() {
                 >
                   <Printer className="size-3.5" /> Export PDF
                 </Button>
-                <Button size="sm" onClick={() => setSessionOpen(true)}><Plus className="mr-1 size-3.5" /> Session</Button>
+                {canWrite && <Button size="sm" onClick={() => setSessionOpen(true)}><Plus className="mr-1 size-3.5" /> Session</Button>}
               </div>
             }
             bodyClassName="p-0"
@@ -582,7 +586,7 @@ export default function EventDetail() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" className="gap-1.5" onClick={printRunSheet}><Printer className="size-3.5" /> Print run sheet</Button>
-              <Button size="sm" className="gap-1.5" onClick={() => setRunSheetOpen(true)}><Plus className="size-3.5" /> Entry</Button>
+              {canWrite && <Button size="sm" className="gap-1.5" onClick={() => setRunSheetOpen(true)}><Plus className="size-3.5" /> Entry</Button>}
             </div>
           </div>
           <div className="overflow-x-auto border border-border bg-card">
@@ -628,8 +632,9 @@ export default function EventDetail() {
                             toast.error(err instanceof Error ? err.message : "Could not update run sheet");
                           }
                         }}
-                        className="h-6 rounded border border-border bg-transparent px-1 text-[9px]"
+                        className="h-6 rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
                         aria-label="Run sheet status"
+                        disabled={!canWrite}
                       >
                         {["scheduled", "in_progress", "done", "delayed", "cancelled"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
                       </select>
@@ -637,8 +642,8 @@ export default function EventDetail() {
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex gap-0.5">
-                        <Button variant="ghost" size="icon-sm" className="size-5" disabled={index === 0} onClick={() => moveRunSheet(row, -1)} aria-label="Move up">↑</Button>
-                        <Button variant="ghost" size="icon-sm" className="size-5" disabled={index === runs.length - 1} onClick={() => moveRunSheet(row, 1)} aria-label="Move down">↓</Button>
+                        <Button variant="ghost" size="icon-sm" className="size-5" disabled={!canWrite || index === 0} onClick={() => moveRunSheet(row, -1)} aria-label="Move up">↑</Button>
+                        <Button variant="ghost" size="icon-sm" className="size-5" disabled={!canWrite || index === runs.length - 1} onClick={() => moveRunSheet(row, 1)} aria-label="Move down">↓</Button>
                       </div>
                     </td>
                   </tr>
@@ -657,7 +662,7 @@ export default function EventDetail() {
           ) : (
             <Panel
               title="Event speakers and talent"
-              actions={<Button size="sm" onClick={() => setSpeakerOpen(true)}><Plus className="mr-1 size-3.5" /> Link speaker</Button>}
+              actions={canWrite ? <Button size="sm" onClick={() => setSpeakerOpen(true)}><Plus className="mr-1 size-3.5" /> Link speaker</Button> : undefined}
               bodyClassName="p-0"
             >
               <div className="divide-y divide-border">
@@ -677,8 +682,9 @@ export default function EventDetail() {
                           toast.error(err instanceof Error ? err.message : "Could not update speaker");
                         }
                       }}
-                      className="h-6 rounded border border-border bg-transparent px-1 text-[9px]"
+                      className="h-6 rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
                       aria-label="Speaker status"
+                      disabled={!canWrite}
                     >
                       {["identified", "invited", "confirmed", "declined"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
                     </select>
@@ -836,7 +842,7 @@ export default function EventDetail() {
             <>
               <Panel
                 title="Event risk register"
-                actions={<Button size="sm" variant="outline" onClick={() => setRiskOpen(true)}><Plus className="mr-1 size-3.5" /> Add risk</Button>}
+                actions={riskCanWrite ? <Button size="sm" variant="outline" onClick={() => setRiskOpen(true)}><Plus className="mr-1 size-3.5" /> Add risk</Button> : undefined}
                 bodyClassName="p-0"
               >
                 <div className="divide-y divide-border">

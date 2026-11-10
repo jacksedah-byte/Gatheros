@@ -25,6 +25,9 @@ export default function Properties() {
   const editions = useQuery(api.records.list, { entity: "eventEditions" });
   const lookups = useQuery(api.overview.lookups);
   const directory = useQuery(api.admin.directory);
+  const access = useQuery(api.admin.myAccess);
+  const canWrite = Boolean(access?.modules.properties.write);
+  const canCreateEvent = Boolean(access?.modules.events.write);
   const create = useMutation(api.records.create);
   const update = useMutation(api.records.update);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -79,9 +82,11 @@ export default function Properties() {
         title="Event properties"
         description="Owned, licensed and co-owned event concepts are managed as properties with editions, licensing obligations and their own financial performance. Producing an event does not imply ownership."
         actions={
-          <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" /> New property
-          </Button>
+          canWrite ? (
+            <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" /> New property
+            </Button>
+          ) : null
         }
       />
 
@@ -148,12 +153,12 @@ export default function Properties() {
                 description={`${selected.code as string} · ${titleCase(selected.ownership as string)}`}
                 actions={
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
+                    {canWrite && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
                       <Pencil className="size-3.5" /> Edit
-                    </Button>
-                    <Button size="sm" className="gap-1.5" onClick={() => setEditionOpen(true)}>
+                    </Button>}
+                    {canWrite && <Button size="sm" className="gap-1.5" onClick={() => setEditionOpen(true)}>
                       <Plus className="size-3.5" /> Edition
-                    </Button>
+                    </Button>}
                   </div>
                 }
               >
@@ -173,7 +178,7 @@ export default function Properties() {
                   <KeyValue label="Revenue streams" value={Array.isArray(selected.revenueStreams) ? (selected.revenueStreams as string[]).join(", ") : "—"} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-                  <Button size="sm" variant="outline" onClick={() => navigate("/events?new=1")}>Create linked event</Button>
+                  {canCreateEvent && <Button size="sm" variant="outline" onClick={() => navigate("/events?new=1")}>Create linked event</Button>}
                   <Button size="sm" variant="ghost" onClick={() => navigate("/contracts")}>Licence agreements</Button>
                 </div>
               </Panel>
@@ -252,7 +257,7 @@ export default function Properties() {
         ]}
       />
 
-      <FormDialog
+      {canWrite && <FormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Register event property"
@@ -263,8 +268,8 @@ export default function Properties() {
           await create({ entity: "eventProperties", values });
           toast.success("Event property registered");
         }}
-      />
-      <FormDialog
+      />}
+      {canWrite && <FormDialog
         open={editOpen}
         onOpenChange={setEditOpen}
         title="Edit event property"
@@ -275,8 +280,8 @@ export default function Properties() {
           await update({ entity: "eventProperties", id: selected?._id as string, values });
           toast.success("Property updated");
         }}
-      />
-      <FormDialog
+      />}
+      {canWrite && <FormDialog
         open={editionOpen}
         onOpenChange={setEditionOpen}
         title={`New edition${selected ? ` · ${selected.name}` : ""}`}
@@ -285,7 +290,7 @@ export default function Properties() {
           await create({ entity: "eventEditions", values: { ...values, propertyId: selected?._id } });
           toast.success("Edition created");
         }}
-      />
+      />}
     </div>
   );
 }

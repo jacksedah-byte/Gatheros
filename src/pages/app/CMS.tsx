@@ -11,6 +11,8 @@ export default function CMS() {
   const entries = useQuery(api.records.list, { entity: "cmsEntries" });
   const projects = useQuery(api.records.list, { entity: "projects" });
   const properties = useQuery(api.records.list, { entity: "eventProperties" });
+  const access = useQuery(api.admin.myAccess);
+  const canWrite = Boolean(access?.modules.cms.write);
   const update = useMutation(api.records.update);
 
   const projectOptions = (projects ?? []).map((p) => ({ value: p._id as string, label: `${p.code} · ${p.name}` }));
@@ -65,17 +67,17 @@ export default function CMS() {
         detailExtra={(row) => (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
-              {row.status === "draft" && (
+              {canWrite && row.status === "draft" && (
                 <Button size="sm" variant="outline" onClick={async () => { try { await update({ entity: "cmsEntries", id: row._id, values: { status: "review" } }); toast.success("Sent for review"); } catch (err) { toast.error(err instanceof Error ? err.message : "Update failed"); } }}>
                   Submit for review
                 </Button>
               )}
-              {row.status === "review" && (
+              {canWrite && row.status === "review" && (
                 <Button size="sm" onClick={async () => { try { await update({ entity: "cmsEntries", id: row._id, values: { status: "published", publishedAt: Date.now() } }); toast.success("Marked published"); } catch (err) { toast.error(err instanceof Error ? err.message : "Update failed"); } }}>
                   Publish
                 </Button>
               )}
-              {row.status === "published" && (
+              {canWrite && row.status === "published" && (
                 <Button size="sm" variant="outline" onClick={async () => { try { await update({ entity: "cmsEntries", id: row._id, values: { status: "archived" } }); toast.success("Archived"); } catch (err) { toast.error(err instanceof Error ? err.message : "Update failed"); } }}>
                   Archive
                 </Button>

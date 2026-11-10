@@ -41,6 +41,8 @@ export default function ProjectDetail() {
   const lookups = useQuery(api.overview.lookups);
   const financeAllowed = Boolean(access?.modules.finance.read);
   const riskAllowed = Boolean(access?.modules.risk.read);
+  const canWrite = Boolean(access?.modules.projects.write);
+  const riskCanWrite = Boolean(access?.modules.risk.write);
   const budgets = useQuery(api.records.list, id && financeAllowed ? { entity: "budgets", filters: [{ field: "projectId", value: id }] } : "skip");
   const allBudgetLines = useQuery(api.records.list, financeAllowed ? { entity: "budgetLines" } : "skip");
   const risks = useQuery(api.records.list, id && riskAllowed ? { entity: "risks", filters: [{ field: "projectId", value: id }] } : "skip");
@@ -180,15 +182,21 @@ export default function ProjectDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditOpen(true)}>
-            <Pencil className="size-3.5" /> Edit project
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTaskOpen(true)}>
-            <Plus className="size-3.5" /> Task
-          </Button>
-          <Button size="sm" className="gap-1.5" onClick={() => setMilestoneOpen(true)}>
-            <Plus className="size-3.5" /> Milestone
-          </Button>
+          {canWrite ? (
+            <>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditOpen(true)}>
+                <Pencil className="size-3.5" /> Edit project
+              </Button>
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setTaskOpen(true)}>
+                <Plus className="size-3.5" /> Task
+              </Button>
+              <Button size="sm" className="gap-1.5" onClick={() => setMilestoneOpen(true)}>
+                <Plus className="size-3.5" /> Milestone
+              </Button>
+            </>
+          ) : (
+            <StatusPill value="restricted" label="Read-only access" />
+          )}
         </div>
       </div>
 
@@ -302,10 +310,10 @@ export default function ProjectDetail() {
                 <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate(`/business-development`)}>
                   <span>Opportunity / proposal</span><span className="text-muted-foreground">Open BD →</span>
                 </button>
-                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate(`/finance?project=${p._id}`)}>
+                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate("/finance")}>
                   <span>Project financials</span><span className="text-muted-foreground">{financeAllowed ? `${outstandingInvoices.length} open invoices` : "Restricted"}</span>
                 </button>
-                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate(`/risk?project=${p._id}`)}>
+                <button type="button" className="flex w-full justify-between hover:text-[#76528F]" onClick={() => navigate("/risk")}>
                   <span>Risk register</span><span className="text-muted-foreground">{openRisks.length} open</span>
                 </button>
               </div>
@@ -316,10 +324,12 @@ export default function ProjectDetail() {
         <TabsContent value="tasks" className="mt-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">Tasks are linked to this project and remain visible in the global task system.</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setTimeOpen(true)}><Clock className="mr-1 size-3.5" /> Log time</Button>
-              <Button size="sm" onClick={() => setTaskOpen(true)}><Plus className="mr-1 size-3.5" /> Add task</Button>
-            </div>
+            {canWrite && (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setTimeOpen(true)}><Clock className="mr-1 size-3.5" /> Log time</Button>
+                <Button size="sm" onClick={() => setTaskOpen(true)}><Plus className="mr-1 size-3.5" /> Add task</Button>
+              </div>
+            )}
           </div>
           <div className="grid gap-2 lg:grid-cols-4">
             {["todo", "in_progress", "review", "done"].map((status) => (
@@ -335,6 +345,7 @@ export default function ProjectDetail() {
                         <button
                           type="button"
                           aria-label="Complete task"
+                          disabled={!canWrite}
                           onClick={async () => {
                             try {
                               await update({ entity: "tasks", id: task._id, values: { status: task.status === "done" ? "todo" : "done" } });
@@ -363,8 +374,9 @@ export default function ProjectDetail() {
                             toast.error(err instanceof Error ? err.message : "Could not update task");
                           }
                         }}
-                        className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[9px]"
+                        className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
                         aria-label="Task status"
+                        disabled={!canWrite}
                       >
                         {["todo", "in_progress", "review", "blocked", "done"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
                       </select>
@@ -395,7 +407,7 @@ export default function ProjectDetail() {
         <TabsContent value="milestones" className="mt-3">
           <Panel
             title="Project milestones"
-            actions={<Button size="sm" variant="outline" onClick={() => setMilestoneOpen(true)}><Plus className="mr-1 size-3.5" /> Milestone</Button>}
+            actions={canWrite ? <Button size="sm" variant="outline" onClick={() => setMilestoneOpen(true)}><Plus className="mr-1 size-3.5" /> Milestone</Button> : undefined}
             bodyClassName="p-0"
           >
             <div className="divide-y divide-border">
@@ -406,6 +418,7 @@ export default function ProjectDetail() {
                   <div key={milestone._id as string} className="flex items-center gap-3 px-4 py-2.5">
                     <button
                       type="button"
+                      disabled={!canWrite}
                       onClick={async () => {
                         try {
                           await update({ entity: "milestones", id: milestone._id, values: { status: complete ? "pending" : "complete", completedAt: complete ? undefined : Date.now() } });
@@ -521,7 +534,7 @@ export default function ProjectDetail() {
           {riskAllowed && <Panel
             title="Project risk register"
             description="Likelihood × impact. Scores of 12 or above require executive attention."
-            actions={<Button size="sm" variant="outline" onClick={() => setRiskOpen(true)}><Plus className="mr-1 size-3.5" /> Add risk</Button>}
+            actions={riskCanWrite ? <Button size="sm" variant="outline" onClick={() => setRiskOpen(true)}><Plus className="mr-1 size-3.5" /> Add risk</Button> : undefined}
             bodyClassName="p-0"
           >
             <div className="divide-y divide-border">

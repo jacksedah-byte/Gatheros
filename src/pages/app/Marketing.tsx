@@ -12,6 +12,8 @@ export default function Marketing() {
   const campaigns = useQuery(api.records.list, { entity: "campaigns" });
   const content = useQuery(api.records.list, { entity: "marketingContent" });
   const events = useQuery(api.records.list, { entity: "events" });
+  const access = useQuery(api.admin.myAccess);
+  const canWrite = Boolean(access?.modules.marketing.write);
   const update = useMutation(api.records.update);
 
   const eventOptions = (events ?? []).map((e) => ({ value: e._id as string, label: e.title as string }));
@@ -97,7 +99,7 @@ export default function Marketing() {
             ]}
             detailExtra={(row) => (
               <div className="flex flex-wrap gap-2">
-                {row.approvalStatus === "draft" && (
+                {canWrite && row.approvalStatus === "draft" && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -113,7 +115,7 @@ export default function Marketing() {
                     Submit for review
                   </Button>
                 )}
-                {row.approvalStatus === "review" && (
+                {canWrite && row.approvalStatus === "review" && (
                   <Button
                     size="sm"
                     onClick={async () => {
@@ -128,7 +130,7 @@ export default function Marketing() {
                     Approve content
                   </Button>
                 )}
-                {row.approvalStatus === "approved" && (
+                {canWrite && row.approvalStatus === "approved" && (
                   <Button
                     size="sm"
                     onClick={async () => {

@@ -55,6 +55,8 @@ export default function BusinessDevelopment() {
   const tenders = useQuery(api.records.list, { entity: "tenders" });
   const orgs = useQuery(api.records.list, { entity: "organisations" });
   const directory = useQuery(api.admin.directory);
+  const access = useQuery(api.admin.myAccess);
+  const canWrite = Boolean(access?.modules.bd.write);
   const update = useMutation(api.records.update);
   const create = useMutation(api.records.create);
   const convert = useMutation(api.workflows.convertOpportunity);
@@ -171,9 +173,11 @@ export default function BusinessDevelopment() {
         title="Commercial pipeline"
         description="Leads, qualified opportunities, proposals and tenders in one connected revenue process. A won opportunity can be converted into a project with an initiation checklist and budget."
         actions={
-          <Button size="sm" className="gap-1.5" onClick={() => { setTab("pipeline"); setCreateOpen(true); }}>
-            <Plus className="size-3.5" /> New opportunity
-          </Button>
+          canWrite ? (
+            <Button size="sm" className="gap-1.5" onClick={() => { setTab("pipeline"); setCreateOpen(true); }}>
+              <Plus className="size-3.5" /> New opportunity
+            </Button>
+          ) : null
         }
       />
 
@@ -197,9 +201,11 @@ export default function BusinessDevelopment() {
             <p className="text-xs text-muted-foreground">
               Drag a card between stages, or use the stage control for keyboard access. Every move is audited.
             </p>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-              <Plus className="size-3.5" /> New opportunity
-            </Button>
+            {canWrite && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
+                <Plus className="size-3.5" /> New opportunity
+              </Button>
+            )}
           </div>
           <div className="flex gap-2 overflow-x-auto pb-3">
             {STAGES.map((stage) => {
@@ -211,7 +217,7 @@ export default function BusinessDevelopment() {
                   className="w-[232px] shrink-0 border border-border bg-card"
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={() => {
-                    if (dragging) {
+                    if (dragging && canWrite) {
                       void move(dragging, stage);
                       setDragging(null);
                     }
@@ -228,7 +234,7 @@ export default function BusinessDevelopment() {
                     {items.map((opp) => (
                       <div
                         key={opp._id as string}
-                        draggable
+                        draggable={canWrite}
                         onDragStart={() => setDragging(opp._id as string)}
                         onDragEnd={() => setDragging(null)}
                         className={cn(
@@ -250,6 +256,7 @@ export default function BusinessDevelopment() {
                           value={opp.stage as string}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => void move(opp._id as string, e.target.value)}
+                          disabled={!canWrite}
                           className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[9px]"
                           aria-label={`Stage for ${opp.title}`}
                         >
@@ -309,7 +316,7 @@ export default function BusinessDevelopment() {
               { key: "submittedAt", header: "Submitted", hideOnMobile: true, render: (row) => date(row.submittedAt as number) },
             ]}
             detailExtra={(row) => (
-              <ProposalActions proposal={row} onConverted={(projectId) => navigate(`/projects/${projectId}`)} />
+              <ProposalActions proposal={row} canWrite={canWrite} onConverted={(projectId) => navigate(`/projects/${projectId}`)} />
             )}
           />
         </TabsContent>
@@ -332,7 +339,7 @@ export default function BusinessDevelopment() {
         </TabsContent>
       </Tabs>
 
-      <FormDialog
+      {canWrite && <FormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="New opportunity"
@@ -344,7 +351,7 @@ export default function BusinessDevelopment() {
           await create({ entity: "opportunities", values });
           toast.success("Opportunity added to the pipeline");
         }}
-      />
+      />}
 
       <DetailSheet
         open={Boolean(selected)}
@@ -355,7 +362,7 @@ export default function BusinessDevelopment() {
         record={selected}
         fields={selectedFields}
         actions={
-          selected && (
+          selected && canWrite && (
             <>
               <Button
                 size="sm"
@@ -408,13 +415,13 @@ export default function BusinessDevelopment() {
   );
 }
 
-function ProposalActions({ proposal, onConverted }: { proposal: Record<string, any>; onConverted: (projectId: string) => void }) {
+function ProposalActions({ proposal, canWrite, onConverted }: { proposal: Record<string, any>; canWrite: boolean; onConverted: (projectId: string) => void }) {
   const convertProposal = useMutation(api.workflows.proposalToProject);
-  const update = useMutation(api.records.update);
+  const requestApproval = useMutation(api.workflows.requestApproval);
   const [busy, setBusy] = useState(false);
   return (
     <div className="flex flex-wrap gap-2">
-      {["approved", "won"].includes(String(proposal.status)) && (
+      {canWrite && ["approved", "won"].includes(String(proposal.status)) && (
         <Button
           size="sm"
           disabled={busy}
@@ -434,16 +441,21 @@ function ProposalActions({ proposal, onConverted }: { proposal: Record<string, a
           Convert to project
         </Button>
       )}
-      {proposal.status === "draft" && (
+      {canWrite && proposal.status === "draft" && (
         <Button
           size="sm"
           variant="outline"
           onClick={async () => {
             try {
-              await update({ entity: "proposals", id: proposal._id, values: { status: "internal_review" } });
-              toast.success("Submitted for internal review");
+              await requestApproval({
+                recordType: "proposals",
+                recordId: proposal._id as string,
+                title: proposal.title as string,
+                amount: Number(proposal.value) > 0 ? Number(proposal.value) : undefined,
+              });
+              toast.success("Proposal submitted for internal review and approval");
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Could not update proposal");
+              toast.error(err instanceof Error ? err.message : "Could not submit proposal for review");
             }
           }}
         >

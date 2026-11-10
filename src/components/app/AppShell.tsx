@@ -2,6 +2,16 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -37,11 +47,10 @@ import {
   Building2,
   Calendar,
   CalendarDays,
-  Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   CircleDot,
-  Command as CommandIcon,
   FileSignature,
   FolderKanban,
   Globe2,
@@ -69,10 +78,10 @@ import {
   TrendingUp,
   Truck,
   Users,
-  X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { toast } from "sonner";
 
 type NavItem = {
   label: string;
@@ -131,6 +140,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Contracts & Legal", to: "/contracts", icon: FileSignature, module: "contracts" },
       { label: "Risk & Compliance", to: "/risk", icon: ShieldAlert, module: "risk" },
+      { label: "Approvals", to: "/admin?tab=approvals", icon: CheckCircle2, module: "approvals" },
       { label: "Monitoring & Evaluation", to: "/mne", icon: Target, module: "mne" },
       { label: "Knowledge & Documents", to: "/knowledge", icon: Library, module: "knowledge" },
       { label: "Website & CMS", to: "/cms", icon: Globe2, module: "cms" },
@@ -148,14 +158,42 @@ export const NAV_GROUPS: NavGroup[] = [
 
 const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
+const MODULE_BY_PATH: Record<string, string> = {
+  dashboard: "overview",
+  calendar: "calendar",
+  crm: "crm",
+  "business-development": "bd",
+  projects: "projects",
+  events: "events",
+  properties: "properties",
+  finance: "finance",
+  procurement: "procurement",
+  suppliers: "suppliers",
+  talent: "talent",
+  sponsors: "sponsors",
+  guests: "guests",
+  marketing: "marketing",
+  people: "people",
+  assets: "assets",
+  contracts: "contracts",
+  risk: "risk",
+  mne: "mne",
+  knowledge: "knowledge",
+  cms: "cms",
+  reports: "reports",
+  assistant: "assistant",
+  admin: "admin",
+  approvals: "approvals",
+};
+
 const QUICK_ACTIONS = [
-  { label: "Create a project", to: "/projects?new=1", icon: FolderKanban },
-  { label: "Create an event", to: "/events?new=1", icon: CalendarDays },
-  { label: "Add a client", to: "/crm?new=1", icon: Building2 },
-  { label: "Add a supplier", to: "/suppliers?new=1", icon: Truck },
-  { label: "Record an expense", to: "/finance?new=expense", icon: Banknote },
-  { label: "Event operations", to: "/events", icon: CircleDot },
-  { label: "Review approvals", to: "/admin?tab=approvals", icon: ShieldAlert },
+  { label: "Create a project", to: "/projects?new=1", icon: FolderKanban, module: "projects", write: true },
+  { label: "Create an event", to: "/events?new=1", icon: CalendarDays, module: "events", write: true },
+  { label: "Add a client", to: "/crm?new=1", icon: Building2, module: "crm", write: true },
+  { label: "Add a supplier", to: "/suppliers?new=1", icon: Truck, module: "suppliers", write: true },
+  { label: "Record an expense", to: "/finance?new=expense", icon: Banknote, module: "finance", write: true },
+  { label: "Event operations", to: "/events", icon: CircleDot, module: "events", write: false },
+  { label: "Review approvals", to: "/admin?tab=approvals", icon: ShieldAlert, module: "approvals", write: false },
 ];
 
 function useTheme() {
@@ -181,14 +219,21 @@ function NavItemRow({
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
+  const location = useLocation();
+  const [itemPath, itemQuery] = item.to.split("?");
+  const itemTab = itemQuery ? new URLSearchParams(itemQuery).get("tab") : null;
+  const currentTab = new URLSearchParams(location.search).get("tab");
+  const active = location.pathname === itemPath && (
+    itemTab ? currentTab === itemTab : !(itemPath === "/admin" && currentTab === "approvals")
+  );
   return (
     <NavLink
       to={item.to}
       onClick={onNavigate}
-      className={({ isActive }) =>
+      className={() =>
         cn(
           "group flex h-8 items-center gap-2.5 rounded px-2.5 text-[13px] transition-colors",
-          isActive
+          active
             ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)]"
             : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
         )
@@ -217,7 +262,6 @@ function SidebarNav({
   onNavigate?: () => void;
   onToggleCollapse?: () => void;
 }) {
-  const location = useLocation();
   const navigate = useNavigate();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     try {
@@ -273,12 +317,10 @@ function SidebarNav({
         <div className="border-b border-sidebar-border px-3 py-2.5">
           <button
             type="button"
-            onClick={onNavigate ? onNavigate : () => {}}
-            className="flex w-full items-center gap-2 rounded border border-sidebar-border bg-black/20 px-2.5 py-1.5 text-left text-[11px] text-sidebar-foreground/50 hover:border-sidebar-foreground/20 hover:text-sidebar-foreground/80"
-            onClickCapture={(event) => {
-              event.preventDefault();
+            onClick={() => {
               window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
             }}
+            className="flex w-full items-center gap-2 rounded border border-sidebar-border bg-black/20 px-2.5 py-1.5 text-left text-[11px] text-sidebar-foreground/50 hover:border-sidebar-foreground/20 hover:text-sidebar-foreground/80"
           >
             <Search className="size-3.5" />
             <span>Search everything</span>
@@ -388,7 +430,9 @@ function CommandPalette({
           </CommandGroup>
         )}
         <CommandGroup heading="Actions">
-          {QUICK_ACTIONS.map((action) => {
+          {QUICK_ACTIONS.filter((action) =>
+            Boolean(access?.[action.module]?.read) && (!action.write || Boolean(access?.[action.module]?.write)),
+          ).map((action) => {
             const Icon = action.icon;
             return (
               <CommandItem key={action.label} value={action.label} onSelect={() => go(action.to)}>
@@ -481,11 +525,13 @@ function NotificationCentre({ open, onOpenChange }: { open: boolean; onOpenChang
 function Topbar({
   onOpenNav,
   onOpenPalette,
+  onOpenProfile,
   dark,
   setDark,
 }: {
   onOpenNav: () => void;
   onOpenPalette: () => void;
+  onOpenProfile: () => void;
   dark: boolean;
   setDark: (value: boolean) => void;
 }) {
@@ -543,7 +589,7 @@ function Topbar({
         <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={onOpenPalette} aria-label="Search">
           <Search className="size-4" />
         </Button>
-        {me?.demoMode && (
+        {me?.demoMode && access?.modules.admin.read && (
           <button
             type="button"
             onClick={() => navigate("/admin?tab=demo")}
@@ -585,15 +631,27 @@ function Topbar({
               )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => navigate("/admin?tab=settings")}>
-              <Settings2 className="size-3.5" /> Workspace settings
+            <DropdownMenuItem onClick={onOpenProfile}>
+              <Users className="size-3.5" /> My profile
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate("/admin?tab=users")}>
-              <ShieldAlert className="size-3.5" /> Roles & permissions
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate("/admin?tab=demo")}>
-              <Sparkles className="size-3.5" /> Workspace data
-            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {access?.modules.admin.read ? (
+              <>
+                <DropdownMenuItem onClick={() => navigate("/admin?tab=settings")}>
+                  <Settings2 className="size-3.5" /> Workspace settings
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate("/admin?tab=users")}>
+                  <ShieldAlert className="size-3.5" /> Roles & permissions
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate("/admin?tab=demo")}>
+                  <Sparkles className="size-3.5" /> Workspace data
+                </DropdownMenuItem>
+              </>
+            ) : access?.canApprove ? (
+              <DropdownMenuItem onClick={() => navigate("/admin?tab=approvals")}>
+                <CheckCircle2 className="size-3.5" /> Approval queue
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={async () => {
@@ -615,12 +673,18 @@ export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
   const access = useQuery(api.admin.myAccess);
   const me = useQuery(api.overview.me);
+  const profile = useQuery(api.admin.myProfile);
+  const updateProfile = useMutation(api.admin.updateProfile);
   const { dark, setDark } = useTheme();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("gatheros:nav-collapsed") === "1");
   const [mobileNav, setMobileNav] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileForm, setProfileForm] = useState({ name: "", title: "", department: "", phone: "" });
   const initialized = useRef(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (initialized.current) return;
@@ -633,6 +697,16 @@ export function AppShell() {
   useEffect(() => {
     localStorage.setItem("gatheros:nav-collapsed", collapsed ? "1" : "0");
   }, [collapsed]);
+
+  const openProfile = () => {
+    setProfileForm({
+      name: profile?.name ?? access?.name ?? "",
+      title: profile?.title ?? "",
+      department: profile?.department ?? "",
+      phone: profile?.phone ?? "",
+    });
+    setProfileOpen(true);
+  };
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -649,7 +723,28 @@ export function AppShell() {
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
-  const accessMap = access?.modules as Record<string, { read: boolean; write: boolean }> | undefined;
+  const accessMap: Record<string, { read: boolean; write: boolean }> | undefined = access
+    ? {
+        ...(access.modules as Record<string, { read: boolean; write: boolean }>),
+        approvals: { read: Boolean(access.canApprove), write: Boolean(access.canApprove) },
+      }
+    : undefined;
+  const routeRoot = location.pathname.split("/").filter(Boolean)[0] ?? "dashboard";
+  const requiredModule = MODULE_BY_PATH[routeRoot];
+  const adminApprovalsOnly = Boolean(
+    access &&
+    routeRoot === "admin" &&
+    !access.modules.admin.read &&
+    access.canApprove,
+  );
+  const deniedModule =
+    access && requiredModule && !accessMap?.[requiredModule]?.read && !adminApprovalsOnly
+      ? requiredModule
+      : null;
+  const deniedLabel = deniedModule
+    ? ALL_NAV.find((item) => item.module === deniedModule)?.label ?? titleCase(deniedModule)
+    : null;
+  const firstAllowed = ALL_NAV.find((item) => accessMap?.[item.module]?.read);
 
   return (
     <div className="min-h-screen bg-background">
@@ -679,6 +774,7 @@ export function AppShell() {
         <Topbar
           onOpenNav={() => setMobileNav(true)}
           onOpenPalette={() => setPaletteOpen(true)}
+          onOpenProfile={openProfile}
           dark={dark}
           setDark={setDark}
         />
@@ -693,7 +789,30 @@ export function AppShell() {
         )}
         <main className="flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-7">
           <div className="mx-auto w-full max-w-[1500px]">
-            <Outlet />
+            {!access ? (
+              <div className="flex min-h-[50vh] items-center justify-center">
+                <p className="animate-pulse text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+                  Checking your access…
+                </p>
+              </div>
+            ) : deniedModule ? (
+              <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center text-center">
+                <span className="flex size-11 items-center justify-center rounded-full border border-border bg-card">
+                  <ShieldAlert className="size-5 text-[#76528F]" />
+                </span>
+                <p className="mt-4 font-display text-xl font-semibold">Access restricted</p>
+                <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
+                  Your role ({access.label}) does not include the {deniedLabel} module. Ask an administrator if you need access, or continue to a module available to you.
+                </p>
+                {firstAllowed && (
+                  <Button className="mt-5" size="sm" onClick={() => navigate(firstAllowed.to)}>
+                    Go to {firstAllowed.label}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <Outlet />
+            )}
           </div>
         </main>
         <footer className="no-print border-t border-border px-4 py-3 text-[10px] text-muted-foreground md:px-6">
@@ -706,6 +825,68 @@ export function AppShell() {
           </div>
         </footer>
       </div>
+
+      <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display">My profile</DialogTitle>
+            <DialogDescription>
+              Your name appears on approvals, audit entries and activity. Email is tied to your sign-in account and cannot be changed here.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!profileForm.name.trim()) return;
+              setProfileSaving(true);
+              try {
+                await updateProfile({
+                  name: profileForm.name,
+                  title: profileForm.title || undefined,
+                  department: profileForm.department || undefined,
+                  phone: profileForm.phone || undefined,
+                });
+                toast.success("Profile updated");
+                setProfileOpen(false);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Could not update your profile");
+              } finally {
+                setProfileSaving(false);
+              }
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label className="text-xs">Full name</Label>
+              <Input value={profileForm.name} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Email</Label>
+              <Input value={profile?.email ?? ""} readOnly disabled className="h-9 text-sm" />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Job title</Label>
+                <Input value={profileForm.title} onChange={(event) => setProfileForm({ ...profileForm, title: event.target.value })} className="h-9 text-sm" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Department</Label>
+                <Input value={profileForm.department} onChange={(event) => setProfileForm({ ...profileForm, department: event.target.value })} className="h-9 text-sm" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Phone</Label>
+              <Input value={profileForm.phone} onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })} className="h-9 text-sm" />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setProfileOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={profileSaving || !profileForm.name.trim()}>
+                {profileSaving ? "Saving…" : "Save profile"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} access={accessMap} />
     </div>

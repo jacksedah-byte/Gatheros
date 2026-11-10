@@ -27,7 +27,9 @@ export default function Events() {
   const properties = useQuery(api.records.list, { entity: "eventProperties" });
   const lookups = useQuery(api.overview.lookups);
   const directory = useQuery(api.admin.directory);
+  const access = useQuery(api.admin.myAccess);
   const create = useMutation(api.records.create);
+  const canWrite = Boolean(access?.modules.events.write);
 
   useEffect(() => {
     if (searchParams.get("new") === "1") setCreateOpen(true);
@@ -79,9 +81,11 @@ export default function Events() {
         title="Event operations"
         description="Every event has a lifecycle, a planning workspace, a programme, a versioned run of show and a live command centre. Production records are linked to the same project, finance and supplier data used elsewhere."
         actions={
-          <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" /> New event
-          </Button>
+          canWrite ? (
+            <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" /> New event
+            </Button>
+          ) : <StatusPill value="restricted" label="Read-only access" />
         }
       />
 
@@ -163,7 +167,7 @@ export default function Events() {
         ]}
       />
 
-      <FormDialog
+      {canWrite && <FormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Create event"
@@ -176,7 +180,7 @@ export default function Events() {
           toast.success("Event created");
           navigate(`/events/${id}`);
         }}
-      />
+      />}
     </div>
   );
 }

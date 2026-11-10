@@ -82,8 +82,24 @@ export default function Dashboard() {
   }
 
   const m = data.metrics as Record<string, number | null>;
-  const finance = data.permissions.finance;
-  const bd = data.permissions.bd;
+  const permissions = data.permissions as {
+    finance: boolean;
+    bd: boolean;
+    projects: boolean;
+    events: boolean;
+    sponsors: boolean;
+    suppliers: boolean;
+    guests: boolean;
+    crm: boolean;
+    contracts: boolean;
+    properties: boolean;
+    risk: boolean;
+  };
+  const finance = permissions.finance;
+  const bd = permissions.bd;
+  const projects = permissions.projects;
+  const events = permissions.events;
+  const sponsors = permissions.sponsors;
   const revenueSeries = data.revenueSeries as { month: string; revenue: number; expenditure: number }[];
   const ageing = data.ageing as { bucket: string; amount: number }[];
   const pipeline = data.pipeline as { stage: string; count: number; value: number }[];
@@ -154,18 +170,22 @@ export default function Dashboard() {
 
       {show("metrics") && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricTile
-            label="Active projects"
-            value={num(m.activeProjects)}
-            detail={`${num(m.completedProjects)} completed · ${num(data.statusDistribution.reduce((s, v) => s + v.count, 0))} total`}
-            icon={<LayoutGrid className="size-4" />}
-          />
-          <MetricTile
-            label="Upcoming events"
-            value={num(m.upcomingEvents)}
-            detail={`${num(m.registrationsCheckedIn)} of ${num(m.registrationsTotal)} recorded guests checked in`}
-            icon={<CalendarDays className="size-4" />}
-          />
+          {projects && (
+            <MetricTile
+              label="Active projects"
+              value={num(m.activeProjects)}
+              detail={`${num(m.completedProjects)} completed · ${num(data.statusDistribution.reduce((s, v) => s + v.count, 0))} total`}
+              icon={<LayoutGrid className="size-4" />}
+            />
+          )}
+          {events && (
+            <MetricTile
+              label="Upcoming events"
+              value={num(m.upcomingEvents)}
+              detail={`${num(m.registrationsCheckedIn)} of ${num(m.registrationsTotal)} recorded guests checked in`}
+              icon={<CalendarDays className="size-4" />}
+            />
+          )}
           {bd && (
             <MetricTile
               label="Weighted pipeline"
@@ -183,7 +203,7 @@ export default function Dashboard() {
               tone={(m.overdueReceivables ?? 0) > 0 ? "warning" : "neutral"}
               icon={<CircleDollarSign className="size-4" />}
             />
-          ) : (
+          ) : projects ? (
             <MetricTile
               label="Overdue tasks"
               value={num(m.overdueTasks)}
@@ -191,7 +211,7 @@ export default function Dashboard() {
               tone={(m.overdueTasks ?? 0) > 0 ? "danger" : "positive"}
               icon={<Clock className="size-4" />}
             />
-          )}
+          ) : null}
           {finance && (
             <MetricTile
               label="Net recorded cash movement"
@@ -200,26 +220,32 @@ export default function Dashboard() {
               tone={(m.netCashMovement ?? 0) < 0 ? "danger" : "positive"}
             />
           )}
-          <MetricTile
-            label="Overdue tasks"
-            value={num(m.overdueTasks)}
-            detail={`${num(m.majorRisks)} high-score risks open`}
-            tone={(m.overdueTasks ?? 0) > 0 ? "danger" : "positive"}
-            icon={<Clock className="size-4" />}
-          />
-          <MetricTile
-            label="Approvals pending"
-            value={finance ? num(m.pendingApprovals) : "—"}
-            detail={finance ? "Approval queue requires a decision" : "Not visible to your role"}
-            tone={(m.pendingApprovals ?? 0) > 0 ? "warning" : "neutral"}
-            icon={<AlertTriangle className="size-4" />}
-          />
-          <MetricTile
-            label="Sponsorship secured"
-            value={finance ? KES(m.sponsorshipRevenue, true) : "—"}
-            detail={finance ? `${KES(m.sponsorshipCashReceived, true)} recorded as received (cash only)` : `${num(m.activeSponsors)} active sponsors`}
-            tone="accent"
-          />
+          {projects && (
+            <MetricTile
+              label="Overdue tasks"
+              value={num(m.overdueTasks)}
+              detail={`${num(m.majorRisks)} high-score risks open`}
+              tone={(m.overdueTasks ?? 0) > 0 ? "danger" : "positive"}
+              icon={<Clock className="size-4" />}
+            />
+          )}
+          {finance && (
+            <MetricTile
+              label="Approvals pending"
+              value={num(m.pendingApprovals)}
+              detail="Approval queue requires a decision"
+              tone={(m.pendingApprovals ?? 0) > 0 ? "warning" : "neutral"}
+              icon={<AlertTriangle className="size-4" />}
+            />
+          )}
+          {sponsors && (
+            <MetricTile
+              label="Sponsorship secured"
+              value={finance ? KES(m.sponsorshipRevenue, true) : "—"}
+              detail={finance ? `${KES(m.sponsorshipCashReceived, true)} recorded as received (cash only)` : `${num(m.activeSponsors)} active sponsors`}
+              tone="accent"
+            />
+          )}
         </div>
       )}
 
@@ -293,7 +319,7 @@ export default function Dashboard() {
           </Panel>
         )}
 
-        {show("events") && (
+        {show("events") && events && (
           <Panel
             className="lg:col-span-7"
             title="Upcoming delivery"
@@ -326,7 +352,7 @@ export default function Dashboard() {
           </Panel>
         )}
 
-        {show("tasks") && (
+        {show("tasks") && projects && (
           <Panel
             className="lg:col-span-5"
             title="Work requiring attention"
@@ -443,12 +469,13 @@ export default function Dashboard() {
           </Panel>
         )}
 
-        {show("production") && (
+        {show("production") && (projects || events) && (
           <Panel
             className="lg:col-span-4"
             title="Project & production mix"
             description="Live record distribution."
           >
+            {projects && (
             <div className="flex items-center gap-3">
               <div className="h-[130px] w-[130px] shrink-0">
                 <ResponsiveContainer width="100%" height="100%">
@@ -472,7 +499,9 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
-            <div className="mt-4 border-t border-border pt-3">
+            )}
+            {events && (
+            <div className={cn("border-t border-border pt-3", projects && "mt-4")}>
               <p className="label-eyebrow mb-2 text-muted-foreground">Event lifecycle</p>
               <div className="flex flex-wrap gap-1.5">
                 {production.map((entry) => (
@@ -482,17 +511,18 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
+            )}
           </Panel>
         )}
       </div>
 
       <SummaryStrip
         items={[
-          { label: "Active sponsors", value: num(m.activeSponsors) },
-          { label: "Suppliers on record", value: num(m.supplierCount) },
-          { label: "Open opportunities", value: bd ? num(m.openOpportunities) : "—" },
-          { label: "Projects completed", value: num(m.completedProjects) },
-          { label: "Pending commitments", value: num(m.pendingPartnerships), tone: "warning" },
+          ...(sponsors ? [{ label: "Active sponsors", value: num(m.activeSponsors) }] : []),
+          ...(permissions.suppliers ? [{ label: "Suppliers on record", value: num(m.supplierCount) }] : []),
+          ...(bd ? [{ label: "Open opportunities", value: num(m.openOpportunities) }] : []),
+          ...(projects ? [{ label: "Projects completed", value: num(m.completedProjects) }] : []),
+          ...(sponsors || finance ? [{ label: "Pending commitments", value: num(m.pendingPartnerships), tone: "warning" as const }] : []),
         ]}
       />
     </div>
