@@ -86,7 +86,7 @@ export default function Calendar() {
       <PageHeader
         eyebrow="Module 22 · Calendar & Scheduling"
         title="Operating calendar"
-        description="A unified view of events, project deadlines, milestones, meetings, invoice due dates, contract expiries, compliance obligations and licence renewals. Each item links to its source record."
+        description="Events, project deadlines, milestones, invoice dates, contract expiries and licence renewals in one schedule. Every item opens its source record."
         actions={
           <div className="flex items-center gap-1">
             {canWrite && (
@@ -108,7 +108,7 @@ export default function Calendar() {
           description={`${monthItems.length} scheduled items this month`}
           bodyClassName="p-0"
         >
-          <div className="grid grid-cols-7 border-b border-border bg-muted/30 text-center text-[9px] uppercase tracking-wide text-muted-foreground">
+          <div className="grid grid-cols-7 border-b border-border bg-muted/30 text-center text-[11px] uppercase tracking-wide text-muted-foreground">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <div key={day} className="py-1.5">{day}</div>)}
           </div>
           <div className="grid grid-cols-7">
@@ -128,16 +128,16 @@ export default function Calendar() {
                     isSelected && "bg-[#1F5F8B]/6 ring-1 ring-inset ring-[#1F5F8B]/40",
                   )}
                 >
-                  <span className={cn("inline-flex size-5 items-center justify-center text-[10px] tabular-nums", isToday && "rounded-full bg-[#145C46] font-semibold text-white dark:bg-[#2F7D5F] dark:text-[#082018]")}>
+                  <span className={cn("inline-flex size-5 items-center justify-center text-[11.5px] tabular-nums", isToday && "rounded-full bg-[#145C46] font-semibold text-white dark:bg-[#2F7D5F] dark:text-[#082018]")}>
                     {new Date(day).getDate()}
                   </span>
                   <div className="mt-0.5 space-y-0.5">
                     {dayItems.slice(0, 2).map((item) => (
-                      <span key={`${item.type}-${item.id}`} className={cn("block truncate rounded px-1 py-0.5 text-[8px] leading-3", TYPE_STYLES[item.type] ?? "bg-muted text-foreground")}>
+                      <span key={`${item.type}-${item.id}`} className={cn("block truncate rounded px-1 py-0.5 text-[11.5px] leading-3", TYPE_STYLES[item.type] ?? "bg-muted text-foreground")}>
                         {item.title}
                       </span>
                     ))}
-                    {dayItems.length > 2 && <span className="block px-1 text-[8px] text-muted-foreground">+{dayItems.length - 2} more</span>}
+                    {dayItems.length > 2 && <span className="block px-1 text-[11.5px] text-muted-foreground">+{dayItems.length - 2} more</span>}
                   </div>
                 </button>
               );
@@ -154,31 +154,31 @@ export default function Calendar() {
                     <span className={cn("mt-1 size-2 shrink-0 rounded-full", (TYPE_STYLES[item.type] ?? "bg-muted").split(" ")[0])} />
                     <div className="min-w-0">
                       <p className="truncate text-[11px] font-medium">{item.title}</p>
-                      <p className="text-[9px] text-muted-foreground">{item.type}{item.meta ? ` · ${item.meta}` : ""}</p>
+                      <p className="text-[11px] text-muted-foreground">{item.type}{item.meta ? ` · ${item.meta}` : ""}</p>
                     </div>
                     <ExternalLink className="ml-auto mt-0.5 size-3 shrink-0 text-muted-foreground" />
                   </div>
                 </Link>
               ))}
-              {selectedItems.length === 0 && <p className="px-3 py-8 text-center text-[10px] text-muted-foreground">Select another day, or create a task, event or meeting from its module.</p>}
+              {selectedItems.length === 0 && <p className="px-3 py-8 text-center text-[11.5px] text-muted-foreground">Select another day, or create a task, event or meeting from its module.</p>}
             </div>
           </Panel>
 
           <Panel title="This month" description="Items by source." bodyClassName="p-0">
             <div className="divide-y divide-border">
               {Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([type, count]) => (
-                <div key={type} className="flex items-center gap-2 px-3 py-1.5 text-[10px]">
+                <div key={type} className="flex items-center gap-2 px-3 py-1.5 text-[11.5px]">
                   <span className={cn("size-2 rounded-full", (TYPE_STYLES[type] ?? "bg-muted").split(" ")[0])} />
                   <span className="flex-1">{type}</span>
                   <span className="tabular-nums text-muted-foreground">{count}</span>
                 </div>
               ))}
-              {Object.keys(typeCounts).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No scheduled items.</p>}
+              {Object.keys(typeCounts).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No scheduled items.</p>}
             </div>
           </Panel>
 
           <Panel title="Calendar sources">
-            <p className="flex items-start gap-2 text-[10px] leading-4 text-muted-foreground">
+            <p className="flex items-start gap-2 text-[11.5px] leading-4 text-muted-foreground">
               <CalendarDays className="mt-0.5 size-3.5 shrink-0" />
               The calendar reads live from events, tasks, milestones, meetings, invoices, contracts, compliance items and property licences. Items your role cannot read are excluded server-side.
             </p>

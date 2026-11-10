@@ -67,7 +67,7 @@ export default function Guests() {
       <PageHeader
         eyebrow="Module 12 · Guests, Registration & Ticketing"
         title="Guest operations"
-        description="Registration, ticketing, approval and check-in in one record. Payment status is only set to paid when verified — submitting a form never marks a payment as received."
+        description="Registration, tickets, approvals and check-in on one record. Payment status changes only when someone records the payment."
         actions={
           canWrite ? (
             <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
@@ -83,7 +83,7 @@ export default function Guests() {
           <option value="">All events</option>
           {eventOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-        {eventId && <span className="text-[10px] text-muted-foreground">Showing registration for {eventName(eventId)}</span>}
+        {eventId && <span className="text-[11.5px] text-muted-foreground">Showing registration for {eventName(eventId)}</span>}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -107,9 +107,9 @@ export default function Guests() {
               csvName="gatheros-registrations"
               emptyTitle="No registrations"
               emptyDescription="Register a guest manually, or connect a public registration form that writes to this register."
-              toolbar={<span className="text-[10px] text-muted-foreground">QR generation: each registration reference can be encoded by the check-in client.</span>}
+              toolbar={<span className="text-[11.5px] text-muted-foreground">QR generation: each registration reference can be encoded by the check-in client.</span>}
               columns={[
-                { key: "guestName", header: "Guest", render: (row) => (<div><p className="font-medium">{row.guestName as string}</p><p className="text-[10px] text-muted-foreground">{row.organisation as string ?? "—"}</p></div>) },
+                { key: "guestName", header: "Guest", render: (row) => (<div><p className="font-medium">{row.guestName as string}</p><p className="text-[11.5px] text-muted-foreground">{row.organisation as string ?? "—"}</p></div>) },
                 { key: "eventId", header: "Event", hideOnMobile: true, render: (row) => eventName(row.eventId) },
                 { key: "ticketCategory", header: "Ticket", render: (row) => titleCase(row.ticketCategory as string) },
                 { key: "paymentStatus", header: "Payment", render: (row) => <StatusPill value={row.paymentStatus as string} /> },
@@ -119,12 +119,12 @@ export default function Guests() {
                   header: "Check-in",
                   render: (row) =>
                     row.checkInAt ? (
-                      <span className="flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-3" /> {dateTime(row.checkInAt as number)}</span>
+                      <span className="flex items-center gap-1 text-[11.5px] text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-3" /> {dateTime(row.checkInAt as number)}</span>
                     ) : canWrite && ["registered", "approved"].includes(String(row.status)) ? (
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-6 text-[10px]"
+                        className="h-6 text-[11.5px]"
                         onClick={async (event) => {
                           event.stopPropagation();
                           try {
@@ -138,14 +138,14 @@ export default function Guests() {
                         Check in
                       </Button>
                     ) : (
-                      <span className="text-[10px] text-muted-foreground">Not checked in</span>
+                      <span className="text-[11.5px] text-muted-foreground">Not checked in</span>
                     ),
                 },
               ]}
             />
           </div>
           <Panel className="mt-3" title="Check-in controls">
-            <div className="grid gap-2 text-[10px] leading-4 text-muted-foreground sm:grid-cols-2">
+            <div className="grid gap-2 text-[11.5px] leading-4 text-muted-foreground sm:grid-cols-2">
               <p>Duplicate check-ins are blocked on the server using the recorded check-in timestamp.</p>
               <p>Guests with pending payment cannot be checked in until a confirmed payment is recorded.</p>
               <p>Manual check-in remains available if QR scanning is unavailable at the venue.</p>

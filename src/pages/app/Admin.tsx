@@ -10,7 +10,7 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import { dateTime, KES, num, titleCase } from "@/lib/format";
 import { ROLES } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
-import { AlertOctagon, ArrowUpRight, Bot, Building2, CheckCircle2, Database, Play, RefreshCcw, RotateCcw, Settings2, ShieldCheck, Upload, Users } from "lucide-react";
+import { ArrowUpRight, Bot, Building2, CheckCircle2, Database, Play, RotateCcw, Settings2, ShieldCheck, Upload, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -23,14 +23,13 @@ const APPROVAL_MODULE: Record<string, string> = {
   contracts: "contracts",
 };
 
-const ADMIN_TABS = ["approvals", "users", "audit", "automations", "settings", "demo"] as const;
+const ADMIN_TABS = ["approvals", "users", "audit", "automations", "settings"] as const;
 
 export default function Admin() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab") ?? "approvals";
   const activeTab = (ADMIN_TABS as readonly string[]).includes(requestedTab) ? requestedTab : "approvals";
   const access = useQuery(api.admin.myAccess);
-  const me = useQuery(api.overview.me);
   const approvals = useQuery(api.admin.approvals);
   const directory = useQuery(api.admin.directory);
   const users = useQuery(api.admin.users, access?.admin ? {} : "skip");
@@ -44,8 +43,6 @@ export default function Admin() {
   const setRole = useMutation(api.admin.setUserRole);
   const toggleAutomation = useMutation(api.admin.toggleAutomation);
   const runAutomations = useMutation(api.workflows.runAutomations);
-  const resetDemo = useMutation(api.admin.resetDemo);
-  const clearDemo = useMutation(api.admin.clearDemo);
   const updateSetting = useMutation(api.admin.updateSetting);
   const updateBranding = useMutation(api.admin.updateBranding);
   const generateBrandUploadUrl = useMutation(api.admin.generateBrandUploadUrl);
@@ -55,7 +52,6 @@ export default function Admin() {
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [decisionReason, setDecisionReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [demoAction, setDemoAction] = useState<"reset" | "clear" | null>(null);
   const [brandBusy, setBrandBusy] = useState<"logo" | "favicon" | "icon" | null>(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const brandFormRef = useRef<HTMLFormElement>(null);
@@ -185,8 +181,8 @@ export default function Admin() {
   if (!access.modules.admin.read && !access.canApprove) {
     return (
       <div className="space-y-5">
-        <PageHeader eyebrow="Administration" title="Administration" description="Administrative access is restricted." />
-        <EmptyState title="Administrator access required" description="Your role does not have access to workspace administration or the approvals queue. Ask a super administrator if you need access." />
+        <PageHeader title="Administration" description="Administrative access is restricted to authorised roles." />
+        <EmptyState title="Administrator access required" description="Your role cannot open workspace administration or the approvals queue. Ask a super administrator if you need access." />
       </div>
     );
   }
@@ -194,12 +190,11 @@ export default function Admin() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={approvalsOnly ? "Approvals" : "Workspace administration"}
         title={approvalsOnly ? "Approval queue" : "Governance & administration"}
         description={
           approvalsOnly
             ? "Review expenses, purchase orders, proposals and contracts you are authorised to decide. Decisions are attributed and recorded in the audit trail; you cannot approve your own request."
-            : "Approvals, access, audit trail, automations and workspace configuration. Administrative actions are themselves audited. Demonstration data is isolated and can be cleared to start a live workspace."
+            : "Approvals, access, audit history, automations and company settings. Every administrative action is recorded against your account."
         }
         actions={<StatusPill value={access.admin ? "active" : "restricted"} label={access.admin ? "Super administrator" : titleCase(access.label)} />}
       />
@@ -228,7 +223,6 @@ export default function Admin() {
           {!approvalsOnly && <TabsTrigger value="audit" className="text-xs">Audit trail</TabsTrigger>}
           {!approvalsOnly && <TabsTrigger value="automations" className="text-xs">Automations</TabsTrigger>}
           {!approvalsOnly && <TabsTrigger value="settings" className="text-xs">Settings</TabsTrigger>}
-          {!approvalsOnly && <TabsTrigger value="demo" className="text-xs">Demonstration data</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="approvals" className="mt-3 space-y-3">
@@ -242,7 +236,7 @@ export default function Admin() {
               emptyTitle="No approval requests"
               emptyDescription="Expenses, purchase orders, invoices, proposals and contracts submitted for approval appear here."
               columns={[
-                { key: "title", header: "Request", render: (row) => <div><p className="font-medium">{row.title as string}</p><p className="text-[10px] text-muted-foreground">{titleCase(row.recordType as string)}</p></div> },
+                { key: "title", header: "Request", render: (row) => <div><p className="font-medium">{row.title as string}</p><p className="text-[11.5px] text-muted-foreground">{titleCase(row.recordType as string)}</p></div> },
                 { key: "requesterName", header: "Requested by", hideOnMobile: true },
                 { key: "amount", header: "Amount", align: "right", render: (row) => row.amount ? KES(Number(row.amount)) : "—" },
                 { key: "createdAt", header: "Raised", hideOnMobile: true, render: (row) => dateTime(row.createdAt as number) },
@@ -253,13 +247,13 @@ export default function Admin() {
                   render: (row) =>
                     row.status === "pending" && canDecide(String(row.recordType)) ? (
                       <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
-                        <Button size="sm" className="h-6 bg-emerald-700 text-[10px] text-white hover:bg-emerald-800" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("approved"); setDecisionReason(""); }}>Approve</Button>
-                        <Button size="sm" variant="outline" className="h-6 text-[10px] text-red-700" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("rejected"); setDecisionReason(""); }}>Reject</Button>
+                        <Button size="sm" className="h-6 bg-emerald-700 text-[11.5px] text-white hover:bg-emerald-800" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("approved"); setDecisionReason(""); }}>Approve</Button>
+                        <Button size="sm" variant="outline" className="h-6 text-[11.5px] text-red-700" onClick={() => { setSelectedApproval(row as Doc<"approvals">); setDecision("rejected"); setDecisionReason(""); }}>Reject</Button>
                       </div>
                     ) : row.status === "pending" ? (
-                      <span className="text-[10px] text-muted-foreground">Your role cannot decide this</span>
+                      <span className="text-[11.5px] text-muted-foreground">Your role cannot decide this</span>
                     ) : (
-                      <span className="text-[10px] text-muted-foreground">{row.decidedAt ? dateTime(row.decidedAt as number) : "—"}</span>
+                      <span className="text-[11.5px] text-muted-foreground">{row.decidedAt ? dateTime(row.decidedAt as number) : "—"}</span>
                     ),
                 },
               ]}
@@ -284,7 +278,7 @@ export default function Admin() {
                 emptyTitle="No users"
                 emptyDescription="Users appear after they sign in to the workspace."
                 columns={[
-                  { key: "name", header: "User", render: (row) => <div><p className="font-medium">{row.name as string}</p><p className="text-[10px] text-muted-foreground">{row.email as string ?? "No email"}</p></div> },
+                  { key: "name", header: "User", render: (row) => <div><p className="font-medium">{row.name as string}</p><p className="text-[11.5px] text-muted-foreground">{row.email as string ?? "No email"}</p></div> },
                   {
                     key: "role",
                     header: "Role",
@@ -313,13 +307,13 @@ export default function Admin() {
                     render: (row) =>
                       row.departmentName ? (
                         <div>
-                          <p className="text-[10px] font-medium">{row.departmentName as string}</p>
-                          <p className="text-[8px] uppercase tracking-wide text-muted-foreground">
+                          <p className="text-[11.5px] font-medium">{row.departmentName as string}</p>
+                          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                             {titleCase(row.departmentRole as string)}
                           </p>
                         </div>
                       ) : (
-                        <span className="text-[9px] text-muted-foreground">Unassigned</span>
+                        <span className="text-[10.5px] text-muted-foreground">Unassigned</span>
                       ),
                   },
                   { key: "lastSeenAt", header: "Last seen", hideOnMobile: true, render: (row) => row.lastSeenAt ? dateTime(row.lastSeenAt as number) : "Not yet" },
@@ -332,11 +326,11 @@ export default function Admin() {
                 {(directory ?? []).map((person) => (
                   <div key={person._id} className="flex items-center justify-between py-2 text-xs">
                     <span>{person.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{person.email}</span>
+                    <span className="text-[11.5px] text-muted-foreground">{person.email}</span>
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-[10px] text-muted-foreground">Role assignment requires super-administrator access.</p>
+              <p className="mt-2 text-[11.5px] text-muted-foreground">Role assignment requires super-administrator access.</p>
             </Panel>
           )}
           <Panel
@@ -345,7 +339,7 @@ export default function Admin() {
             actions={
               <Link
                 to="/cms?tab=departments"
-                className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#155F8D] transition-colors hover:text-[#0B6B4F] dark:text-[#8CCFF2]"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#155F8D] transition-colors hover:text-[#0B6B4F] dark:text-[#8CCFF2]"
               >
                 Manage departments &amp; systems <ArrowUpRight className="size-3" />
               </Link>
@@ -353,7 +347,7 @@ export default function Admin() {
           >
             <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
               {ROLES.map((role) => (
-                <div key={role.value} className="flex items-center justify-between border border-border px-2 py-1.5 text-[10px]">
+                <div key={role.value} className="flex items-center justify-between border border-border px-2 py-1.5 text-[11.5px]">
                   <span>{role.label}</span>
                   <span className="text-muted-foreground">{num((users ?? []).filter((u) => u.role === role.value).length)}</span>
                 </div>
@@ -371,7 +365,7 @@ export default function Admin() {
               emptyTitle="No audit entries"
               emptyDescription="Audit entries are written as records are created, changed, approved or archived."
               columns={[
-                { key: "createdAt", header: "Timestamp", render: (row) => <span className="text-[10px] tabular-nums">{dateTime(row.createdAt as number)}</span> },
+                { key: "createdAt", header: "Timestamp", render: (row) => <span className="text-[11.5px] tabular-nums">{dateTime(row.createdAt as number)}</span> },
                 { key: "action", header: "Action", render: (row) => <StatusPill value={row.action as string} /> },
                 { key: "entity", header: "Entity" },
                 { key: "summary", header: "Summary" },
@@ -379,7 +373,7 @@ export default function Admin() {
               ]}
             />
           </div>
-          <p className="text-[10px] text-muted-foreground">Audit entries are append-only. Ordinary users cannot edit or delete them; export for external review is available.</p>
+          <p className="text-[11.5px] text-muted-foreground">Audit entries are append-only. Ordinary users cannot edit or delete them; export for external review is available.</p>
         </TabsContent>
 
         <TabsContent value="automations" className="mt-3 space-y-3">
@@ -408,17 +402,17 @@ export default function Admin() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold">{rule.name as string}</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">When {titleCase(rule.trigger as string)} · {rule.condition as string ?? "no additional condition"}</p>
+                    <p className="mt-0.5 text-[11.5px] text-muted-foreground">When {titleCase(rule.trigger as string)} · {rule.condition as string ?? "no additional condition"}</p>
                   </div>
                   <StatusPill value={rule.enabled ? "active" : "paused"} />
                 </div>
-                <p className="mt-1.5 text-[10px] text-muted-foreground">Action: {titleCase(rule.action as string)}{rule.channel ? ` · ${rule.channel}` : ""}</p>
+                <p className="mt-1.5 text-[11.5px] text-muted-foreground">Action: {titleCase(rule.action as string)}{rule.channel ? ` · ${rule.channel}` : ""}</p>
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-[9px] text-muted-foreground">{rule.lastRunAt ? `Last run ${dateTime(rule.lastRunAt as number)}` : "Never run"} · {rule.runCount as number} runs</span>
+                  <span className="text-[10.5px] text-muted-foreground">{rule.lastRunAt ? `Last run ${dateTime(rule.lastRunAt as number)}` : "Never run"} · {rule.runCount as number} runs</span>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 text-[10px]"
+                    className="h-6 text-[11.5px]"
                     disabled={!access.admin}
                     onClick={async () => {
                       try {
@@ -434,25 +428,25 @@ export default function Admin() {
                 </div>
               </div>
             ))}
-            {(automations?.rules ?? []).length === 0 && <p className="text-[10px] text-muted-foreground">No automation rules configured.</p>}
+            {(automations?.rules ?? []).length === 0 && <p className="text-[11.5px] text-muted-foreground">No automation rules configured.</p>}
           </div>
           <Panel title="Recent executions" bodyClassName="p-0">
             <div className="divide-y divide-border">
               {(automations?.executions ?? []).map((execution) => (
-                <div key={execution._id as string} className="flex items-start gap-2 px-3 py-2 text-[10px]">
+                <div key={execution._id as string} className="flex items-start gap-2 px-3 py-2 text-[11.5px]">
                   <StatusPill value={execution.result as string} />
                   <span className="min-w-0 flex-1">{execution.message as string}</span>
                   <span className="text-muted-foreground">{dateTime(execution.createdAt as number)}</span>
                 </div>
               ))}
-              {(automations?.executions ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No automation executions recorded.</p>}
+              {(automations?.executions ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No automation executions recorded.</p>}
             </div>
           </Panel>
         </TabsContent>
 
         <TabsContent value="settings" className="mt-3 space-y-4">
           {!access.admin && (
-            <p className="border border-border bg-muted/30 px-3 py-2 text-[10px] text-muted-foreground">
+            <p className="border border-border bg-muted/30 px-3 py-2 text-[11.5px] text-muted-foreground">
               Workspace settings are read-only for your role. Only a super administrator can change company policy, approval thresholds or stored configuration.
             </p>
           )}
@@ -467,7 +461,7 @@ export default function Admin() {
                 <Button type="submit" size="sm" disabled={settingsSaving || !access.admin}>
                   {settingsSaving ? "Saving…" : "Save brand identity"}
                 </Button>
-                <p className="text-[10px] leading-4 text-muted-foreground">Use an SVG or transparent PNG for the logo. Favicon and app icon work best as square images. Maximum 2 MB each.</p>
+                <p className="text-[11.5px] leading-4 text-muted-foreground">Use an SVG or transparent PNG for the logo. Favicon and app icon work best as square images. Maximum 2 MB each.</p>
               </form>
 
               <div className="grid gap-3 sm:grid-cols-3">
@@ -476,12 +470,12 @@ export default function Admin() {
                     <img src={publicBranding?.logoUrl ?? "/logo.svg"} alt="Current logo" className="max-h-16 max-w-full object-contain" />
                   </div>
                   <p className="mt-2 text-[11px] font-semibold">Logo</p>
-                  <p className="mt-0.5 text-[9px] leading-4 text-muted-foreground">Sidebar, sign-in and public site.</p>
+                  <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">Sidebar, sign-in and public site.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null} onClick={() => logoInput.current?.click()}>
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11.5px]" disabled={!access.admin || brandBusy !== null} onClick={() => logoInput.current?.click()}>
                       <Upload className="size-3" /> {brandBusy === "logo" ? "Uploading…" : "Upload"}
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.logoUrl} onClick={() => void resetBrandAsset("logo")}>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[11.5px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.logoUrl} onClick={() => void resetBrandAsset("logo")}>
                       <RotateCcw className="size-3" /> Default
                     </Button>
                   </div>
@@ -492,12 +486,12 @@ export default function Admin() {
                     <img src={publicBranding?.faviconUrl ?? "/favicon-32.png"} alt="Current favicon" className="size-12 object-contain" />
                   </div>
                   <p className="mt-2 text-[11px] font-semibold">Browser favicon</p>
-                  <p className="mt-0.5 text-[9px] leading-4 text-muted-foreground">Browser tab and bookmarks.</p>
+                  <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">Browser tab and bookmarks.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null} onClick={() => faviconInput.current?.click()}>
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11.5px]" disabled={!access.admin || brandBusy !== null} onClick={() => faviconInput.current?.click()}>
                       <Upload className="size-3" /> {brandBusy === "favicon" ? "Uploading…" : "Upload"}
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.faviconUrl} onClick={() => void resetBrandAsset("favicon")}>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[11.5px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.faviconUrl} onClick={() => void resetBrandAsset("favicon")}>
                       <RotateCcw className="size-3" /> Default
                     </Button>
                   </div>
@@ -508,12 +502,12 @@ export default function Admin() {
                     <img src={publicBranding?.iconUrl ?? "/icon-512.png"} alt="Current app icon" className="size-12 object-contain" />
                   </div>
                   <p className="mt-2 text-[11px] font-semibold">App icon</p>
-                  <p className="mt-0.5 text-[9px] leading-4 text-muted-foreground">Installed app, home screen and print header.</p>
+                  <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">Installed app, home screen and print header.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null} onClick={() => iconInput.current?.click()}>
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11.5px]" disabled={!access.admin || brandBusy !== null} onClick={() => iconInput.current?.click()}>
                       <Upload className="size-3" /> {brandBusy === "icon" ? "Uploading…" : "Upload"}
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[10px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.iconUrl} onClick={() => void resetBrandAsset("icon")}>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[11.5px]" disabled={!access.admin || brandBusy !== null || !publicBranding?.iconUrl} onClick={() => void resetBrandAsset("icon")}>
                       <RotateCcw className="size-3" /> Default
                     </Button>
                   </div>
@@ -548,7 +542,7 @@ export default function Admin() {
                 <div className="space-y-1.5"><Label className="text-xs">Purchase order threshold (KES)</Label><Input name="purchaseOrder" type="number" defaultValue={Number(thresholdSetting?.purchaseOrder ?? 0)} className="h-9 text-sm" /></div>
                 <div className="space-y-1.5"><Label className="text-xs">Invoice approval threshold (KES)</Label><Input name="invoice" type="number" defaultValue={Number(thresholdSetting?.invoice ?? 0)} className="h-9 text-sm" /></div>
                 <Button type="submit" size="sm" disabled={settingsSaving || !access.admin}>Save thresholds</Button>
-                <p className="text-[10px] leading-4 text-muted-foreground">Changing thresholds affects future approval policy. Existing approvals are not retroactively altered.</p>
+                <p className="text-[11.5px] leading-4 text-muted-foreground">Changing thresholds affects future approval policy. Existing approvals are not retroactively altered.</p>
               </form>
             </Panel>
           </div>
@@ -559,50 +553,14 @@ export default function Admin() {
               {(settings ?? []).map((setting) => (
                 <div key={setting._id as string} className="px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-medium">{setting.key as string}</span>
-                    <span className="text-[9px] text-muted-foreground">{dateTime(setting.updatedAt as number)}</span>
+                    <span className="font-mono text-[11.5px] font-medium">{setting.key as string}</span>
+                    <span className="text-[10.5px] text-muted-foreground">{dateTime(setting.updatedAt as number)}</span>
                   </div>
-                  <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-[10px] text-muted-foreground">{JSON.stringify(setting.value, null, 0)}</pre>
+                  <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-[11.5px] text-muted-foreground">{JSON.stringify(setting.value, null, 0)}</pre>
                 </div>
               ))}
             </div>
           </Panel>
-        </TabsContent>
-
-        <TabsContent value="demo" className="mt-3 space-y-4">
-          <Panel className="border-[#2F7D5F]/40 bg-[#2F7D5F]/6" title="Demonstration workspace" description="Separate from live operational data.">
-            <div className="space-y-3 text-[11px] leading-5">
-              <p>
-                This workspace currently contains a clearly labelled demonstration dataset spanning all modules. It exists so the system can be evaluated with realistic relationships. It is not a record of real business transactions.
-              </p>
-              <p className="text-muted-foreground">
-                Resetting deletes all operational records and reseeds the demonstration dataset. Clearing removes everything and places the workspace in live mode — only do this when you are ready to capture real records.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button variant="outline" size="sm" className="gap-1.5" disabled={!access.admin} onClick={() => setDemoAction("reset")}><RefreshCcw className="size-3.5" /> Reset demonstration data</Button>
-                <Button variant="destructive" size="sm" className="gap-1.5" disabled={!access.admin} onClick={() => setDemoAction("clear")}><AlertOctagon className="size-3.5" /> Clear and start live</Button>
-                {!access.admin && <p className="w-full text-[10px] text-muted-foreground">Only a super administrator can reset or clear the workspace dataset.</p>}
-              </div>
-            </div>
-          </Panel>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Panel title="What happens on reset">
-              <ul className="space-y-1.5 text-[11px] leading-5 text-muted-foreground">
-                <li>· All operational records are deleted, including finance, events and documents.</li>
-                <li>· The demonstration dataset is reseeded with today's dates.</li>
-                <li>· Users and their roles are preserved.</li>
-                <li>· The reset itself is written to the audit trail.</li>
-              </ul>
-            </Panel>
-            <Panel title="What happens on clear">
-              <ul className="space-y-1.5 text-[11px] leading-5 text-muted-foreground">
-                <li>· All operational records are deleted permanently.</li>
-                <li>· Company settings and users are preserved.</li>
-                <li>· The workspace moves to live mode and stops reseeding.</li>
-                <li>· This action is irreversible.</li>
-              </ul>
-            </Panel>
-          </div>
         </TabsContent>
       </Tabs>
 
@@ -613,7 +571,6 @@ export default function Admin() {
           ...(!approvalsOnly ? [
             { label: "Enabled automations", value: num(automations?.rules.filter((r) => r.enabled).length) },
             { label: "Users", value: num(access.admin ? users?.length : directory?.length) },
-            { label: "Workspace mode", value: me?.demoMode ? "Demonstration" : "Live" },
           ] : []),
         ]}
       />
@@ -655,43 +612,8 @@ export default function Admin() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(demoAction)} onOpenChange={(open) => !open && setDemoAction(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{demoAction === "clear" ? "Clear the workspace?" : "Reset demonstration data?"}</DialogTitle>
-            <DialogDescription>
-              {demoAction === "clear"
-                ? "This permanently deletes every operational record and moves the workspace into live mode. Users and company settings are kept. It cannot be undone."
-                : "This deletes all current operational records and reseeds the demonstration dataset with refreshed dates. Any records you created will also be removed."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDemoAction(null)}>Cancel</Button>
-            <Button
-              variant="destructive"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  if (demoAction === "clear") await clearDemo();
-                  else await resetDemo();
-                  toast.success(demoAction === "clear" ? "Workspace cleared and set to live mode" : "Demonstration data reset");
-                  setDemoAction(null);
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : "Workspace action failed");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Working…" : demoAction === "clear" ? "Clear permanently" : "Reset data"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><Database className="size-3" /> Configuration is stored in Convex. Environment secrets are managed separately and are never displayed here.</p>
-      <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><Settings2 className="size-3" /> Policies in this workspace are configurable. Statutory tax and filing thresholds must be maintained against current Kenyan requirements.</p>
+      <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground"><Database className="size-3" /> Configuration is stored in Convex. Environment secrets are managed separately and are never displayed here.</p>
+      <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground"><Settings2 className="size-3" /> Policies in this workspace are configurable. Statutory tax and filing thresholds must be maintained against current Kenyan requirements.</p>
     </div>
   );
 }

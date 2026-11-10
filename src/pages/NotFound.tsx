@@ -1,6 +1,6 @@
 import { BrandMark } from "@/components/BrandMark";
 import { useBranding } from "@/hooks/use-branding";
-import { ArrowLeft, ArrowUpRight, Compass } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 
 export default function NotFound() {
@@ -22,12 +22,12 @@ export default function NotFound() {
             <span className="font-display block text-[14px] leading-none font-semibold tracking-[-0.025em]">
               {appName}
             </span>
-            <span className="mt-1.5 block text-[8px] tracking-[0.18em] text-white/38 uppercase">{companyName}</span>
+            <span className="mt-1.5 block text-[10.5px] text-white/55">{companyName}</span>
           </span>
         </Link>
         <Link
           to="/dashboard"
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.055] px-3.5 text-[9px] font-semibold tracking-[0.1em] text-white/65 uppercase transition-colors hover:bg-white/[0.09] hover:text-white"
+          className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 text-[12px] font-medium text-white/75 transition-colors hover:bg-white/[0.1] hover:text-white"
         >
           Workspace <ArrowUpRight className="size-3.5" />
         </Link>
@@ -35,10 +35,6 @@ export default function NotFound() {
 
       <main className="relative flex flex-1 items-center justify-center px-5 py-16">
         <div className="w-full max-w-[760px]">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[9px] font-semibold tracking-[0.16em] text-[#8CE6C3] uppercase">
-            <Compass className="size-3.5" /> Path not found
-          </div>
-
           <p
             aria-hidden
             className="font-display mt-5 bg-gradient-to-b from-white/18 to-white/[0.025] bg-clip-text text-[clamp(6rem,20vw,13rem)] leading-[0.72] font-semibold tracking-[-0.09em] text-transparent select-none"
@@ -50,21 +46,21 @@ export default function NotFound() {
             This record
             <span className="block text-gradient">isn&apos;t here.</span>
           </h1>
-          <p className="mt-5 max-w-[460px] text-[12.5px] leading-6 text-white/45">
-            The page may have moved, or the link may point to a record that has been archived. Return to the workspace
-            overview or head back to the public site.
+          <p className="mt-5 max-w-[500px] text-[14px] leading-7 text-white/70">
+            The page may have moved, or the link may point to a record that has been archived. Go back to the workspace
+            overview or return to the public site.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               to="/dashboard"
-              className="group inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[10px] font-bold tracking-[0.1em] text-[#082219] uppercase transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
+              className="group inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-semibold text-[#082219] transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
             >
               <ArrowLeft className="size-3.5" /> Workspace overview
             </Link>
             <Link
               to="/"
-              className="inline-flex h-11 items-center rounded-xl border border-white/12 bg-white/[0.045] px-5 text-[10px] font-semibold tracking-[0.1em] text-white/65 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex h-11 items-center rounded-xl border border-white/15 bg-white/[0.06] px-5 text-[13px] font-medium text-white/75 transition-all hover:-translate-y-0.5 hover:bg-white/[0.1] hover:text-white"
             >
               Public site
             </Link>
@@ -72,7 +68,7 @@ export default function NotFound() {
         </div>
       </main>
 
-      <footer className="relative border-t border-white/[0.075] px-5 py-4 text-[8.5px] tracking-[0.1em] text-white/25 uppercase md:px-8">
+      <footer className="relative border-t border-white/[0.075] px-5 py-4 text-[10.5px] text-white/45 md:px-8">
         {appName} · Internal operating system · Access controlled
       </footer>
     </div>

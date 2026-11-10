@@ -91,7 +91,7 @@ export default function Sponsors() {
       <PageHeader
         eyebrow="Module 11 · Sponsors & Partnerships"
         title="Sponsorship and partnership value"
-        description="Sponsor acquisition, packages and benefit fulfilment are managed separately from partnerships and MOUs. In-kind commitments are tracked but never counted as cash."
+        description="Sponsor pipeline, packages and benefit delivery. In-kind support is tracked but never counted as cash."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -144,10 +144,10 @@ export default function Sponsors() {
                         <span className="ml-auto tabular-nums">{KES(link.amount as number, true)}</span>
                         <StatusPill value={link.status as string} />
                       </div>
-                      <p className="text-[9px] text-muted-foreground">{link.agreementDate ? `Agreed ${date(link.agreementDate as number)}` : "No agreement date"}</p>
+                      <p className="text-[11px] text-muted-foreground">{link.agreementDate ? `Agreed ${date(link.agreementDate as number)}` : "No agreement date"}</p>
                     </div>
                   ))}
-                  {links.length === 0 && <p className="text-[10px] text-muted-foreground">No commitments recorded.</p>}
+                  {links.length === 0 && <p className="text-[11.5px] text-muted-foreground">No commitments recorded.</p>}
                 </div>
               );
             }}
@@ -173,7 +173,7 @@ export default function Sponsors() {
                 <p className="label-eyebrow mb-2 text-muted-foreground">Benefit fulfilment</p>
                 <div className="grid gap-1 sm:grid-cols-2">
                   {(row.deliverables ?? []).map((deliverable: any, index: number) => (
-                    <div key={`${deliverable.benefit}-${index}`} className="flex items-center justify-between gap-2 border border-border px-2 py-1 text-[10px]">
+                    <div key={`${deliverable.benefit}-${index}`} className="flex items-center justify-between gap-2 border border-border px-2 py-1 text-[11.5px]">
                       <span className="truncate">{deliverable.benefit}</span>
                       <select
                         value={deliverable.status}
@@ -185,7 +185,7 @@ export default function Sponsors() {
                             toast.error(err instanceof Error ? err.message : "Could not update deliverable");
                           }
                         }}
-                        className="h-5 rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
+                        className="h-5 rounded border border-border bg-transparent px-1 text-[11px] disabled:opacity-60"
                         aria-label={`Status for ${deliverable.benefit}`}
                         disabled={!canWrite}
                       >
@@ -193,7 +193,7 @@ export default function Sponsors() {
                       </select>
                     </div>
                   ))}
-                  {(row.deliverables ?? []).length === 0 && <p className="text-[10px] text-muted-foreground">No benefits recorded on this commitment.</p>}
+                  {(row.deliverables ?? []).length === 0 && <p className="text-[11.5px] text-muted-foreground">No benefits recorded on this commitment.</p>}
                 </div>
               </div>
             )}

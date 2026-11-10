@@ -68,7 +68,7 @@ export default function Procurement() {
       <PageHeader
         eyebrow="Module 08 · Procurement"
         title="Procurement & purchasing"
-        description="Purchase requests move through budget check, approval, quotation comparison, purchase order, delivery and supplier evaluation. Purchase orders above threshold enter the approval queue."
+        description="Purchase requests from budget check through quotation, approval, purchase order and delivery. Orders above the set threshold enter the approval queue."
         actions={
           <Button size="sm" className="gap-1.5" onClick={() => setRequestOpen(true)}>
             <Plus className="size-3.5" /> New purchase request
@@ -100,7 +100,7 @@ export default function Procurement() {
             hideCreate={!canWrite}
             filters={[{ field: "status", label: "Status", options: opt(["requested", "budget_check", "approved", "quotes", "quoted", "selected", "rejected"]) }]}
             columns={[
-              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[10px]">{row.ref as string}</span> },
+              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[11.5px]">{row.ref as string}</span> },
               { key: "description", header: "Requirement", render: (row) => <span className="font-medium">{row.description as string}</span> },
               { key: "estimatedCost", header: "Estimate", align: "right", render: (row) => KES(row.estimatedCost as number) },
               { key: "budgetCategory", header: "Category", hideOnMobile: true },
@@ -147,7 +147,7 @@ export default function Procurement() {
             fields={poFields}
             hideCreate={!canWrite}
             columns={[
-              { key: "ref", header: "PO", className: "w-24", render: (row) => <span className="font-mono text-[10px]">{row.ref as string}</span> },
+              { key: "ref", header: "PO", className: "w-24", render: (row) => <span className="font-mono text-[11.5px]">{row.ref as string}</span> },
               { key: "supplierId", header: "Supplier", render: (row) => supplierName(row.supplierId) },
               { key: "total", header: "Value", align: "right", render: (row) => KES(row.total as number) },
               { key: "issueDate", header: "Issued", hideOnMobile: true, render: (row) => date(row.issueDate as number) },
@@ -162,7 +162,7 @@ export default function Procurement() {
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {["Purchase request", "Budget availability check", "Approval", "Supplier quotation request", "Quotation comparison", "Supplier selection", "Purchase order", "Delivery confirmation", "Invoice receipt", "Payment approval", "Supplier evaluation"].map((step, index) => (
                 <div key={step} className="border border-border p-2">
-                  <p className="text-[9px] text-muted-foreground">Step {String(index + 1).padStart(2, "0")}</p>
+                  <p className="text-[11px] text-muted-foreground">Step {String(index + 1).padStart(2, "0")}</p>
                   <p className="text-[11px] font-medium">{step}</p>
                 </div>
               ))}

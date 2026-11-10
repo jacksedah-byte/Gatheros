@@ -279,11 +279,6 @@ export const executive = query({
       .slice(0, 6)
       .map((t) => ({ _id: t._id, title: t.title, dueDate: t.dueDate, priority: t.priority, projectId: t.projectId, eventId: t.eventId, status: t.status }));
 
-    const demoSetting = await ctx.db
-      .query("settings")
-      .withIndex("by_key", (q) => q.eq("key", "demo_seed_version"))
-      .first();
-
     const permissions = {
       finance: financeAllowed,
       bd: bdAllowed,
@@ -299,7 +294,6 @@ export const executive = query({
     };
     return {
       generatedAt: now,
-      demoMode: Boolean(demoSetting),
       permissions,
       metrics: {
         activeProjects: projectsAllowed ? activeProjects : null,
@@ -813,10 +807,6 @@ export const me = query({
   args: {},
   handler: async (ctx) => {
     const viewer = await requireViewer(ctx);
-    const demo = await ctx.db
-      .query("settings")
-      .withIndex("by_key", (q) => q.eq("key", "demo_seed_version"))
-      .first();
     const company = await ctx.db
       .query("settings")
       .withIndex("by_key", (q) => q.eq("key", "company"))
@@ -837,7 +827,6 @@ export const me = query({
             title: (user as { departmentTitle?: string } | null)?.departmentTitle ?? null,
           }
         : null,
-      demoMode: Boolean(demo),
       company: company?.value ?? null,
     };
   },

@@ -66,8 +66,8 @@ export default function Suppliers() {
       <PageHeader
         eyebrow="Module 09 · Suppliers & Venues"
         title="Supply chain directory"
-        description="A single supplier and venue directory used by procurement, events, production and finance. Performance, compliance and site history stay attached to the same record."
-        actions={<span className="text-[10px] text-muted-foreground">Payment details are restricted; no bank details are stored in this directory.</span>}
+        description="One directory for suppliers and venues, used by procurement, events, production and finance."
+        actions={<span className="text-[11.5px] text-muted-foreground">Payment details are restricted; no bank details are stored in this directory.</span>}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -111,13 +111,13 @@ export default function Suppliers() {
                     <div className="border border-border p-2"><span className="text-muted-foreground">Total committed</span><p className="font-medium">{KES(orders.reduce((s, po) => s + Number(po.total), 0), true)}</p></div>
                   </div>
                   {orders.slice(0, 4).map((po) => (
-                    <div key={po._id as string} className="flex items-center justify-between border-b border-border py-1 text-[10px] last:border-0">
+                    <div key={po._id as string} className="flex items-center justify-between border-b border-border py-1 text-[11.5px] last:border-0">
                       <span className="font-mono">{po.ref as string}</span>
                       <span>{date(po.issueDate as number)}</span>
                       <StatusPill value={po.status as string} />
                     </div>
                   ))}
-                  {orders.length === 0 && <p className="text-[10px] text-muted-foreground">No purchase orders recorded.</p>}
+                  {orders.length === 0 && <p className="text-[11.5px] text-muted-foreground">No purchase orders recorded.</p>}
                 </div>
               );
             }}
@@ -148,14 +148,14 @@ export default function Suppliers() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-xs font-semibold">{venue.name as string}</p>
-                    {venue.capacity && <span className="text-[9px] text-muted-foreground">{num(venue.capacity as number)} cap.</span>}
+                    {venue.capacity && <span className="text-[11px] text-muted-foreground">{num(venue.capacity as number)} cap.</span>}
                   </div>
-                  <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><MapPin className="size-3" />{venue.location as string ?? "Location not recorded"}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[9px] text-muted-foreground">
+                  <p className="mt-0.5 flex items-center gap-1 text-[11.5px] text-muted-foreground"><MapPin className="size-3" />{venue.location as string ?? "Location not recorded"}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
                     <span className="rounded border border-border px-1 py-0.5">{KES(venue.hireCost as number, true)} hire</span>
                     <span className="flex items-center gap-1 rounded border border-border px-1 py-0.5"><Accessibility className="size-2.5" />{venue.accessibility ? "Access noted" : "Access unknown"}</span>
                   </div>
-                  {Array.isArray(venue.rooms) && <p className="mt-1.5 text-[9px] text-muted-foreground">{(venue.rooms as string[]).join(" · ")}</p>}
+                  {Array.isArray(venue.rooms) && <p className="mt-1.5 text-[11px] text-muted-foreground">{(venue.rooms as string[]).join(" · ")}</p>}
                 </button>
               );
             })}
@@ -165,7 +165,7 @@ export default function Suppliers() {
             <Panel title="Venue comparison">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-[11px]">
-                  <thead className="border-b border-border text-left text-[9px] uppercase text-muted-foreground">
+                  <thead className="border-b border-border text-left text-[11px] uppercase text-muted-foreground">
                     <tr><th className="py-2">Attribute</th>{comparedVenues.map((venue) => <th key={venue._id as string} className="py-2">{venue.name as string}</th>)}</tr>
                   </thead>
                   <tbody className="divide-y divide-border">

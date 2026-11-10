@@ -53,7 +53,6 @@ import { toast } from "sonner";
 type Row = Record<string, any>;
 
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
@@ -66,17 +65,11 @@ export function PageHeader({
   return (
     <div className="animate-page-in flex flex-col gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
-        {eyebrow && (
-          <p className="label-eyebrow mb-2.5 inline-flex items-center gap-2 text-accent">
-            <span className="size-1.5 rounded-full bg-accent animate-soft-pulse" />
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="font-display text-[30px] leading-[1.06] font-semibold tracking-[-0.035em] text-foreground md:text-[38px]">
+        <h1 className="font-display text-[30px] leading-[1.08] font-semibold tracking-[-0.03em] text-foreground md:text-[38px]">
           {title}
         </h1>
         {description && (
-          <p className="mt-2.5 max-w-3xl text-[13px] leading-6 text-muted-foreground">
+          <p className="mt-2.5 max-w-3xl text-[14px] leading-6 text-muted-foreground">
             {description}
           </p>
         )}
@@ -120,7 +113,7 @@ export function Panel({
               </h2>
             )}
             {description && (
-              <p className="mt-0.5 text-[11.5px] leading-5 text-muted-foreground">{description}</p>
+              <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground">{description}</p>
             )}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -171,7 +164,7 @@ export function MetricTile({
     <div className={cn("card-lift group relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 panel-shadow", className)}>
       <span className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r", lineClass)} />
       <div className="flex items-start justify-between gap-3">
-        <p className="label-eyebrow text-[10px] text-muted-foreground">{label}</p>
+        <p className="label-eyebrow text-[11.5px] text-muted-foreground">{label}</p>
         {icon && (
           <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105", iconClass)}>
             {icon}
@@ -472,7 +465,7 @@ export function DataTable({
                 <TableHead
                   key={col.key}
                   className={cn(
-                    "label-eyebrow h-9 cursor-pointer px-3 text-[10px] whitespace-nowrap select-none",
+                    "label-eyebrow h-9 cursor-pointer px-3 text-[11.5px] whitespace-nowrap select-none",
                     col.align === "right" && "text-right",
                     col.align === "center" && "text-center",
                     col.hideOnMobile && "hidden md:table-cell",
@@ -522,7 +515,7 @@ export function DataTable({
                     <TableCell
                       key={col.key}
                       className={cn(
-                        "max-w-[280px] truncate px-3 text-[12.5px]",
+                        "max-w-[280px] truncate px-3 text-[13px]",
                         col.align === "right" && "text-right tabular-nums",
                         col.align === "center" && "text-center",
                         col.hideOnMobile && "hidden md:table-cell",
@@ -765,14 +758,14 @@ export function FormDialog({
 export function DocumentLink({ documentId }: { documentId: string }) {
   const url = useQuery(api.admin.documentUrl, { documentId: documentId as never });
   if (!url) {
-    return <span className="text-[9px] text-muted-foreground">No file attached</span>;
+    return <span className="text-[11px] text-muted-foreground">No file attached</span>;
   }
   return (
     <a
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[10px] font-medium hover:bg-accent"
+      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-[11.5px] font-medium hover:bg-accent"
     >
       <Download className="size-3" /> Open
     </a>
@@ -836,7 +829,7 @@ export function ActivityFeed({
             <li key={comment._id} className="border-l-2 border-[#1F5F8B]/40 pl-3">
               <p className="text-xs font-medium">{comment.authorName ?? "Team member"} · comment</p>
               <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{comment.body}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground/80">{dateTime(comment.createdAt)}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{dateTime(comment.createdAt)}</p>
             </li>
           ))}
           {data.activities.map((activity) => (
@@ -845,7 +838,7 @@ export function ActivityFeed({
                 <span className="font-medium">{activity.actorName ?? "System"}</span>{" "}
                 <span className="text-muted-foreground">{activity.summary}</span>
               </p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground/80">
+              <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                 {dateTime(activity.createdAt)} · {activity.type.replace(/_/g, " ")}
               </p>
             </li>
@@ -856,7 +849,7 @@ export function ActivityFeed({
         </ol>
       )}
       {!compact && (
-        <p className="text-[10px] leading-4 text-muted-foreground/80">
+        <p className="text-[11.5px] leading-5 text-muted-foreground">
           Activity entries are append-only. Audit logs record who changed what and are not editable by ordinary users.
         </p>
       )}
@@ -921,7 +914,7 @@ export function DetailSheet({
               const isMoney = /amount|total|budget|value|cost|price|fee|paid|subtotal/.test(field.key);
               return (
                 <div key={field.key} className={cn(field.full && "sm:col-span-2")}>
-                  <p className="label-eyebrow text-[9px] text-muted-foreground">{field.label}</p>
+                  <p className="label-eyebrow text-[11.5px] text-muted-foreground">{field.label}</p>
                   <p className={cn("mt-0.5 text-sm", isMoney && typeof raw === "number" && "tabular-nums")}>
                     {isMoney && typeof raw === "number" ? KES(raw) : display}
                   </p>
@@ -1017,7 +1010,7 @@ export function EntityManager({
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs text-muted-foreground">
             {rows === undefined ? "Loading…" : `${filteredRows.length} ${(plural ?? singular).toLowerCase()}`}
-            {permissions && !permissions.write && <span className="ml-2 text-[9px] uppercase tracking-wide">· Read only</span>}
+            {permissions && !permissions.write && <span className="ml-2 text-[11px] text-muted-foreground">· Read only</span>}
           </p>
           {filters.map((filter) => (
             <select
@@ -1174,7 +1167,7 @@ export function EntityManager({
 export function KeyValue({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <p className="label-eyebrow text-[9px] text-muted-foreground">{label}</p>
+      <p className="label-eyebrow text-[11.5px] text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm">{value}</p>
     </div>
   );
@@ -1189,7 +1182,7 @@ export function SummaryStrip({
     <div className="panel-shadow animate-page-in grid grid-cols-2 divide-x divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-card sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item, i) => (
         <div key={`${item.label}-${i}`} className="px-5 py-4">
-          <p className="label-eyebrow text-[9px] text-muted-foreground">{item.label}</p>
+          <p className="label-eyebrow text-[11.5px] text-muted-foreground">{item.label}</p>
           <p
             className={cn(
               "font-display mt-1 text-lg font-semibold tabular-nums",

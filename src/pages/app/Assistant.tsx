@@ -42,7 +42,7 @@ export default function Assistant() {
       <PageHeader
         eyebrow="Module 23 · GatherOS Intelligence"
         title="Operations assistant"
-        description="Ask questions about projects, finance, events, sponsors and properties. Answers are derived from the records your role can access. This workspace uses deterministic, record-grounded analysis — no external AI provider is connected."
+        description="Ask about projects, cash, events, sponsors and properties. Answers come from the records your role can open, with links back to the source."
         actions={<StatusPill value="restricted" label="Record-grounded mode" />}
       />
 
@@ -74,7 +74,7 @@ export default function Assistant() {
               className="mt-4 border-white/15 bg-white/5 text-[#F2F6F3] placeholder:text-[#F2F6F3]/40 focus-visible:border-[#2F7D5F]/60"
             />
             <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1 text-[9px] text-[#F2F6F3]/45"><CornerDownLeft className="size-3" /> Enter to ask · Shift+Enter for a new line</span>
+              <span className="flex items-center gap-1 text-[11px] text-[#F2F6F3]/45"><CornerDownLeft className="size-3" /> Enter to ask · Shift+Enter for a new line</span>
               <Button size="sm" className="gap-1.5 bg-[#2F7D5F] text-[#F4FBF7] hover:bg-[#3A8F6D]" onClick={() => ask(input)} disabled={!input.trim()}>
                 <Search className="size-3.5" /> Ask GatherOS
               </Button>
@@ -93,14 +93,14 @@ export default function Assistant() {
                       <p className="label-eyebrow mb-1.5 text-muted-foreground">Source records</p>
                       <div className="flex flex-wrap gap-1.5">
                         {result.references.map((ref) => (
-                          <Link key={`${ref.href}-${ref.label}`} to={ref.href} className="inline-flex items-center gap-1 rounded border border-border bg-muted/30 px-2 py-1 text-[10px] hover:border-[#1F5F8B]/40">
+                          <Link key={`${ref.href}-${ref.label}`} to={ref.href} className="inline-flex items-center gap-1 rounded border border-border bg-muted/30 px-2 py-1 text-[11.5px] hover:border-[#1F5F8B]/40">
                             {ref.label} <ArrowUpRight className="size-2.5" />
                           </Link>
                         ))}
                       </div>
                     </div>
                   )}
-                  <p className="flex items-start gap-1.5 border-t border-border pt-2 text-[10px] leading-4 text-muted-foreground">
+                  <p className="flex items-start gap-1.5 border-t border-border pt-2 text-[11.5px] leading-4 text-muted-foreground">
                     <ShieldCheck className="mt-0.5 size-3 shrink-0" /> {result.note}
                   </p>
                 </div>

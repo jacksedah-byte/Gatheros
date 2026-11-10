@@ -3,7 +3,6 @@ import { ConvexError } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { can, capabilities, requireAccess, requireAdmin, requireViewer } from "./lib/access";
 import { logAudit } from "./lib/audit";
-import { maybeSeedDemo } from "./seed";
 import { GATHER_ROLES } from "./schema";
 
 const APPROVAL_MODULES: Record<string, "finance" | "procurement" | "bd" | "contracts" | "events"> = {
@@ -334,80 +333,6 @@ export const setBrandAsset = mutation({
       name: viewer.name,
     });
     return await readBranding(ctx);
-  },
-});
-
-const OPERATIONAL_TABLES = [
-  "activities", "approvals", "assets", "auditLogs", "automationExecutions",
-  "automationRules", "budgetLines", "budgets", "campaigns", "cmsEntries",
-  "comments", "complianceItems", "contacts", "contracts", "documentVersions",
-  "documents", "evaluations", "eventEditions", "eventProperties", "eventSpeakers",
-  "events", "exchangeRates", "expenses", "incidents", "indicators", "invoices",
-  "leads", "marketingContent", "meetings", "milestones", "notifications",
-  "opportunities", "organisations", "partners", "payments", "people",
-  "procurementRequests", "projects", "proposals", "purchaseOrders", "registrations",
-  "risks", "runSheetEntries", "sessions", "sops", "speakers", "sponsors",
-  "sponsorshipPackages", "sponsorships", "suppliers", "tasks", "tenders",
-  "ticketTiers", "timeEntries", "timesheets", "venues", "accounts",
-];
-
-export const resetDemo = mutation({
-  args: {},
-  handler: async (ctx) => {
-    const viewer = await requireAdmin(ctx);
-    for (const table of OPERATIONAL_TABLES) {
-      const rows = await ctx.db.query(table as never).collect();
-      for (const row of rows) {
-        await ctx.db.delete((row as { _id: never })._id);
-      }
-    }
-    const settings = await ctx.db.query("settings").collect();
-    for (const setting of settings) {
-      // Identity and policy are workspace configuration, not demo records.
-      if (["company", "branding"].includes(setting.key)) continue;
-      await ctx.db.delete(setting._id);
-    }
-    await maybeSeedDemo(ctx, viewer.userId);
-    await logAudit(ctx, {
-      action: "demo_reset",
-      entity: "workspace",
-      summary: `Demonstration workspace reset by ${viewer.name}.`,
-      userId: viewer.userId,
-      name: viewer.name,
-    });
-    return true;
-  },
-});
-
-export const clearDemo = mutation({
-  args: {},
-  handler: async (ctx) => {
-    const viewer = await requireAdmin(ctx);
-    for (const table of OPERATIONAL_TABLES) {
-      const rows = await ctx.db.query(table as never).collect();
-      for (const row of rows) {
-        await ctx.db.delete((row as { _id: never })._id);
-      }
-    }
-    const settings = await ctx.db.query("settings").collect();
-    for (const setting of settings) {
-      // Identity and policy are workspace configuration, not demo records.
-      if (["company", "branding"].includes(setting.key)) continue;
-      await ctx.db.delete(setting._id);
-    }
-    await ctx.db.insert("settings", {
-      key: "workspace_mode",
-      value: "live",
-      updatedAt: Date.now(),
-    });
-    await logAudit(ctx, {
-      action: "demo_cleared",
-      entity: "workspace",
-      summary: `Demonstration dataset cleared by ${viewer.name}. The workspace is now empty and in live mode.`,
-      userId: viewer.userId,
-      name: viewer.name,
-    });
-    return true;
   },
 });
 

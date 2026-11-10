@@ -63,7 +63,7 @@ export default function CRM() {
       <PageHeader
         eyebrow="Module 03 · Clients & CRM"
         title="Client relationships"
-        description="One relationship record for every organisation and contact. Projects, proposals, invoices and activity link back to this record rather than being duplicated."
+        description="One record for every client and contact, with projects, proposals, invoices and activity attached to it."
         actions={
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => downloadCsv("gatheros-organisations", orgs ?? [])}>
             <Download className="size-3.5" /> Export directory
@@ -161,15 +161,15 @@ function OrgRelationship({ orgId, financeAllowed }: { orgId: string; financeAllo
         <h3 className="label-eyebrow mb-2 text-muted-foreground">Relationship history</h3>
         <div className="grid grid-cols-3 divide-x divide-border border border-border bg-muted/20">
           <div className="p-2.5">
-            <p className="text-[10px] text-muted-foreground">Projects</p>
+            <p className="text-[11.5px] text-muted-foreground">Projects</p>
             <p className="font-display text-base font-semibold">{linkedProjects.length}</p>
           </div>
           <div className="p-2.5">
-            <p className="text-[10px] text-muted-foreground">Proposals</p>
+            <p className="text-[11.5px] text-muted-foreground">Proposals</p>
             <p className="font-display text-base font-semibold">{linkedProposals.length}</p>
           </div>
           <div className="p-2.5">
-            <p className="text-[10px] text-muted-foreground">Outstanding</p>
+            <p className="text-[11.5px] text-muted-foreground">Outstanding</p>
             <p className="font-display text-base font-semibold">{financeAllowed ? KES(outstanding, true) : "—"}</p>
           </div>
         </div>
@@ -183,7 +183,7 @@ function OrgRelationship({ orgId, financeAllowed }: { orgId: string; financeAllo
           >
             <span className="truncate font-medium">{project.name as string}</span>
             <span className="flex shrink-0 items-center gap-2">
-              <span className="text-[10px] text-muted-foreground">{date(project.endDate as number)}</span>
+              <span className="text-[11.5px] text-muted-foreground">{date(project.endDate as number)}</span>
               <StatusPill value={project.status as string} />
             </span>
           </Link>

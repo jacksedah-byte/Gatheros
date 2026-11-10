@@ -135,32 +135,31 @@ export default function Dashboard() {
         </div>
         <div className="relative grid gap-8 xl:grid-cols-[1.45fr_0.55fr] xl:items-end">
           <div>
-            <div className="flex flex-wrap items-center gap-3 text-[9px] tracking-[0.12em] uppercase">
+            <div className="flex flex-wrap items-center gap-3 text-[10.5px]">
               <span className="inline-flex items-center gap-2 rounded-full border border-[#8CE6C3]/15 bg-[#8CE6C3]/[0.075] px-2.5 py-1 font-semibold text-[#8CE6C3]">
                 <span className="relative flex size-1.5">
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#8CE6C3] opacity-40" />
                   <span className="relative inline-flex size-1.5 rounded-full bg-[#8CE6C3]" />
                 </span>
-                Live command centre
+                Live operations
               </span>
               <span className="flex items-center gap-1.5 text-white/32">
                 <Clock className="size-3" /> Updated {date(data.generatedAt, "d MMM, HH:mm")}
               </span>
             </div>
-            <h1 className="font-display mt-5 max-w-[720px] text-[clamp(2rem,4vw,3.3rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
-              Your operating picture,
-              <span className="text-gradient block">at a glance.</span>
+            <h1 className="font-display mt-5 max-w-[720px] text-[clamp(2rem,4vw,3.3rem)] leading-[0.98] font-semibold tracking-[-0.05em]">
+              What needs your attention,
+              <span className="text-gradient block">today.</span>
             </h1>
-            <p className="mt-4 max-w-[650px] text-[12.5px] leading-6 text-white/45">
-              Delivery, commercial exposure and the decisions that need attention — derived from current records.
-              Demonstration data is labelled in the header.
+            <p className="mt-4 max-w-[680px] text-[14px] leading-6 text-white/68">
+              Delivery risk, cash position and decisions waiting on you, pulled from the current record set.
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-2">
               {events && (
                 <Link
                   to="/events?new=1"
-                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-white px-3.5 text-[10px] font-bold tracking-[0.06em] text-[#082219] uppercase transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
+                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-white px-3.5 text-[12.5px] font-semibold text-[#082219] transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
                 >
                   <CalendarDays className="size-3.5" /> Create event
                 </Link>
@@ -168,14 +167,14 @@ export default function Dashboard() {
               {projects && (
                 <Link
                   to="/projects?new=1"
-                  className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.055] px-3.5 text-[10px] font-semibold tracking-[0.06em] text-white/70 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/[0.09] hover:text-white"
+                  className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.065] px-3.5 text-[12.5px] font-medium text-white/80 transition-all hover:-translate-y-0.5 hover:bg-white/[0.1] hover:text-white"
                 >
                   <LayoutGrid className="size-3.5" /> New project
                 </Link>
               )}
               <Link
                 to="/assistant"
-                className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.055] px-3.5 text-[10px] font-semibold tracking-[0.06em] text-white/70 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/[0.09] hover:text-white"
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.065] px-3.5 text-[12.5px] font-medium text-white/80 transition-all hover:-translate-y-0.5 hover:bg-white/[0.1] hover:text-white"
               >
                 Ask GatherOS <ArrowUpRight className="size-3.5" />
               </Link>
@@ -227,8 +226,8 @@ export default function Dashboard() {
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-sm">
             <div className="flex items-center justify-between border-b border-white/[0.075] pb-2.5">
-              <p className="text-[8px] font-semibold tracking-[0.15em] text-white/35 uppercase">Live signal</p>
-              <span className="text-[8px] text-[#8CE6C3]" aria-hidden>
+              <p className="text-[11px] font-semibold text-white/60">Live signal</p>
+              <span className="text-[11.5px] text-[#A3EAD0]" aria-hidden>
                 ●
               </span>
             </div>
@@ -240,12 +239,12 @@ export default function Dashboard() {
               ].map((item) => (
                 <div key={item.label} className="flex items-center gap-2.5 py-2.5">
                   <span className={cn("size-1.5 rounded-full", item.tone === "red" ? "bg-red-400" : item.tone === "amber" ? "bg-amber-300" : "bg-[#8CE6C3]")} />
-                  <span className="flex-1 text-[10px] text-white/48">{item.label}</span>
+                  <span className="flex-1 text-[11.5px] text-white/70">{item.label}</span>
                   <span className="font-display text-[14px] font-semibold text-white/82">{num(item.value)}</span>
                 </div>
               ))}
             </div>
-            <div className="mt-2 rounded-xl bg-[#8CE6C3]/[0.065] px-3 py-2 text-[8.5px] leading-4 text-[#8CE6C3]/65">
+            <div className="mt-2 rounded-xl bg-[#8CE6C3]/[0.065] px-3 py-2 text-[10.5px] leading-5 text-[#A3EAD0]/85">
               {alerts.length === 0 && (m.overdueTasks ?? 0) === 0
                 ? "All recorded controls are clear."
                 : "Open an alert or task to clear the next decision."}
@@ -302,7 +301,7 @@ export default function Dashboard() {
             <MetricTile
               label="Net recorded cash movement"
               value={KES(m.netCashMovement, true)}
-              detail="Confirmed receipts less approved expenditure — not a bank balance"
+              detail="Confirmed receipts less approved expenditure; not a bank balance"
               tone={(m.netCashMovement ?? 0) < 0 ? "danger" : "positive"}
             />
           )}
@@ -368,7 +367,7 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               </div>
             )}
-            <div className="mt-2 flex items-center gap-4 text-[10px] text-muted-foreground">
+            <div className="mt-2 flex items-center gap-4 text-[11.5px] text-muted-foreground">
               <span className="flex items-center gap-1.5"><span className="size-2 bg-[#1F5F8B]" /> Invoiced revenue</span>
               <span className="flex items-center gap-1.5"><span className="size-2 bg-[#2F7D5F]" /> Approved expenditure</span>
             </div>
@@ -393,7 +392,7 @@ export default function Dashboard() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate text-xs font-medium">{alert.title}</span>
-                        <span className="ml-auto shrink-0 text-[9px] uppercase tracking-wide text-muted-foreground">{alert.kind}</span>
+                        <span className="ml-auto shrink-0 text-[10.5px] text-muted-foreground">{alert.kind}</span>
                       </span>
                       <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{alert.detail}</span>
                     </span>
@@ -418,11 +417,11 @@ export default function Dashboard() {
                 <Link key={event._id} to={`/events/${event._id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50">
                   <div className="w-12 shrink-0">
                     <p className="font-display text-sm font-semibold">{date(event.startDate, "d")}</p>
-                    <p className="text-[9px] uppercase text-muted-foreground">{date(event.startDate, "MMM yy")}</p>
+                    <p className="text-[10.5px] text-muted-foreground">{date(event.startDate, "MMM yy")}</p>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium">{event.title}</p>
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[11.5px] text-muted-foreground">
                       {event.expectedAttendance ? `${num(event.expectedAttendance)} expected · ` : ""}
                       {titleCase(event.stage)}
                     </p>
@@ -455,7 +454,7 @@ export default function Dashboard() {
                   <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", task.priority === "high" ? "bg-red-600" : "bg-amber-500")} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-medium">{task.title}</span>
-                    <span className="text-[10px] text-muted-foreground">Due {dueLabel(task.dueDate)} · {titleCase(task.status)}</span>
+                    <span className="text-[11.5px] text-muted-foreground">Due {dueLabel(task.dueDate)} · {titleCase(task.status)}</span>
                   </span>
                 </Link>
               ))}
@@ -516,7 +515,7 @@ export default function Dashboard() {
                 );
               })}
             </div>
-            <p className="mt-4 text-[10px] leading-4 text-muted-foreground">
+            <p className="mt-4 text-[11.5px] leading-4 text-muted-foreground">
               Ageing is calculated from invoice due dates and confirmed payments recorded in GatherOS.
             </p>
           </Panel>
@@ -536,10 +535,10 @@ export default function Dashboard() {
                   <div key={budget.name} className="px-4 py-2.5">
                     <div className="flex items-center gap-3">
                       <p className="min-w-0 flex-1 truncate text-xs font-medium">{budget.name}</p>
-                      <span className="text-[10px] whitespace-nowrap text-muted-foreground">
+                      <span className="text-[11.5px] whitespace-nowrap text-muted-foreground">
                         {KES(budget.actual, true)} actual · {KES(budget.budget, true)} budget
                       </span>
-                      <span className={cn("w-10 text-right text-[10px] tabular-nums", utilisation > 100 ? "font-semibold text-red-700 dark:text-red-400" : "text-muted-foreground")}>
+                      <span className={cn("w-10 text-right text-[11.5px] tabular-nums", utilisation > 100 ? "font-semibold text-red-700 dark:text-red-400" : "text-muted-foreground")}>
                         {utilisation}%
                       </span>
                     </div>
@@ -591,7 +590,7 @@ export default function Dashboard() {
               <p className="label-eyebrow mb-2 text-muted-foreground">Event lifecycle</p>
               <div className="flex flex-wrap gap-1.5">
                 {production.map((entry) => (
-                  <span key={entry.stage} className="rounded border border-border px-1.5 py-0.5 text-[10px] capitalize">
+                  <span key={entry.stage} className="rounded border border-border px-1.5 py-0.5 text-[11.5px] capitalize">
                     {String(entry.stage ?? "").replace(/_/g, " ")} · {Number(entry.count ?? 0)}
                   </span>
                 ))}

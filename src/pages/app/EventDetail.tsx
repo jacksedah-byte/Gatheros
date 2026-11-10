@@ -364,7 +364,7 @@ export default function EventDetail() {
                     }
                   }}
                   className={cn(
-                    "shrink-0 rounded border px-2 py-1 text-[10px] whitespace-nowrap",
+                    "shrink-0 rounded border px-2 py-1 text-[11.5px] whitespace-nowrap",
                     index === stageIndex
                       ? "border-[#145C46] bg-[#145C46] text-[#F2F6F3]"
                       : index < stageIndex
@@ -417,12 +417,12 @@ export default function EventDetail() {
                   <div>
                     <p className="label-eyebrow mb-1 text-muted-foreground">Open tasks</p>
                     <p className="font-display text-xl font-semibold">{(tasks ?? []).filter((t) => t.status !== "done").length}</p>
-                    <p className="text-[10px] text-muted-foreground">{(tasks ?? []).filter((t) => t.dueDate && Number(t.dueDate) < Date.now() && t.status !== "done").length} overdue</p>
+                    <p className="text-[11.5px] text-muted-foreground">{(tasks ?? []).filter((t) => t.dueDate && Number(t.dueDate) < Date.now() && t.status !== "done").length} overdue</p>
                   </div>
                   <div>
                     <p className="label-eyebrow mb-1 text-muted-foreground">Milestones</p>
                     <p className="font-display text-xl font-semibold">{(milestones ?? []).filter((m) => !["complete", "completed"].includes(String(m.status))).length}</p>
-                    <p className="text-[10px] text-muted-foreground">remaining of {(milestones ?? []).length}</p>
+                    <p className="text-[11.5px] text-muted-foreground">remaining of {(milestones ?? []).length}</p>
                   </div>
                 </div>
               </Panel>
@@ -500,7 +500,7 @@ export default function EventDetail() {
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className={cn("text-xs font-medium", task.status === "done" && "line-through text-muted-foreground")}>{task.title as string}</p>
-                    <p className="text-[10px] text-muted-foreground">{task.dueDate ? date(task.dueDate as number) : "No due date"} · {titleCase(task.priority as string)}</p>
+                    <p className="text-[11.5px] text-muted-foreground">{task.dueDate ? date(task.dueDate as number) : "No due date"} · {titleCase(task.priority as string)}</p>
                   </div>
                   <StatusPill value={task.status as string} />
                 </div>
@@ -523,7 +523,7 @@ export default function EventDetail() {
                 <div key={milestone._id as string} className="flex items-center gap-3 px-4 py-2.5">
                   <CheckCircle2 className={cn("size-4", ["complete", "completed"].includes(String(milestone.status)) ? "text-emerald-600" : "text-muted-foreground/40")} />
                   <p className="min-w-0 flex-1 text-xs">{milestone.title as string}</p>
-                  <span className="text-[10px] text-muted-foreground">{date(milestone.dueDate as number)}</span>
+                  <span className="text-[11.5px] text-muted-foreground">{date(milestone.dueDate as number)}</span>
                   <StatusPill value={milestone.status as string} />
                 </div>
               ))}
@@ -564,11 +564,11 @@ export default function EventDetail() {
             <div className="divide-y divide-border">
               {(sessions ?? []).sort((a, b) => Number(a.day ?? 1) - Number(b.day ?? 1) || String(a.startTime).localeCompare(String(b.startTime))).map((session) => (
                 <div key={session._id as string} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-                  <span className="w-10 text-[10px] text-muted-foreground">Day {session.day ?? 1}</span>
-                  <span className="w-24 font-mono text-[10px]">{session.startTime as string}–{session.endTime as string}</span>
+                  <span className="w-10 text-[11.5px] text-muted-foreground">Day {session.day ?? 1}</span>
+                  <span className="w-24 font-mono text-[11.5px]">{session.startTime as string}–{session.endTime as string}</span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium">{session.title as string}</p>
-                    <p className="text-[10px] text-muted-foreground">{titleCase(session.format as string)} · {session.room as string ?? "Room not set"}</p>
+                    <p className="text-[11.5px] text-muted-foreground">{titleCase(session.format as string)} · {session.room as string ?? "Room not set"}</p>
                   </div>
                   <StatusPill value={session.status as string} />
                 </div>
@@ -582,7 +582,7 @@ export default function EventDetail() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-medium">Run of show · version {runs.length ? Math.max(...runs.map((r) => Number(r.version ?? 1))) : 0}</p>
-              <p className="text-[10px] text-muted-foreground">Reordering and status changes increment the entry version and are recorded in the event activity.</p>
+              <p className="text-[11.5px] text-muted-foreground">Reordering and status changes increment the entry version and are recorded in the event activity.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" className="gap-1.5" onClick={printRunSheet}><Printer className="size-3.5" /> Print run sheet</Button>
@@ -591,7 +591,7 @@ export default function EventDetail() {
           </div>
           <div className="overflow-x-auto border border-border bg-card">
             <table className="w-full min-w-[900px] text-[11px]">
-              <thead className="border-b border-border bg-muted/40 text-left text-[9px] uppercase tracking-wide text-muted-foreground">
+              <thead className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">#</th>
                   <th className="px-2 py-2">Time</th>
@@ -608,15 +608,15 @@ export default function EventDetail() {
                 {runs.map((row, index) => (
                   <tr key={row._id as string} className={cn(row.status === "in_progress" && "bg-[#1F5F8B]/6")}>
                     <td className="px-2 py-2 tabular-nums">{row.sequence as number}</td>
-                    <td className="px-2 py-2 whitespace-nowrap font-mono text-[10px]">{row.startTime as string}–{row.endTime as string}</td>
+                    <td className="px-2 py-2 whitespace-nowrap font-mono text-[11.5px]">{row.startTime as string}–{row.endTime as string}</td>
                     <td className="px-2 py-2 whitespace-nowrap text-muted-foreground">{duration(String(row.startTime), String(row.endTime))}</td>
                     <td className="px-2 py-2">
                       <p className="font-medium">{row.activity as string}</p>
-                      {row.notes && <p className="mt-0.5 text-[10px] text-muted-foreground">{row.notes as string}</p>}
+                      {row.notes && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{row.notes as string}</p>}
                     </td>
                     <td className="px-2 py-2 text-muted-foreground">{row.owner as string ?? "—"}</td>
                     <td className="px-2 py-2 text-muted-foreground">{row.location as string ?? "—"}</td>
-                    <td className="px-2 py-2 text-[10px] text-muted-foreground">
+                    <td className="px-2 py-2 text-[11.5px] text-muted-foreground">
                       {row.technicalCue as string ?? "—"}
                       {row.lightingCue && <span className="block">LX: {row.lightingCue as string}</span>}
                       {row.soundCue && <span className="block">SND: {row.soundCue as string}</span>}
@@ -632,13 +632,13 @@ export default function EventDetail() {
                             toast.error(err instanceof Error ? err.message : "Could not update run sheet");
                           }
                         }}
-                        className="h-6 rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
+                        className="h-6 rounded border border-border bg-transparent px-1 text-[11px] disabled:opacity-60"
                         aria-label="Run sheet status"
                         disabled={!canWrite}
                       >
                         {["scheduled", "in_progress", "done", "delayed", "cancelled"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
                       </select>
-                      <p className="mt-0.5 text-[8px] text-muted-foreground">v{row.version as number}</p>
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">v{row.version as number}</p>
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex gap-0.5">
@@ -670,7 +670,7 @@ export default function EventDetail() {
                   <div key={link._id as string} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-medium">{speakerName(link.speakerId)}</p>
-                      <p className="text-[10px] text-muted-foreground">{titleCase(link.role as string)} · fee {KES(link.fee as number)} · presentation {link.presentationStatus as string ?? "not submitted"}</p>
+                      <p className="text-[11.5px] text-muted-foreground">{titleCase(link.role as string)} · fee {KES(link.fee as number)} · presentation {link.presentationStatus as string ?? "not submitted"}</p>
                     </div>
                     <StatusPill value={link.status as string} />
                     <select
@@ -682,7 +682,7 @@ export default function EventDetail() {
                           toast.error(err instanceof Error ? err.message : "Could not update speaker");
                         }
                       }}
-                      className="h-6 rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
+                      className="h-6 rounded border border-border bg-transparent px-1 text-[11px] disabled:opacity-60"
                       aria-label="Speaker status"
                       disabled={!canWrite}
                     >
@@ -718,9 +718,9 @@ export default function EventDetail() {
                   {(registrations ?? []).slice(0, 30).map((registration) => (
                     <div key={registration._id as string} className="flex items-center gap-2 px-4 py-2 text-[11px]">
                       <span className="min-w-0 flex-1 truncate">{registration.guestName as string}</span>
-                      <span className="hidden text-[10px] text-muted-foreground sm:inline">{registration.organisation as string ?? "—"}</span>
+                      <span className="hidden text-[11.5px] text-muted-foreground sm:inline">{registration.organisation as string ?? "—"}</span>
                       <StatusPill value={registration.status as string} />
-                      {registration.checkInAt && <span className="text-[9px] text-muted-foreground">{dateTime(registration.checkInAt as number)}</span>}
+                      {registration.checkInAt && <span className="text-[11px] text-muted-foreground">{dateTime(registration.checkInAt as number)}</span>}
                     </div>
                   ))}
                   {(registrations ?? []).length === 0 && <p className="px-4 py-8 text-center text-xs text-muted-foreground">No registrations recorded.</p>}
@@ -740,9 +740,9 @@ export default function EventDetail() {
               {financeAllowed && (
                 <Panel title="Event budget" description="Approved budget lines, committed cost and actual expenditure." bodyClassName="p-0">
                   <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
-                    <div className="p-3"><p className="text-[9px] uppercase text-muted-foreground">Approved</p><p className="font-display text-lg font-semibold">{KES(budgetTotal, true)}</p></div>
-                    <div className="p-3"><p className="text-[9px] uppercase text-muted-foreground">Committed</p><p className="font-display text-lg font-semibold">{KES(committed, true)}</p></div>
-                    <div className="p-3"><p className="text-[9px] uppercase text-muted-foreground">Actual</p><p className="font-display text-lg font-semibold">{KES(actual, true)}</p></div>
+                    <div className="p-3"><p className="text-[11px] uppercase text-muted-foreground">Approved</p><p className="font-display text-lg font-semibold">{KES(budgetTotal, true)}</p></div>
+                    <div className="p-3"><p className="text-[11px] uppercase text-muted-foreground">Committed</p><p className="font-display text-lg font-semibold">{KES(committed, true)}</p></div>
+                    <div className="p-3"><p className="text-[11px] uppercase text-muted-foreground">Actual</p><p className="font-display text-lg font-semibold">{KES(actual, true)}</p></div>
                   </div>
                   <div className="divide-y divide-border">
                     {budgetLines.map((line) => (
@@ -762,12 +762,12 @@ export default function EventDetail() {
                       <div key={sponsorship._id as string} className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-medium">{sponsorName(sponsorship.sponsorId)}</p>
-                          <span className="text-[10px] text-muted-foreground">{titleCase(sponsorship.contributionType as string)} · {KES(sponsorship.amount as number)} · {KES(sponsorship.paidAmount as number)} received</span>
+                          <span className="text-[11.5px] text-muted-foreground">{titleCase(sponsorship.contributionType as string)} · {KES(sponsorship.amount as number)} · {KES(sponsorship.paidAmount as number)} received</span>
                           <StatusPill value={sponsorship.status as string} />
                         </div>
                         <div className="mt-2 grid gap-1 sm:grid-cols-2">
                           {(sponsorship.deliverables ?? []).map((deliverable: any, index: number) => (
-                            <div key={`${deliverable.benefit}-${index}`} className="flex items-center justify-between gap-2 border border-border px-2 py-1 text-[10px]">
+                            <div key={`${deliverable.benefit}-${index}`} className="flex items-center justify-between gap-2 border border-border px-2 py-1 text-[11.5px]">
                               <span className="truncate">{deliverable.benefit}</span>
                               <select
                                 value={deliverable.status}
@@ -778,7 +778,7 @@ export default function EventDetail() {
                                     toast.error(err instanceof Error ? err.message : "Could not update deliverable");
                                   }
                                 }}
-                                className="h-5 rounded border border-border bg-transparent px-1 text-[9px]"
+                                className="h-5 rounded border border-border bg-transparent px-1 text-[11px]"
                                 aria-label={`Fulfilment status for ${deliverable.benefit}`}
                               >
                                 {["promised", "in_progress", "delivered"].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
@@ -797,22 +797,22 @@ export default function EventDetail() {
                   <Panel title="Invoices" bodyClassName="p-0">
                     {(invoices ?? []).map((invoice) => (
                       <div key={invoice._id as string} className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] last:border-0">
-                        <span className="font-mono text-[10px]">{invoice.number as string}</span>
+                        <span className="font-mono text-[11.5px]">{invoice.number as string}</span>
                         <span className="ml-auto tabular-nums">{KES(Number(invoice.total), true)}</span>
                         <StatusPill value={invoice.status as string} />
                       </div>
                     ))}
-                    {(invoices ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No invoices linked.</p>}
+                    {(invoices ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No invoices linked.</p>}
                   </Panel>
                   <Panel title="Expenses" bodyClassName="p-0">
                     {(expenses ?? []).map((expense) => (
                       <div key={expense._id as string} className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] last:border-0">
-                        <span className="font-mono text-[10px]">{expense.ref as string}</span>
+                        <span className="font-mono text-[11.5px]">{expense.ref as string}</span>
                         <span className="truncate text-muted-foreground">{expense.description as string}</span>
                         <span className="ml-auto tabular-nums">{KES(Number(expense.amount), true)}</span>
                       </div>
                     ))}
-                    {(expenses ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No expenses linked.</p>}
+                    {(expenses ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No expenses linked.</p>}
                   </Panel>
                 </div>
               )}
@@ -820,13 +820,13 @@ export default function EventDetail() {
                 <Panel title="Suppliers & purchase orders" bodyClassName="p-0">
                   {(purchaseOrders ?? []).map((po) => (
                     <div key={po._id as string} className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] last:border-0">
-                      <span className="font-mono text-[10px]">{po.ref as string}</span>
+                      <span className="font-mono text-[11.5px]">{po.ref as string}</span>
                       <span>{supplierName(po.supplierId)}</span>
                       <span className="ml-auto tabular-nums">{KES(Number(po.total), true)}</span>
                       <StatusPill value={po.status as string} />
                     </div>
                   ))}
-                  {(purchaseOrders ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No purchase orders linked to this event.</p>}
+                  {(purchaseOrders ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No purchase orders linked to this event.</p>}
                 </Panel>
               )}
             </>
@@ -851,7 +851,7 @@ export default function EventDetail() {
                       <ShieldAlert className={cn("mt-0.5 size-4", Number(risk.score) >= 12 ? "text-red-600" : "text-amber-500")} />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-medium">{risk.title as string} <span className="font-normal text-muted-foreground">({risk.ref as string})</span></p>
-                        <p className="text-[10px] text-muted-foreground">{risk.mitigation as string ?? "No mitigation recorded."}</p>
+                        <p className="text-[11.5px] text-muted-foreground">{risk.mitigation as string ?? "No mitigation recorded."}</p>
                       </div>
                       <span className="font-display text-base font-semibold tabular-nums">{risk.score as number}</span>
                       <StatusPill value={risk.status as string} />
@@ -866,7 +866,7 @@ export default function EventDetail() {
                     <div className="flex items-center gap-2">
                       <p className="text-xs font-medium">{incident.type as string}</p>
                       <StatusPill value={incident.severity as string} />
-                      <span className="ml-auto text-[10px] text-muted-foreground">{dateTime(incident.occurredAt as number)}</span>
+                      <span className="ml-auto text-[11.5px] text-muted-foreground">{dateTime(incident.occurredAt as number)}</span>
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{incident.description as string}</p>
                   </div>
@@ -922,7 +922,7 @@ export default function EventDetail() {
                     : "Evaluation records are restricted."}
                 </p>
               </div>
-              <div className="border border-[#2F7D5F]/40 bg-[#2F7D5F]/8 px-3 py-2 text-[10px] leading-5 text-[#1F5F46] dark:text-[#A8D8C4]">
+              <div className="border border-[#2F7D5F]/40 bg-[#2F7D5F]/8 px-3 py-2 text-[11.5px] leading-5 text-[#1F5F46] dark:text-[#A8D8C4]">
                 Draft report. Outcomes, lessons learned and recommendations are not inferred — add them through the evaluation and reporting workflow before submitting to a client or partner.
               </div>
             </div>

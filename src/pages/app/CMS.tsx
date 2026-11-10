@@ -247,7 +247,7 @@ export default function CMS() {
   };
 
   const contentDepartment = (entry: Record<string, unknown>) => {
-    if (!entry.departmentId) return <span className="text-[10px] text-muted-foreground">Unassigned</span>;
+    if (!entry.departmentId) return <span className="text-[11.5px] text-muted-foreground">Unassigned</span>;
     const department = departments.find((row) => row._id === entry.departmentId);
     return department ? (
       <span className="inline-flex items-center gap-1.5">
@@ -255,7 +255,7 @@ export default function CMS() {
         <span className="text-[11px]">{department.name}</span>
       </span>
     ) : (
-      <span className="text-[10px] text-muted-foreground">Unknown department</span>
+      <span className="text-[11.5px] text-muted-foreground">Unknown department</span>
     );
   };
 
@@ -339,9 +339,8 @@ export default function CMS() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Module 20 · CMS & operating model"
         title="CMS & operating departments"
-        description="Publish website content and maintain the company's operating model: departments, the systems they run, accountability and the people appointed to lead them. Departmental controls are restricted to super administrators and approved department leads."
+        description="Website content and the company operating model: departments, the systems they run, who leads them and who owns each piece of content."
         actions={
           <>
             {canAdmin && (
@@ -436,7 +435,7 @@ export default function CMS() {
               <Panel
                 title="Department register"
                 description="Select a department to manage its systems, people and content."
-                actions={<span className="text-[10px] text-muted-foreground">{departments.length} registered</span>}
+                actions={<span className="text-[11.5px] text-muted-foreground">{departments.length} registered</span>}
                 bodyClassName="p-2"
               >
                 <div className="space-y-1.5">
@@ -464,7 +463,7 @@ export default function CMS() {
                       >
                         <div className="flex items-start gap-2.5">
                           <span
-                            className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-[9px] font-bold text-white shadow-sm"
+                            className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-[10.5px] font-bold text-white shadow-sm"
                             style={{ background: department.color ?? "#0B6B4F" }}
                           >
                             {department.code.slice(0, 3)}
@@ -473,25 +472,25 @@ export default function CMS() {
                             <span className="flex items-center gap-2">
                               <span className="truncate text-[12px] font-semibold">{department.name}</span>
                               {department.status === "archived" && (
-                                <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[7.5px] uppercase text-muted-foreground">
+                                <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[11.5px] uppercase text-muted-foreground">
                                   Archived
                                 </span>
                               )}
                             </span>
-                            <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                            <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">
                               {department.systems.length} systems · {department.members.length} people ·{" "}
                               {department.contentCount} content
                             </span>
-                            <span className="mt-2 flex items-center gap-1.5 text-[9px] text-muted-foreground">
+                            <span className="mt-2 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
                               {department.head ? (
                                 <>
                                   <Avatar className="size-4">
-                                    <AvatarFallback className="bg-[#0B6B4F] text-[7px] font-semibold text-white">
+                                    <AvatarFallback className="bg-[#0B6B4F] text-[9.5px] font-semibold text-white">
                                       {initials(department.head.name)}
                                     </AvatarFallback>
                                   </Avatar>
                                   <span className="truncate">{department.head.name}</span>
-                                  <span className="text-[8px] uppercase tracking-wide">Head</span>
+                                  <span className="text-[11.5px] uppercase tracking-wide">Head</span>
                                 </>
                               ) : (
                                 <>
@@ -520,10 +519,10 @@ export default function CMS() {
                       <div className="relative flex flex-wrap items-start justify-between gap-4">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[8px] font-semibold tracking-[0.12em] uppercase">
+                            <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[11.5px] font-semibold tracking-[0.12em] uppercase">
                               {selectedDepartment.code}
                             </span>
-                            <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[8px] uppercase tracking-[0.1em] text-white/60">
+                            <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[11.5px] uppercase tracking-[0.1em] text-white/60">
                               <span className="size-1.5 rounded-full bg-[#8CE6C3]" />
                               {selectedDepartment.status}
                             </span>
@@ -548,7 +547,7 @@ export default function CMS() {
                       </div>
                       {selectedDepartment.mandate && (
                         <div className="relative mt-5 rounded-xl border border-white/10 bg-black/10 px-3.5 py-3">
-                          <p className="text-[8px] font-semibold tracking-[0.14em] text-[#8CE6C3]/75 uppercase">
+                          <p className="text-[11.5px] font-semibold tracking-[0.14em] text-[#8CE6C3]/75 uppercase">
                             Mandate
                           </p>
                           <p className="mt-1 max-w-3xl text-[10.5px] leading-5 text-white/60">
@@ -565,7 +564,7 @@ export default function CMS() {
                         { label: "Content", value: selectedDepartment.contentCount },
                       ].map((item) => (
                         <div key={item.label} className="px-4 py-3.5">
-                          <p className="label-eyebrow text-[9px] text-muted-foreground">{item.label}</p>
+                          <p className="label-eyebrow text-[10.5px] text-muted-foreground">{item.label}</p>
                           <p className="font-display mt-1 text-xl font-semibold tabular-nums">{item.value}</p>
                         </div>
                       ))}
@@ -581,27 +580,27 @@ export default function CMS() {
                       <div className="space-y-4">
                         <div className="rounded-xl border border-border/80 bg-secondary/20 p-3.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="label-eyebrow text-[9px] text-muted-foreground">Department head</p>
-                            <span className="rounded-full bg-[#0B6B4F]/10 px-2 py-0.5 text-[8px] font-semibold text-[#0B6B4F] uppercase dark:text-[#8CE6C3]">
+                            <p className="label-eyebrow text-[10.5px] text-muted-foreground">Department head</p>
+                            <span className="rounded-full bg-[#0B6B4F]/10 px-2 py-0.5 text-[11.5px] font-semibold text-[#0B6B4F] uppercase dark:text-[#8CE6C3]">
                               Single owner
                             </span>
                           </div>
                           {selectedDepartment.head ? (
                             <div className="mt-3 flex items-center gap-2.5">
                               <Avatar className="size-8">
-                                <AvatarFallback className="bg-[#0B6B4F] text-[10px] font-semibold text-white">
+                                <AvatarFallback className="bg-[#0B6B4F] text-[11.5px] font-semibold text-white">
                                   {initials(selectedDepartment.head.name)}
                                 </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0">
                                 <p className="truncate text-[11px] font-semibold">{selectedDepartment.head.name}</p>
-                                <p className="truncate text-[9px] text-muted-foreground">
+                                <p className="truncate text-[10.5px] text-muted-foreground">
                                   {selectedDepartment.head.departmentTitle ?? selectedDepartment.head.email ?? "Department head"}
                                 </p>
                               </div>
                             </div>
                           ) : (
-                            <p className="mt-3 text-[10px] text-muted-foreground">
+                            <p className="mt-3 text-[11.5px] text-muted-foreground">
                               No head appointed. This department has no accountable executive.
                             </p>
                           )}
@@ -609,7 +608,7 @@ export default function CMS() {
                             <select
                               value={selectedDepartment.head?._id ?? ""}
                               onChange={(event) => void assignUser(event.target.value, "head")}
-                              className="mt-3 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-[10px]"
+                              className="mt-3 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-[11.5px]"
                               aria-label="Assign department head"
                             >
                               <option value="">Assign a head…</option>
@@ -623,26 +622,26 @@ export default function CMS() {
                         </div>
 
                         <div className="rounded-xl border border-border/80 bg-secondary/20 p-3.5">
-                          <p className="label-eyebrow text-[9px] text-muted-foreground">Department leads</p>
+                          <p className="label-eyebrow text-[10.5px] text-muted-foreground">Department leads</p>
                           {selectedDepartment.leads.length ? (
                             <div className="mt-3 flex flex-wrap gap-1.5">
                               {selectedDepartment.leads.map((lead) => (
                                 <span
                                   key={lead._id}
-                                  className="inline-flex items-center gap-1.5 rounded-full border border-[#155F8D]/15 bg-[#155F8D]/8 px-2 py-1 text-[9px] font-medium text-[#155F8D] dark:text-[#8CCFF2]"
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[#155F8D]/15 bg-[#155F8D]/8 px-2 py-1 text-[10.5px] font-medium text-[#155F8D] dark:text-[#8CCFF2]"
                                 >
                                   <span className="size-1.5 rounded-full bg-current" /> {lead.name}
                                 </span>
                               ))}
                             </div>
                           ) : (
-                            <p className="mt-3 text-[10px] text-muted-foreground">No leads appointed yet.</p>
+                            <p className="mt-3 text-[11.5px] text-muted-foreground">No leads appointed yet.</p>
                           )}
                           {canAdmin && (
                             <select
                               value=""
                               onChange={(event) => void assignUser(event.target.value, "lead")}
-                              className="mt-3 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-[10px]"
+                              className="mt-3 h-9 w-full rounded-lg border border-input bg-card px-2.5 text-[11.5px]"
                               aria-label="Add a department lead"
                             >
                               <option value="">Add a lead…</option>
@@ -655,7 +654,7 @@ export default function CMS() {
                           )}
                         </div>
                         {!canAdmin && (
-                          <p className="text-[9px] leading-4 text-muted-foreground">
+                          <p className="text-[10.5px] leading-4 text-muted-foreground">
                             Leadership appointments require super-administrator access.
                           </p>
                         )}
@@ -679,19 +678,19 @@ export default function CMS() {
                           {selectedDepartment.members.map((member) => (
                             <div key={member._id} className="flex items-center gap-2.5 px-4 py-2.5">
                               <Avatar className="size-7">
-                                <AvatarFallback className="bg-secondary text-[9px] font-semibold text-foreground">
+                                <AvatarFallback className="bg-secondary text-[10.5px] font-semibold text-foreground">
                                   {initials(member.name)}
                                 </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-[11px] font-medium">{member.name}</p>
-                                <p className="truncate text-[9px] text-muted-foreground">
+                                <p className="truncate text-[10.5px] text-muted-foreground">
                                   {member.departmentTitle ?? member.email ?? "No operating title"}
                                 </p>
                               </div>
                               <span
                                 className={cn(
-                                  "rounded-full border px-2 py-0.5 text-[8px] font-semibold uppercase",
+                                  "rounded-full border px-2 py-0.5 text-[11.5px] font-semibold uppercase",
                                   roleTone(member.departmentRole),
                                 )}
                               >
@@ -712,7 +711,7 @@ export default function CMS() {
                           ))}
                         </div>
                       ) : (
-                        <p className="px-4 py-8 text-center text-[10px] text-muted-foreground">
+                        <p className="px-4 py-8 text-center text-[11.5px] text-muted-foreground">
                           No people are assigned to this department. Use “Assign person” to allocate a role.
                         </p>
                       )}
@@ -728,7 +727,7 @@ export default function CMS() {
                           <Plus className="size-3.5" /> Add system
                         </Button>
                       ) : (
-                        <span className="text-[9px] text-muted-foreground">Read-only</span>
+                        <span className="text-[10.5px] text-muted-foreground">Read-only</span>
                       )
                     }
                     bodyClassName="p-3"
@@ -748,14 +747,14 @@ export default function CMS() {
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <p className="text-[11.5px] font-semibold">{system.name}</p>
-                                  <span className="font-mono text-[8px] text-muted-foreground">{system.code}</span>
+                                  <span className="font-mono text-[11.5px] text-muted-foreground">{system.code}</span>
                                   <StatusPill value={system.status} />
                                   <StatusPill value={system.criticality} label={`${titleCase(system.criticality)} criticality`} />
                                 </div>
-                                <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                                <p className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-muted-foreground">
                                   {system.description ?? "No system description recorded."}
                                 </p>
-                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[8.5px] text-muted-foreground">
+                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
                                   {system.category && <span>{system.category}</span>}
                                   <span>{owner ? `Owner: ${owner.name}` : "No system owner"}</span>
                                   {system.linkedModule && system.linkedModule.startsWith("/") && (
@@ -782,7 +781,7 @@ export default function CMS() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 shrink-0 px-2 text-[9px]"
+                                  className="h-7 shrink-0 px-2 text-[10.5px]"
                                   onClick={() => setSystemDialog({ mode: "edit", id: system._id })}
                                 >
                                   Edit
@@ -796,7 +795,7 @@ export default function CMS() {
                       <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center">
                         <Layers3 className="mx-auto size-5 text-muted-foreground/50" />
                         <p className="mt-2 text-[11px] font-medium">No systems registered</p>
-                        <p className="mt-1 text-[9px] text-muted-foreground">
+                        <p className="mt-1 text-[10.5px] text-muted-foreground">
                           Add the tools and operating workflows this department is accountable for.
                         </p>
                       </div>
@@ -818,14 +817,14 @@ export default function CMS() {
                               <LayoutTemplate className="size-3.5 shrink-0 text-muted-foreground" />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-[11px] font-medium">{entry.title as string}</p>
-                                <p className="font-mono text-[8px] text-muted-foreground">/{entry.slug as string}</p>
+                                <p className="font-mono text-[11.5px] text-muted-foreground">/{entry.slug as string}</p>
                               </div>
                               <StatusPill value={entry.status as string} />
                             </div>
                           ))}
                       </div>
                     ) : (
-                      <p className="px-4 py-8 text-center text-[10px] text-muted-foreground">
+                      <p className="px-4 py-8 text-center text-[11.5px] text-muted-foreground">
                         No content entries are assigned to this department.
                       </p>
                     )}
@@ -833,7 +832,7 @@ export default function CMS() {
                       <button
                         type="button"
                         onClick={() => setTab("content")}
-                        className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-[#155F8D] hover:underline dark:text-[#8CCFF2]"
+                        className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#155F8D] hover:underline dark:text-[#8CCFF2]"
                       >
                         Open website content <ArrowUpRight className="size-3" />
                       </button>
@@ -892,7 +891,7 @@ export default function CMS() {
                 render: (row) => (
                   <div>
                     <p className="font-medium">{row.title as string}</p>
-                    <p className="font-mono text-[9px] text-muted-foreground">/{row.slug as string}</p>
+                    <p className="font-mono text-[10.5px] text-muted-foreground">/{row.slug as string}</p>
                   </div>
                 ),
               },
@@ -916,9 +915,9 @@ export default function CMS() {
                 hideOnMobile: true,
                 render: (row) =>
                   row.seoTitle ? (
-                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400">Complete</span>
+                    <span className="text-[11.5px] text-emerald-700 dark:text-emerald-400">Complete</span>
                   ) : (
-                    <span className="text-[10px] text-muted-foreground">Missing</span>
+                    <span className="text-[11.5px] text-muted-foreground">Missing</span>
                   ),
               },
             ]}
@@ -992,7 +991,7 @@ export default function CMS() {
                   </div>
                   <div className="rounded-xl border border-border/70 bg-secondary/20 p-3">
                     <p className="label-eyebrow mb-1 text-muted-foreground">Public path</p>
-                    <p className="font-mono text-[10px]">/{row.slug as string}</p>
+                    <p className="font-mono text-[11.5px]">/{row.slug as string}</p>
                   </div>
                 </div>
                 <div className="rounded-xl border border-border/70 p-3">
@@ -1003,10 +1002,10 @@ export default function CMS() {
                 </div>
                 <div>
                   <p className="label-eyebrow mb-1 text-muted-foreground">SEO</p>
-                  <p className="text-[10px]">
+                  <p className="text-[11.5px]">
                     <span className="text-muted-foreground">Title:</span> {(row.seoTitle as string) ?? "Missing"}
                   </p>
-                  <p className="text-[10px]">
+                  <p className="text-[11.5px]">
                     <span className="text-muted-foreground">Description:</span>{" "}
                     {(row.seoDescription as string) ?? "Missing"}
                   </p>

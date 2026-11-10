@@ -97,7 +97,7 @@ export default function Reports() {
   if (!access?.modules.reports?.read) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Reports" eyebrow="Module 21 · Reporting" description="Reporting is permission-controlled." />
+        <PageHeader title="Reports" description="Reporting is restricted to authorised roles." />
         <Panel><p className="text-sm text-muted-foreground">Your role does not have access to the reports module.</p></Panel>
       </div>
     );
@@ -108,7 +108,7 @@ export default function Reports() {
       <PageHeader
         eyebrow="Module 21 · Reporting & Analytics"
         title="Performance reporting"
-        description="Management reporting from live operational records: project profitability, event performance, receivables and audit accountability. Reports can be exported or printed for governance meetings. They are not statutory financial statements."
+        description="Project profitability, event performance, receivables and audit history. Reports are management accounts, not statutory statements."
         actions={
           <>
             <select value={preset} onChange={(e) => setPreset(e.target.value)} className="h-8 rounded-md border border-input bg-transparent px-2 text-xs" aria-label="Reporting period">
@@ -122,7 +122,7 @@ export default function Reports() {
       <div className="flex flex-wrap items-center gap-2 border border-border bg-card px-3 py-2 text-[11px]">
         <span className="font-medium">Reporting period</span>
         <span className="text-muted-foreground">{reportPeriod}</span>
-        <span className="ml-auto text-[10px] text-muted-foreground">All figures derive from recorded invoices, payments, expenses and attendance.</span>
+        <span className="ml-auto text-[11.5px] text-muted-foreground">All figures derive from recorded invoices, payments, expenses and attendance.</span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -184,7 +184,7 @@ export default function Reports() {
                 <item.icon className="size-3.5" /> {item.label}
               </Button>
             ))}
-            <p className="pt-1 text-[10px] leading-4 text-muted-foreground">Printing opens a formatted A4 document in a new window. Export options remain available on every table.</p>
+            <p className="pt-1 text-[11.5px] leading-4 text-muted-foreground">Printing opens a formatted A4 document in a new window. Export options remain available on every table.</p>
           </div>
         </Panel>
       </div>
@@ -196,7 +196,7 @@ export default function Reports() {
           savedViewKey="reports-projects"
           csvName="gatheros-project-performance"
           columns={[
-            { key: "code", header: "Code", render: (row) => <span className="font-mono text-[10px]">{row.code as string}</span> },
+            { key: "code", header: "Code", render: (row) => <span className="font-mono text-[11.5px]">{row.code as string}</span> },
             { key: "name", header: "Project", render: (row) => <span className="font-medium">{row.name as string}</span> },
             { key: "health", header: "Health", render: (row) => <StatusPill value={row.health as string} /> },
             { key: "budget", header: "Budget", align: "right", hideOnMobile: true, render: (row) => KES(Number(row.budget), true) },

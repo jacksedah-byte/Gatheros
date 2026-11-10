@@ -71,7 +71,7 @@ export default function Risk() {
       <PageHeader
         eyebrow="Module 17 · Risk, Compliance & Safety"
         title="Risk, compliance and incidents"
-        description="A live risk register with a computed likelihood–impact matrix, incident reporting, and a compliance calendar. Risk scores are calculated server-side, and incident records are restricted to authorised roles."
+        description="Risk register, incident records and compliance dates. Likelihood and impact scores are calculated on the server."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -101,7 +101,7 @@ export default function Risk() {
               { field: "category", label: "Category", options: opt(["Commercial", "Programme", "Operational", "Safety", "Legal / IP", "Financial", "Reputational", "Procurement"]) },
             ]}
             columns={[
-              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[10px]">{row.ref as string}</span> },
+              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[11.5px]">{row.ref as string}</span> },
               { key: "title", header: "Risk", render: (row) => <span className="font-medium">{row.title as string}</span> },
               { key: "category", header: "Category", hideOnMobile: true },
               { key: "projectId", header: "Scope", hideOnMobile: true, render: (row) => projectName(row.projectId) },
@@ -113,7 +113,7 @@ export default function Risk() {
               <div className="space-y-2 text-[11px]">
                 <div><p className="label-eyebrow text-muted-foreground">Description</p><p className="mt-0.5 leading-5">{row.description as string ?? "No description recorded."}</p></div>
                 <div><p className="label-eyebrow text-muted-foreground">Mitigation</p><p className="mt-0.5 leading-5">{row.mitigation as string ?? "No mitigation plan recorded."}</p></div>
-                <div className="flex gap-2 text-[10px]">
+                <div className="flex gap-2 text-[11.5px]">
                   <span className="border border-border px-2 py-1">Likelihood {row.likelihood as number}</span>
                   <span className="border border-border px-2 py-1">Impact {row.impact as number}</span>
                   <span className="border border-border px-2 py-1">Review {date(row.dueDate as number)}</span>
@@ -129,27 +129,27 @@ export default function Risk() {
               <table className="w-full min-w-[520px] border-separate border-spacing-1 text-center">
                 <thead>
                   <tr>
-                    <th className="w-20 text-[9px] uppercase text-muted-foreground">Impact →</th>
-                    {[1, 2, 3, 4, 5].map((impact) => <th key={impact} className="text-[9px] font-medium text-muted-foreground">Impact {impact}</th>)}
+                    <th className="w-20 text-[11px] uppercase text-muted-foreground">Impact →</th>
+                    {[1, 2, 3, 4, 5].map((impact) => <th key={impact} className="text-[11px] font-medium text-muted-foreground">Impact {impact}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {[5, 4, 3, 2, 1].map((likelihood) => (
                     <tr key={likelihood}>
-                      <td className="text-[9px] font-medium text-muted-foreground">Likelihood {likelihood}</td>
+                      <td className="text-[11px] font-medium text-muted-foreground">Likelihood {likelihood}</td>
                       {[1, 2, 3, 4, 5].map((impact) => {
                         const score = likelihood * impact;
                         const cellRisks = openRisks.filter((r) => Number(r.likelihood) === likelihood && Number(r.impact) === impact);
                         return (
                           <td key={impact} className={cn("h-16 align-top p-1", score >= 15 ? "bg-[#b45309]/15" : score >= 9 ? "bg-[#2F7D5F]/20" : score >= 5 ? "bg-[#1F5F8B]/8" : "bg-muted/40")}>
                             <div className="flex h-full flex-col">
-                              <span className="text-left text-[9px] text-muted-foreground">{score}</span>
+                              <span className="text-left text-[11px] text-muted-foreground">{score}</span>
                               {cellRisks.slice(0, 3).map((risk) => (
-                                <span key={risk._id as string} className="mt-0.5 truncate rounded border border-border/60 bg-card px-1 text-left text-[8px]" title={risk.title as string}>
+                                <span key={risk._id as string} className="mt-0.5 truncate rounded border border-border/60 bg-card px-1 text-left text-[11.5px]" title={risk.title as string}>
                                   {risk.ref as string} · {risk.title as string}
                                 </span>
                               ))}
-                              {cellRisks.length > 3 && <span className="text-left text-[8px] text-muted-foreground">+{cellRisks.length - 3} more</span>}
+                              {cellRisks.length > 3 && <span className="text-left text-[11.5px] text-muted-foreground">+{cellRisks.length - 3} more</span>}
                             </div>
                           </td>
                         );
@@ -174,7 +174,7 @@ export default function Risk() {
               { field: "status", label: "Status", options: opt(["open", "investigating", "resolved", "closed"]) },
             ]}
             columns={[
-              { key: "type", header: "Incident", render: (row) => (<div><p className="font-medium">{row.type as string}</p><p className="max-w-[340px] truncate text-[10px] text-muted-foreground">{row.description as string}</p></div>) },
+              { key: "type", header: "Incident", render: (row) => (<div><p className="font-medium">{row.type as string}</p><p className="max-w-[340px] truncate text-[11.5px] text-muted-foreground">{row.description as string}</p></div>) },
               { key: "eventId", header: "Event", hideOnMobile: true, render: (row) => eventOptions.find((e) => e.value === String(row.eventId ?? ""))?.label ?? "—" },
               { key: "occurredAt", header: "Occurred", hideOnMobile: true, render: (row) => dateTime(row.occurredAt as number) },
               { key: "severity", header: "Severity", render: (row) => <StatusPill value={row.severity as string} /> },
@@ -211,13 +211,13 @@ export default function Risk() {
           <Panel title="Compliance calendar">
             <div className="divide-y divide-border">
               {(compliance ?? []).slice().sort((a, b) => Number(a.dueDate ?? 0) - Number(b.dueDate ?? 0)).map((item) => (
-                <div key={item._id as string} className="flex items-center gap-2 py-1.5 text-[10px]">
+                <div key={item._id as string} className="flex items-center gap-2 py-1.5 text-[11.5px]">
                   <span className="w-16 text-muted-foreground">{date(item.dueDate as number, "d MMM")}</span>
                   <span className="min-w-0 flex-1 truncate">{item.title as string}</span>
                   <StatusPill value={item.status as string} />
                 </div>
               ))}
-              {(compliance ?? []).length === 0 && <p className="py-4 text-center text-[10px] text-muted-foreground">No compliance obligations recorded.</p>}
+              {(compliance ?? []).length === 0 && <p className="py-4 text-center text-[11.5px] text-muted-foreground">No compliance obligations recorded.</p>}
             </div>
           </Panel>
         </TabsContent>
@@ -233,7 +233,7 @@ export default function Risk() {
         ]}
       />
 
-      <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
         <Grid3X3 className="size-3" /> Compliance is tracked, not interpreted. Statutory and tax thresholds are not hard-coded — verify obligations with a qualified adviser.
       </p>
     </div>

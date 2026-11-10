@@ -73,7 +73,6 @@ import {
   ShieldAlert,
   ShoppingCart,
   Shapes,
-  Sparkles,
   Sun,
   Target,
   Ticket,
@@ -234,7 +233,7 @@ function NavItemRow({
       onClick={onNavigate}
       className={() =>
         cn(
-          "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[12.5px] font-medium transition-all duration-200",
+          "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-all duration-200",
           active
             ? "bg-gradient-to-r from-[#1A6049] via-[#144C39] to-[#103F2F] text-white shadow-[0_6px_18px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.07)]"
             : "text-sidebar-foreground/65 hover:translate-x-0.5 hover:bg-white/[0.055] hover:text-sidebar-foreground",
@@ -246,7 +245,7 @@ function NavItemRow({
       <Icon className={cn("size-4 shrink-0 transition-colors", active ? "text-sidebar-primary" : "text-sidebar-foreground/45 group-hover:text-sidebar-foreground/75")} />
       {!collapsed && <span className="truncate">{item.label}</span>}
       {!collapsed && item.badge && (
-        <span className="ml-auto rounded-full bg-sidebar-primary/15 px-1.5 py-0.5 text-[9px] font-semibold text-sidebar-primary">
+        <span className="ml-auto rounded-full bg-sidebar-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-sidebar-primary">
           {item.badge}
         </span>
       )}
@@ -302,7 +301,7 @@ function SidebarNav({
               <span className="font-display block text-[14px] leading-none font-semibold tracking-[-0.02em] text-white">
                 {appName}
               </span>
-              <span className="mt-1.5 block text-[8.5px] uppercase tracking-[0.18em] text-sidebar-foreground/42">
+              <span className="mt-1.5 block text-[10.5px] tracking-[0.04em] text-sidebar-foreground/55">
                 {companyName}
               </span>
             </span>
@@ -327,11 +326,11 @@ function SidebarNav({
             onClick={() => {
               window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
             }}
-            className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-white/[0.075] bg-white/[0.045] px-3 text-left text-[11.5px] text-sidebar-foreground/50 transition-all hover:border-white/15 hover:bg-white/[0.07] hover:text-sidebar-foreground/85"
+            className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-white/[0.075] bg-white/[0.045] px-3 text-left text-[12.5px] text-sidebar-foreground/65 transition-all hover:border-white/15 hover:bg-white/[0.07] hover:text-sidebar-foreground"
           >
             <Search className="size-3.5" />
             <span>Search everything</span>
-            <kbd className="ml-auto rounded-md border border-white/10 bg-black/15 px-1.5 py-0.5 text-[8.5px]">⌘K</kbd>
+            <kbd className="ml-auto rounded-md border border-white/10 bg-black/15 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
           </button>
         </div>
       )}
@@ -347,7 +346,7 @@ function SidebarNav({
                 <button
                   type="button"
                   onClick={() => setOpenGroups((prev) => ({ ...prev, [group.label]: !open }))}
-                  className="flex h-8 w-full items-center justify-between px-2.5 text-[8.5px] font-semibold tracking-[0.16em] text-sidebar-foreground/30 uppercase transition-colors hover:text-sidebar-foreground/55"
+                  className="flex h-8 w-full items-center justify-between px-2.5 text-[10.5px] font-semibold tracking-[0.04em] text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground/80"
                 >
                   {group.label}
                   <ChevronDown className={cn("size-3 transition-transform", !open && "-rotate-90")} />
@@ -386,14 +385,14 @@ function SidebarNav({
           )
         ) : (
           <div className="rounded-xl border border-white/[0.06] bg-white/[0.035] px-3 py-2.5">
-            <div className="flex items-center gap-2 text-[10px] font-medium text-sidebar-foreground/55">
+            <div className="flex items-center gap-2 text-[11.5px] font-medium text-sidebar-foreground/70">
               <span className="relative flex size-2">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-45" />
                 <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
               </span>
               All systems operational
             </div>
-            <p className="mt-1.5 text-[8.5px] leading-4 tracking-wide text-sidebar-foreground/30">
+            <p className="mt-1.5 text-[10px] leading-4 tracking-wide text-sidebar-foreground/50">
               Nairobi · Africa/Nairobi · KES · v1.0
             </p>
           </div>
@@ -434,9 +433,9 @@ function CommandPalette({
           <CommandGroup heading="Records">
             {(results ?? []).map((hit) => (
               <CommandItem key={`${hit.type}-${hit.id}`} value={`${hit.title} ${hit.type}`} onSelect={() => go(hit.href)}>
-                <span className="w-24 shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">{hit.type}</span>
+                <span className="w-24 shrink-0 text-[11px] capitalize text-muted-foreground">{hit.type}</span>
                 <span className="truncate">{hit.title}</span>
-                {hit.subtitle && <span className="ml-auto max-w-[40%] truncate text-[10px] text-muted-foreground">{hit.subtitle}</span>}
+                {hit.subtitle && <span className="ml-auto max-w-[40%] truncate text-[11px] text-muted-foreground">{hit.subtitle}</span>}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -593,32 +592,22 @@ function Topbar({
         <button
           type="button"
           onClick={onOpenPalette}
-          className="hidden h-9 items-center gap-2 rounded-xl border border-border/80 bg-card/70 px-3 text-[11px] text-muted-foreground shadow-[0_1px_2px_rgba(7,31,23,0.03)] transition-all hover:border-primary/20 hover:bg-card hover:text-foreground sm:flex sm:w-64"
+          className="hidden h-9 items-center gap-2 rounded-xl border border-border/80 bg-card/70 px-3 text-[12px] text-muted-foreground shadow-[0_1px_2px_rgba(7,31,23,0.03)] transition-all hover:border-primary/20 hover:bg-card hover:text-foreground sm:flex sm:w-64"
         >
           <Search className="size-3.5" />
           <span className="truncate">Search {appName}…</span>
-          <kbd className="ml-auto rounded-md border border-border/80 bg-secondary/60 px-1.5 py-0.5 text-[8.5px]">⌘K</kbd>
+          <kbd className="ml-auto rounded-md border border-border/80 bg-secondary/60 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
         </button>
         <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={onOpenPalette} aria-label="Search">
           <Search className="size-4" />
         </Button>
-        {me?.demoMode && access?.modules.admin.read && (
-          <button
-            type="button"
-            onClick={() => navigate("/admin?tab=demo")}
-            className="hidden items-center gap-1.5 rounded-full border border-[#2F7D5F]/25 bg-[#2F7D5F]/10 px-2.5 py-1 text-[8.5px] font-semibold uppercase tracking-[0.1em] text-[#1F5F46] transition-colors hover:bg-[#2F7D5F]/15 lg:flex dark:text-[#A8D8C4]"
-            title="This workspace contains demonstration records. Manage it in Administration."
-          >
-            <CircleDot className="size-2.5" /> Demo data
-          </button>
-        )}
         <Button variant="ghost" size="icon-sm" onClick={() => setDark(!dark)} aria-label="Toggle theme" className="rounded-xl">
           {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
         </Button>
         <Button variant="ghost" size="icon-sm" className="relative rounded-xl" onClick={() => setNotificationsOpen(true)} aria-label="Notifications">
           <Bell className="size-4" />
           {unread > 0 && (
-            <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full border-2 border-background bg-[#155F8D] text-[8px] font-bold text-white">
+            <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full border-2 border-background bg-[#155F8D] text-[9.5px] font-bold text-white">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
@@ -626,7 +615,7 @@ function Topbar({
         <div className="mx-1 hidden h-6 w-px bg-border/80 xl:block" />
         <div className="hidden text-right leading-tight xl:block">
           <p className="max-w-36 truncate text-[11px] font-semibold">{user?.name ?? "Team member"}</p>
-          <p className="mt-0.5 max-w-36 truncate text-[9px] text-muted-foreground">
+          <p className="mt-0.5 max-w-36 truncate text-[10.5px] text-muted-foreground">
             {me?.department ? `${me.department.name} · ${titleCase(me.department.role)}` : access?.label ?? "Loading role…"}
           </p>
         </div>
@@ -645,7 +634,7 @@ function Topbar({
               <p className="text-xs font-semibold">{user?.name ?? "Team member"}</p>
               <p className="text-[11px] font-normal text-muted-foreground">{user?.email}</p>
               {access && (
-                <Badge variant="outline" className="mt-2 text-[9px]">
+                <Badge variant="outline" className="mt-2 text-[10.5px]">
                   {access.label}
                 </Badge>
               )}
@@ -662,9 +651,6 @@ function Topbar({
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate("/admin?tab=users")}>
                   <ShieldAlert className="size-3.5" /> Roles & permissions
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate("/admin?tab=demo")}>
-                  <Sparkles className="size-3.5" /> Workspace data
                 </DropdownMenuItem>
               </>
             ) : access?.canApprove ? (
@@ -693,7 +679,6 @@ export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
   const access = useQuery(api.admin.myAccess);
   const { appName } = useBranding();
-  const me = useQuery(api.overview.me);
   const profile = useQuery(api.admin.myProfile);
   const updateProfile = useMutation(api.admin.updateProfile);
   const { dark, setDark } = useTheme();
@@ -798,15 +783,6 @@ export function AppShell() {
           dark={dark}
           setDark={setDark}
         />
-        {me?.demoMode && (
-          <div className="no-print flex items-center gap-2 border-b border-[#2F7D5F]/20 bg-gradient-to-r from-[#2F7D5F]/10 via-[#2F7D5F]/[0.055] to-[#155F8D]/[0.055] px-4 py-2 text-[10px] text-[#1F5F46] md:px-6 dark:text-[#A8D8C4]">
-            <span className="font-semibold uppercase tracking-[0.1em]">Demonstration workspace</span>
-            <span className="hidden sm:inline text-[#1F5F46]/75 dark:text-[#A8D8C4]/75">
-              Figures are derived from clearly labelled sample records — not company actuals. Clear or reset it in
-              Administration → Workspace data.
-            </span>
-          </div>
-        )}
         <main className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
           <div key={location.pathname} className="animate-page-in mx-auto w-full max-w-[1500px]">
             {!access ? (
@@ -835,7 +811,7 @@ export function AppShell() {
             )}
           </div>
         </main>
-        <footer className="no-print border-t border-border/60 px-4 py-4 text-[9.5px] text-muted-foreground/80 md:px-7">
+        <footer className="no-print border-t border-border/60 px-4 py-4 text-[11px] text-muted-foreground md:px-7">
           <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
               <span className="size-1.5 rounded-full bg-primary/60" />
@@ -896,7 +872,7 @@ export function AppShell() {
                 <Input value={profile?.department ?? "Unassigned"} readOnly disabled className="h-9 text-sm" />
               </div>
             </div>
-            <p className="text-[10px] leading-4 text-muted-foreground">
+            <p className="text-[11.5px] leading-5 text-muted-foreground">
               Department, head and lead allocation is controlled by a super administrator in CMS &amp; Departments.
               {profile?.departmentRole ? ` Your role: ${profile.departmentRole}.` : ""}
             </p>

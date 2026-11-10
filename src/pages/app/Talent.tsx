@@ -49,8 +49,8 @@ export default function Talent() {
       <PageHeader
         eyebrow="Module 10 · Speakers, Talent & Programme"
         title="Speaker & talent management"
-        description="A shared talent database with engagement-specific roles, confirmations, fees, briefs and presentation status. Programme sessions reference the same speaker records."
-        actions={<span className="text-[10px] text-muted-foreground">Consent and usage rights are recorded per speaker.</span>}
+        description="Speakers and talent with fees, confirmations, briefs and programme sessions on the same record."
+        actions={<span className="text-[11.5px] text-muted-foreground">Consent and usage rights are recorded per speaker.</span>}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,12 +89,12 @@ export default function Talent() {
                   {links.map((link) => (
                     <div key={link._id as string} className="flex items-center gap-2 border-b border-border py-1.5 text-[11px] last:border-0">
                       <span className="min-w-0 flex-1 truncate">{eventName(link.eventId)}</span>
-                      <span className="text-[10px] text-muted-foreground">{link.role as string}</span>
+                      <span className="text-[11.5px] text-muted-foreground">{link.role as string}</span>
                       <StatusPill value={link.status as string} />
                     </div>
                   ))}
-                  {links.length === 0 && <p className="text-[10px] text-muted-foreground">No event engagements recorded.</p>}
-                  <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-4 text-muted-foreground">
+                  {links.length === 0 && <p className="text-[11.5px] text-muted-foreground">No event engagements recorded.</p>}
+                  <p className="mt-2 flex items-start gap-1.5 text-[11.5px] leading-4 text-muted-foreground">
                     <Star className="mt-0.5 size-3 shrink-0" /> Fee records are for planning; payment happens through the finance workflow, not this directory.
                   </p>
                 </div>

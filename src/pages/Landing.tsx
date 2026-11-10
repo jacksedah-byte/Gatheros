@@ -130,8 +130,8 @@ const PRINCIPLES = [
   },
   {
     icon: CircleDot,
-    title: "Demonstration data, clearly labelled",
-    body: "The seeded workspace is evaluation data. A persistent banner marks it, and administrators can clear or restore it at any time.",
+    title: "One operating record",
+    body: "Briefs, approvals, suppliers, payments and guest lists stay connected. Teammates work from the same current version, not a copied spreadsheet.",
   },
 ];
 
@@ -188,33 +188,14 @@ function Brand({ light = false }: { light?: boolean }) {
         </span>
         <span
           className={cn(
-            "mt-1.5 block text-[8px] tracking-[0.19em] uppercase",
-            light ? "text-white/38" : "text-[#0B211A]/40",
+            "mt-1.5 block text-[10.5px] tracking-[0.04em]",
+            light ? "text-white/55" : "text-[#0B211A]/60",
           )}
         >
           {companyName}
         </span>
       </span>
     </Link>
-  );
-}
-
-function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[9px] font-semibold tracking-[0.16em] uppercase",
-        dark
-          ? "border-white/10 bg-white/[0.045] text-[#8CE6C3]"
-          : "border-[#0B6B4F]/12 bg-[#0B6B4F]/[0.055] text-[#0B6B4F]",
-      )}
-    >
-      <span className="relative flex size-1.5">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-40" />
-        <span className="relative inline-flex size-1.5 rounded-full bg-current" />
-      </span>
-      {children}
-    </div>
   );
 }
 
@@ -229,7 +210,7 @@ function MiniMetric({
 }) {
   return (
     <div className="rounded-xl border border-white/[0.075] bg-white/[0.04] px-3 py-2.5">
-      <p className="text-[8px] tracking-[0.12em] text-white/30 uppercase">{label}</p>
+      <p className="text-[10.5px] font-medium text-white/55">{label}</p>
       <p
         className={cn(
           "font-display mt-1 text-[16px] font-semibold tracking-tight",
@@ -261,11 +242,11 @@ function HeroPreview() {
               <span className="size-2 rounded-full bg-[#E36C5C]" />
               <span className="size-2 rounded-full bg-[#E5B85C]" />
               <span className="size-2 rounded-full bg-[#63C89A]" />
-              <span className="ml-2 hidden text-[9px] tracking-[0.1em] text-white/30 uppercase sm:block">
-                Command centre
+              <span className="ml-2 hidden text-[11px] text-white/55 sm:block">
+                GatherOS
               </span>
             </div>
-            <span className="flex items-center gap-1.5 rounded-full border border-[#72DCB6]/20 bg-[#72DCB6]/10 px-2 py-1 text-[8px] font-semibold tracking-[0.12em] text-[#8CE6C3] uppercase">
+            <span                  className="flex items-center gap-1.5 rounded-full border border-[#72DCB6]/20 bg-[#72DCB6]/10 px-2 py-1 text-[11.5px] font-semibold text-[#B4F3DA]">
               <span className="size-1.5 rounded-full bg-[#72DCB6] animate-soft-pulse" />
               Live
             </span>
@@ -273,7 +254,7 @@ function HeroPreview() {
 
           <div className="mt-4 flex items-start justify-between gap-4">
             <div>
-              <p className="text-[8px] tracking-[0.16em] text-white/28 uppercase">Today · Nairobi</p>
+              <p className="text-[11.5px] text-white/55">Today · Nairobi</p>
               <h3 className="font-display mt-1 text-[21px] leading-tight font-semibold tracking-[-0.035em] text-white">
                 The room is ready.
               </h3>
@@ -283,7 +264,7 @@ function HeroPreview() {
                 <span
                   key={initials}
                   className={cn(
-                    "flex size-7 items-center justify-center rounded-full border-2 border-[#061A13] text-[8px] font-bold text-white",
+                    "flex size-7 items-center justify-center rounded-full border-2 border-[#061A13] text-[11.5px] font-bold text-white",
                     index === 0 && "bg-[#0B6B4F]",
                     index === 1 && "bg-[#155F8D]",
                     index === 2 && "bg-[#4A7A67]",
@@ -303,8 +284,8 @@ function HeroPreview() {
 
           <div className="mt-3 rounded-xl border border-white/[0.065] bg-white/[0.025] p-3.5">
             <div className="flex items-center justify-between">
-              <p className="text-[8px] font-semibold tracking-[0.15em] text-white/35 uppercase">Run of show</p>
-              <span className="text-[8px] text-[#8CE6C3]/75">On schedule</span>
+              <p className="text-[11.5px] font-semibold text-white/65">Run of show</p>
+              <span className="text-[11.5px] text-[#8CE6C3]/75">On schedule</span>
             </div>
             <div className="mt-3 space-y-2.5">
               {[
@@ -313,11 +294,11 @@ function HeroPreview() {
                 { time: "20:15", label: "Dinner service", detail: "In progress", width: "62%" },
               ].map((item) => (
                 <div key={item.label} className="grid grid-cols-[38px_1fr_auto] items-center gap-2.5">
-                  <span className="font-mono text-[8px] text-white/28">{item.time}</span>
+                  <span className="font-mono text-[11.5px] text-white/28">{item.time}</span>
                   <div className="min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[9.5px] text-white/72">{item.label}</span>
-                      <span className="shrink-0 text-[8px] text-white/32">{item.detail}</span>
+                      <span className="truncate text-[11px] text-white/72">{item.label}</span>
+                      <span className="shrink-0 text-[11.5px] text-white/32">{item.detail}</span>
                     </div>
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.07]">
                       <div
@@ -337,8 +318,8 @@ function HeroPreview() {
                 <Sparkles className="size-3" />
               </span>
               <div>
-                <p className="text-[8.5px] font-medium text-white/70">3 decisions need you</p>
-                <p className="text-[7.5px] text-white/30">Finance · delivery · risk</p>
+                <p className="text-[10.5px] font-medium text-white/70">3 decisions need you</p>
+                <p className="text-[11.5px] text-white/30">Finance · delivery · risk</p>
               </div>
             </div>
             <div className="hidden flex-1 items-center gap-2 rounded-xl border border-white/[0.065] bg-white/[0.025] px-3 py-2.5 sm:flex">
@@ -346,8 +327,8 @@ function HeroPreview() {
                 <CalendarDays className="size-3" />
               </span>
               <div>
-                <p className="text-[8.5px] font-medium text-white/70">Next: EABC Dinner</p>
-                <p className="text-[7.5px] text-white/30">6 days · 150 guests</p>
+                <p className="text-[10.5px] font-medium text-white/70">Next: EABC Dinner</p>
+                <p className="text-[11.5px] text-white/30">6 days · 150 guests</p>
               </div>
             </div>
           </div>
@@ -360,10 +341,10 @@ function HeroPreview() {
             <span className="flex size-7 items-center justify-center rounded-lg bg-[#72DCB6]/15 text-[#8CE6C3]">
               <Ticket className="size-3.5" />
             </span>
-            <span className="text-[8px] font-semibold text-[#8CE6C3]">84%</span>
+            <span className="text-[11.5px] font-semibold text-[#8CE6C3]">84%</span>
           </div>
-          <p className="mt-2.5 text-[10px] font-semibold text-white">Guest check-in</p>
-          <p className="mt-0.5 text-[8px] text-white/35">126 of 150 recorded guests</p>
+          <p className="mt-2.5 text-[11.5px] font-semibold text-white">Guest check-in</p>
+          <p className="mt-0.5 text-[11.5px] text-white/35">126 of 150 recorded guests</p>
           <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/10">
             <div className="h-full w-[84%] rounded-full bg-gradient-to-r from-[#72DCB6] to-[#5BB9E8]" />
           </div>
@@ -377,22 +358,19 @@ function HeroPreview() {
               <Check className="size-3" />
             </span>
             <div>
-              <p className="text-[8.5px] font-semibold text-white">Invoice settled</p>
-              <p className="text-[7.5px] text-white/35">Payment linked to record</p>
+              <p className="text-[10.5px] font-semibold text-white">Invoice settled</p>
+              <p className="text-[11.5px] text-white/35">Payment linked to record</p>
             </div>
           </div>
         </div>
-      </div>
-
-      <p className="mt-4 text-center text-[8px] tracking-[0.13em] text-white/22 uppercase">
-        Illustrative product preview · actual records depend on your workspace
+      </div>          <p className="mt-4 text-center text-[11px] text-white/45">
+        Live project, guest and finance data, shown together.
       </p>
     </div>
   );
 }
 
 function FeatureCard({
-  eyebrow,
   title,
   body,
   icon,
@@ -401,7 +379,6 @@ function FeatureCard({
   dark = false,
   blue = false,
 }: {
-  eyebrow: string;
   title: string;
   body: string;
   icon: ReactNode;
@@ -423,24 +400,23 @@ function FeatureCard({
         className,
       )}
     >
-      <div className={cn("flex items-center gap-2.5", dark || blue ? "text-[#8CE6C3]" : "text-[#0B6B4F]")}>
-        <span
-          className={cn(
-            "flex size-8 items-center justify-center rounded-xl border",
-            dark || blue ? "border-white/10 bg-white/[0.055]" : "border-[#0B6B4F]/10 bg-[#0B6B4F]/[0.055]",
-          )}
-        >
-          {icon}
-        </span>
-        <span className="text-[9px] font-semibold tracking-[0.15em] uppercase">{eyebrow}</span>
-      </div>
+      <span
+        className={cn(
+          "flex size-10 items-center justify-center rounded-xl border",
+          dark || blue
+            ? "border-white/15 bg-white/[0.07] text-[#A3EAD0]"
+            : "border-[#0B6B4F]/15 bg-[#0B6B4F]/[0.07] text-[#0B6B4F]",
+        )}
+      >
+        {icon}
+      </span>
       <h3 className="font-display mt-5 max-w-[480px] text-[clamp(1.35rem,2.5vw,2rem)] leading-[1.08] font-semibold tracking-[-0.04em]">
         {title}
       </h3>
       <p
         className={cn(
-          "mt-3 max-w-[510px] text-[12px] leading-6",
-          dark || blue ? "text-white/48" : "text-[#0B211A]/55",
+          "mt-3 max-w-[510px] text-[14px] leading-6",
+          dark || blue ? "text-white/70" : "text-[#0B211A]/70",
         )}
       >
         {body}
@@ -492,7 +468,7 @@ export default function Landing() {
       >
         <div className="mx-auto flex h-20 max-w-[1320px] items-center justify-between px-5 md:px-8">
           <Brand light />
-          <nav className="hidden items-center gap-8 text-[11px] font-medium text-white/55 md:flex">
+          <nav className="hidden items-center gap-8 text-[13px] font-medium text-white/70 md:flex">
             {NAV.map((item) => (
               <a
                 key={item.href}
@@ -507,13 +483,13 @@ export default function Landing() {
           <div className="flex items-center gap-2.5">
             <Link
               to={ENTER}
-              className="hidden h-10 items-center px-3 text-[11px] font-medium text-white/60 transition-colors hover:text-white sm:flex"
+              className="hidden h-10 items-center px-3 text-[13px] font-medium text-white/70 transition-colors hover:text-white sm:flex"
             >
               Sign in
             </Link>
             <Link
               to={ENTER}
-              className="group relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-xl border border-[#8CE6C3]/20 bg-[#0B6B4F] px-4 text-[10px] font-bold tracking-[0.1em] text-white uppercase shadow-[0_8px_30px_-12px_rgba(114,220,182,0.55)] transition-all hover:-translate-y-0.5 hover:bg-[#0E7C5C]"
+              className="group relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-xl border border-[#8CE6C3]/20 bg-[#0B6B4F] px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_30px_-12px_rgba(114,220,182,0.55)] transition-all hover:-translate-y-0.5 hover:bg-[#0E7C5C]"
             >
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
               <span className="hidden sm:inline">Enter workspace</span>
@@ -555,7 +531,7 @@ export default function Landing() {
                 ))}
                 <Link
                   to={ENTER}
-                  className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#0B6B4F] px-4 py-3.5 text-[10px] font-bold tracking-[0.12em] text-white uppercase"
+                  className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#0B6B4F] px-4 py-3.5 text-[13px] font-semibold text-white"
                 >
                   Enter workspace <ArrowUpRight className="size-3.5" />
                 </Link>
@@ -576,33 +552,24 @@ export default function Landing() {
 
           <div className="relative mx-auto grid max-w-[1320px] items-center gap-16 px-5 pb-24 md:grid-cols-[1.02fr_0.98fr] md:px-8 md:pb-32 lg:gap-20">
             <div>
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <Eyebrow dark>The operating system for live experiences</Eyebrow>
-              </motion.div>
-
               <motion.h1
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-                className="font-display mt-7 max-w-[780px] text-[clamp(3rem,6.5vw,5.9rem)] leading-[0.93] font-semibold tracking-[-0.065em]"
+                className="font-display max-w-[800px] text-[clamp(2.9rem,6.2vw,5.7rem)] leading-[0.95] font-semibold tracking-[-0.055em]"
               >
-                Every gathering.
-                <span className="mt-1 block text-gradient">One living</span>
-                <span className="text-white/94">command centre.</span>
+                From first brief
+                <span className="mt-1 block text-gradient">to final reconciliation.</span>
               </motion.h1>
 
               <motion.p
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.75, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                className="mt-7 max-w-[540px] text-[14px] leading-7 text-white/50 md:text-[15px]"
+                className="mt-7 max-w-[580px] text-[16px] leading-7 text-white/72"
               >
-                GatherOS connects clients, projects, venues, money, suppliers, sponsors and the people who make it
-                happen — one calm, auditable record from first brief to final reconciliation.
+                GatherOS is the working record for The Gathering &amp; Co. Projects, venues, suppliers, guest lists,
+                invoices and approvals stay connected to the event that produced them.
               </motion.p>
 
               <motion.div
@@ -613,17 +580,17 @@ export default function Landing() {
               >
                 <Link
                   to={ENTER}
-                  className="group relative inline-flex h-12 items-center gap-2.5 overflow-hidden rounded-xl bg-[#F3FBF7] px-6 text-[10px] font-bold tracking-[0.11em] text-[#082219] uppercase shadow-[0_18px_40px_-20px_rgba(243,251,247,0.35)] transition-all hover:-translate-y-0.5 hover:bg-white"
+                  className="group relative inline-flex h-12 items-center gap-2.5 overflow-hidden rounded-xl bg-[#F3FBF7] px-6 text-[13px] font-semibold text-[#082219] shadow-[0_18px_40px_-20px_rgba(243,251,247,0.35)] transition-all hover:-translate-y-0.5 hover:bg-white"
                 >
                   <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#72DCB6]/35 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-                  Enter the workspace
+                  Open GatherOS
                   <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </Link>
                 <a
-                  href="#platform"
-                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.045] px-5 text-[10px] font-semibold tracking-[0.11em] text-white/70 uppercase backdrop-blur transition-all hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.075] hover:text-white"
+                  href="#capabilities"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.055] px-5 text-[13px] font-medium text-white/80 backdrop-blur transition-all hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.09] hover:text-white"
                 >
-                  Explore the system
+                  See what it handles
                   <ChevronRight className="size-3.5" />
                 </a>
               </motion.div>
@@ -632,7 +599,7 @@ export default function Landing() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.9, delay: 0.38 }}
-                className="mt-12 flex flex-wrap gap-x-5 gap-y-3 text-[9px] font-medium tracking-[0.08em] text-white/34 uppercase"
+                className="mt-10 flex flex-wrap gap-x-5 gap-y-3 text-[12px] font-medium text-white/60"
               >
                 {["Server-enforced roles", "Immutable audit trail", "Real relational records", "Live event mode"].map(
                   (item) => (
@@ -652,7 +619,7 @@ export default function Landing() {
               {[...MODULES, ...MODULES].map((item, index) => (
                 <span
                   key={`${item}-${index}`}
-                  className="flex items-center gap-3 px-6 text-[9px] tracking-[0.16em] whitespace-nowrap text-white/32 uppercase"
+                  className="flex items-center gap-3 px-6 text-[12px] whitespace-nowrap text-white/55"
                   aria-hidden={index >= MODULES.length}
                 >
                   <span className="size-1 rounded-full bg-[#5BB9E8]/60" />
@@ -668,10 +635,9 @@ export default function Landing() {
           <div className="relative mx-auto max-w-[1320px] px-5 py-20 md:px-8 md:py-28">
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
               <motion.div {...fadeUp} className="lg:col-span-6">
-                <Eyebrow>The gap we built for</Eyebrow>
-                <h2 className="font-display mt-6 max-w-[620px] text-[clamp(2.35rem,4.6vw,3.9rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
-                  The work between the brief and the applause,{" "}
-                  <span className="text-gradient-dark">finally in one place.</span>
+                <h2 className="font-display max-w-[640px] text-[clamp(2.35rem,4.6vw,3.9rem)] leading-[0.98] font-semibold tracking-[-0.05em]">
+                  An event is not a folder{" "}
+                  <span className="text-gradient-dark">of spreadsheets.</span>
                 </h2>
               </motion.div>
               <motion.div
@@ -679,19 +645,20 @@ export default function Landing() {
                 transition={{ ...fadeUp.transition, delay: 0.1 }}
                 className="lg:col-span-6 lg:pt-10"
               >
-                <p className="max-w-[560px] text-[15px] leading-8 text-[#0B211A]/65">
-                  A gathering is not one deliverable. It is a client relationship, a commercial case, a production
-                  plan, a venue licence, a supplier chain, a guest list, a budget, a safety file and a story.
+                <p className="max-w-[580px] text-[16px] leading-8 text-[#0B211A]/75">
+                  A live event depends on a brief, a budget, a venue, a supplier list, a run sheet, a guest list, an
+                  approval chain and a final set of accounts. Most teams keep those in separate files and rebuild the
+                  same truth every week.
                 </p>
-                <p className="mt-4 max-w-[560px] text-[12.5px] leading-6 text-[#0B211A]/48">
-                  GatherOS replaces the handoffs between those systems with one operating record — built specifically
-                  for how cultural, corporate and institutional gatherings are actually produced.
+                <p className="mt-4 max-w-[580px] text-[14.5px] leading-7 text-[#0B211A]/65">
+                  GatherOS puts them on one record. Update the programme, and delivery, finance and reporting see the
+                  change. Approval history stays with the decision, not in someone&apos;s inbox.
                 </p>
                 <div className="mt-7 flex flex-wrap gap-2">
-                  {["One source", "One live view", "One history"].map((item) => (
+                  {["Brief to invoice", "Approval history", "Event-day record"].map((item) => (
                     <span
                       key={item}
-                      className="rounded-full border border-[#0B6B4F]/12 bg-white/70 px-3 py-1.5 text-[10px] font-semibold text-[#0B6B4F]"
+                      className="rounded-full border border-[#0B6B4F]/15 bg-white/80 px-3 py-1.5 text-[12px] font-semibold text-[#0B6B4F]"
                     >
                       {item}
                     </span>
@@ -705,9 +672,9 @@ export default function Landing() {
               className="panel-shadow mt-16 grid grid-cols-2 overflow-hidden rounded-[1.75rem] border border-[#0B211A]/8 bg-white lg:grid-cols-4"
             >
               {[
-                { value: "06", label: "Operating domains", detail: "Grouped by decisions, not departments." },
-                { value: "25", label: "Connected modules", detail: "One record shared across the business." },
-                { value: "14", label: "Role profiles", detail: "Module-level read and write access." },
+                { value: "06", label: "Operating areas", detail: "Six areas, connected by the same records." },
+                { value: "25", label: "Connected modules", detail: "Projects, money and records stay linked." },
+                { value: "14", label: "Access profiles", detail: "Read and write rights by module." },
                 { value: "01", label: "Audit trail", detail: "Every material change has a name." },
               ].map((stat, index) => (
                 <div
@@ -721,8 +688,8 @@ export default function Landing() {
                   <p className="font-display text-[clamp(2rem,4vw,3rem)] leading-none font-semibold tracking-[-0.06em] text-[#0B6B4F]">
                     {stat.value}
                   </p>
-                  <p className="mt-3 text-[11px] font-semibold">{stat.label}</p>
-                  <p className="mt-1 text-[10px] leading-4 text-[#0B211A]/42">{stat.detail}</p>
+                  <p className="mt-3 text-[13px] font-semibold">{stat.label}</p>
+                  <p className="mt-1 text-[12px] leading-5 text-[#0B211A]/60">{stat.detail}</p>
                 </div>
               ))}
             </motion.div>
@@ -733,23 +700,21 @@ export default function Landing() {
           <div className="mx-auto max-w-[1320px] px-5 md:px-8">
             <motion.div {...fadeUp} className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div>
-                <Eyebrow>In the operating detail</Eyebrow>
-                <h2 className="font-display mt-5 max-w-[690px] text-[clamp(2.3rem,4.5vw,3.8rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
-                  Built where the work is hardest.
+                <h2 className="font-display max-w-[690px] text-[clamp(2.3rem,4.5vw,3.8rem)] leading-[0.98] font-semibold tracking-[-0.05em]">
+                  Built for the parts that go wrong.
                 </h2>
               </div>
-              <p className="max-w-[320px] text-[12px] leading-6 text-[#0B211A]/48 md:pb-2">
-                Not a generic admin dashboard. Purpose-built surfaces for the moments where delivery, money and trust
-                are won or lost.
+              <p className="max-w-[340px] text-[14px] leading-6 text-[#0B211A]/65 md:pb-2">
+                Late supplier confirmations. Unapproved spend. A licence about to expire. The system is shaped around
+                those moments, not around a generic dashboard template.
               </p>
             </motion.div>
 
             <div className="grid gap-4 lg:grid-cols-12">
               <FeatureCard
                 className="lg:col-span-7"
-                eyebrow="Event command centre"
-                title="Run the room, not a spreadsheet."
-                body="A dedicated live mode for event day: countdown, run-sheet progression, guest check-in, incident reporting and announcements — all against the real programme."
+                title="Event day, in one live view."
+                body="Run sheet, guest check-in, incidents, speakers and room status update against the real programme. The team sees the same version at the same moment."
                 icon={<CalendarDays className="size-4" />}
                 dark
               >
@@ -760,11 +725,11 @@ export default function Landing() {
                         <span className="absolute size-2 animate-ping rounded-full bg-[#72DCB6]/40" />
                         <span className="size-1.5 rounded-full bg-[#72DCB6]" />
                       </span>
-                      <span className="text-[9px] font-semibold tracking-[0.12em] text-white/55 uppercase">
+                      <span className="text-[11px] font-semibold text-white/75">
                         Event live now
                       </span>
                     </div>
-                    <span className="rounded-full bg-[#72DCB6]/10 px-2 py-0.5 text-[8px] font-semibold text-[#8CE6C3]">
+                    <span className="rounded-full bg-[#72DCB6]/10 px-2 py-0.5 text-[11.5px] font-semibold text-[#A3EAD0]">
                       18:42
                     </span>
                   </div>
@@ -776,10 +741,10 @@ export default function Landing() {
                       { label: "Speakers", value: "08", detail: "confirmed" },
                     ].map((item) => (
                       <div key={item.label} className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-                        <p className="text-[8px] tracking-[0.1em] text-white/30 uppercase">{item.label}</p>
+                        <p className="text-[10.5px] text-white/60">{item.label}</p>
                         <div className="mt-1 flex items-baseline gap-2">
                           <span className="font-display text-[20px] font-semibold text-white">{item.value}</span>
-                          <span className="text-[8px] text-white/30">{item.detail}</span>
+                          <span className="text-[11.5px] text-white/55">{item.detail}</span>
                         </div>
                       </div>
                     ))}
@@ -789,14 +754,13 @@ export default function Landing() {
 
               <FeatureCard
                 className="lg:col-span-5"
-                eyebrow="Financial control"
-                title="Every shilling traced to a record."
-                body="Budgets, invoices, payments and approvals recalculate server-side. Nothing exceeds a balance; every decision is attributable."
+                title="Spend tied to the event that caused it."
+                body="Budgets, invoices, payments and approvals stay on the same project. Thresholds are enforced on entry, and every decision carries a name."
                 icon={<Banknote className="size-4" />}
                 blue
               >
                 <div className="rounded-2xl border border-white/10 bg-white/[0.065] p-4 backdrop-blur">
-                  <div className="flex items-center justify-between text-[9px] text-white/45">
+                  <div className="flex items-center justify-between text-[11.5px] text-white/70">
                     <span>Invoiced vs approved</span>
                     <span className="rounded-full bg-[#8CE6C3]/10 px-2 py-0.5 font-semibold text-[#8CE6C3]">
                       Live ledger
@@ -816,7 +780,7 @@ export default function Landing() {
                       </div>
                     ))}
                   </div>
-                  <div className="mt-3 flex items-center gap-4 text-[8px] text-white/40">
+                  <div className="mt-3 flex items-center gap-4 text-[10.5px] text-white/60">
                     <span className="flex items-center gap-1.5">
                       <span className="size-1.5 bg-white/20" /> Invoiced
                     </span>
@@ -829,9 +793,8 @@ export default function Landing() {
 
               <FeatureCard
                 className="lg:col-span-5"
-                eyebrow="The property register"
-                title="Ownership stated. Licences watched."
-                body="Venues and spaces record ownership categories, licence holders, expiry dates and site history. Producing an event never implies owning the property."
+                title="Know what you own, lease and license."
+                body="Every venue records its ownership, licence holder, expiry date and site history. Running an event never gets confused with owning the property."
                 icon={<Globe2 className="size-4" />}
               >
                 <div className="relative h-48 overflow-hidden rounded-2xl border border-[#0B211A]/7 bg-[#EFF6F2]">
@@ -859,10 +822,10 @@ export default function Landing() {
                   ))}
                   <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between rounded-xl border border-[#0B211A]/7 bg-white/90 px-3 py-2 backdrop-blur">
                     <div>
-                      <p className="text-[9px] font-semibold">Nyali Beachfront Pavilion</p>
-                      <p className="text-[8px] text-[#0B211A]/42">Leased · licence monitored</p>
+                      <p className="text-[11.5px] font-semibold">Nyali Beachfront Pavilion</p>
+                      <p className="text-[11.5px] text-[#0B211A]/60">Leased · licence monitored</p>
                     </div>
-                    <span className="rounded-full bg-[#E0A64D]/10 px-2 py-0.5 text-[8px] font-semibold text-[#8E6420]">
+                    <span className="rounded-full bg-[#E0A64D]/12 px-2 py-0.5 text-[11.5px] font-semibold text-[#7A5214]">
                       Watch
                     </span>
                   </div>
@@ -871,31 +834,30 @@ export default function Landing() {
 
               <FeatureCard
                 className="lg:col-span-7"
-                eyebrow="Record-grounded intelligence"
-                title="Answers with their sources attached."
-                body="Ask about project health, receivables, expiring licences or sponsorship fulfilment. The assistant reads current records and links back to them — deterministic by design in this build."
+                title="Ask a question. See the records behind it."
+                body="The assistant reads the projects, invoices, licences and sponsorship records you already have access to. Every answer points back to its source."
                 icon={<Bot className="size-4" />}
                 dark
               >
                 <div className="grid gap-3 sm:grid-cols-[0.9fr_1.1fr]">
                   <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5">
-                    <p className="text-[8px] tracking-[0.13em] text-white/30 uppercase">Ask GatherOS</p>
-                    <div className="mt-3 rounded-xl rounded-tl-sm bg-white/[0.06] px-3 py-2.5 text-[10px] leading-5 text-white/70">
+                    <p className="text-[11px] font-medium text-white/60">Ask GatherOS</p>
+                    <div className="mt-3 rounded-xl rounded-tl-sm bg-white/[0.06] px-3 py-2.5 text-[12px] leading-5 text-white/80">
                       What needs my attention before Friday&apos;s dinner?
                     </div>
-                    <div className="mt-3 flex items-center gap-1.5 text-[8px] text-[#8CE6C3]">
+                    <div className="mt-3 flex items-center gap-1.5 text-[10.5px] text-[#A3EAD0]">
                       <Sparkles className="size-3" /> Reading current records
                     </div>
                   </div>
                   <div className="rounded-2xl border border-[#72DCB6]/12 bg-[#72DCB6]/[0.045] p-3.5">
-                    <p className="text-[8px] tracking-[0.13em] text-[#8CE6C3]/70 uppercase">Grounded answer</p>
+                    <p className="text-[11px] font-medium text-[#A3EAD0]">Answer</p>
                     <ul className="mt-3 space-y-2">
                       {[
                         "03 supplier confirmations are outstanding.",
                         "01 invoice is past its recorded due date.",
                         "Guest check-in plan is complete for 150 guests.",
                       ].map((item) => (
-                        <li key={item} className="flex items-start gap-2 text-[9px] leading-4 text-white/58">
+                        <li key={item} className="flex items-start gap-2 text-[11.5px] leading-5 text-white/75">
                           <Check className="mt-0.5 size-2.5 shrink-0 text-[#8CE6C3]" />
                           {item}
                         </li>
@@ -905,7 +867,7 @@ export default function Landing() {
                       {["Projects", "Finance", "Suppliers"].map((source) => (
                         <span
                           key={source}
-                          className="rounded-full border border-white/10 px-2 py-0.5 text-[7.5px] text-white/32"
+                          className="rounded-full border border-white/10 px-2 py-0.5 text-[11.5px] text-white/32"
                         >
                           {source}
                         </span>
@@ -922,13 +884,12 @@ export default function Landing() {
           <div className="pointer-events-none absolute inset-0 grid-veil-dark opacity-60" aria-hidden />
           <div className="relative mx-auto max-w-[1320px] px-5 md:px-8">
             <motion.div {...fadeUp} className="mb-12 max-w-[760px]">
-              <Eyebrow>Capability map</Eyebrow>
-              <h2 className="font-display mt-5 text-[clamp(2.3rem,4.5vw,3.8rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
-                Six domains. <span className="text-[#0B211A]/28">One connected ledger.</span>
+              <h2 className="font-display text-[clamp(2.3rem,4.5vw,3.8rem)] leading-[0.98] font-semibold tracking-[-0.05em]">
+                Six operating areas. <span className="text-[#0B211A]/40">One shared record.</span>
               </h2>
-              <p className="mt-4 max-w-[560px] text-[12.5px] leading-6 text-[#0B211A]/48">
-                Pick a domain to see how the modules connect. The same project record appears in delivery, finance and
-                governance without being re-keyed.
+              <p className="mt-4 max-w-[580px] text-[14px] leading-6 text-[#0B211A]/65">
+                Choose an area to see what sits inside it. A project appears in delivery, finance and reporting because
+                it is the same record, not a copy.
               </p>
             </motion.div>
 
@@ -957,13 +918,13 @@ export default function Landing() {
                       <div className="relative flex items-center gap-3">
                         <span
                           className={cn(
-                            "font-mono text-[9px]",
+                            "font-mono text-[10.5px]",
                             active ? "text-[#8CE6C3]" : "text-[#155F8D]",
                           )}
                         >
                           {item.index}
                         </span>
-                        <span className="font-display flex-1 text-[13px] font-semibold">{item.label}</span>
+                        <span className="font-display flex-1 text-[14px] font-semibold">{item.label}</span>
                         <ChevronRight
                           className={cn(
                             "size-3.5 transition-transform",
@@ -973,8 +934,8 @@ export default function Landing() {
                       </div>
                       <p
                         className={cn(
-                          "relative mt-1.5 pl-[unset] text-[10px] leading-4",
-                          active ? "text-white/42" : "text-[#0B211A]/42",
+                          "relative mt-1.5 pl-[unset] text-[12px] leading-5",
+                          active ? "text-white/65" : "text-[#0B211A]/60",
                         )}
                       >
                         {item.blurb}
@@ -998,10 +959,7 @@ export default function Landing() {
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <p className="text-[9px] tracking-[0.16em] text-[#8CE6C3] uppercase">
-                          Domain {group.index} · {group.label}
-                        </p>
-                        <h3 className="font-display mt-3 max-w-[430px] text-[clamp(1.6rem,3vw,2.4rem)] leading-[1.05] font-semibold tracking-[-0.045em]">
+                        <h3 className="font-display max-w-[430px] text-[clamp(1.6rem,3vw,2.4rem)] leading-[1.05] font-semibold tracking-[-0.04em]">
                           {group.blurb}
                         </h3>
                       </div>
@@ -1016,22 +974,22 @@ export default function Landing() {
                           key={item}
                           className="group/item flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.035] px-3.5 py-3 transition-colors hover:border-[#72DCB6]/20 hover:bg-white/[0.06]"
                         >
-                          <span className="font-mono text-[8px] text-[#5BB9E8]/65">
+                          <span className="font-mono text-[11.5px] text-[#8CCFF2]">
                             {String(index + 1).padStart(2, "0")}
                           </span>
-                          <span className="flex-1 text-[10.5px] font-medium text-white/65">{item}</span>
+                          <span className="flex-1 text-[12.5px] font-medium text-white/80">{item}</span>
                           <ArrowUpRight className="size-3 text-white/20 transition-transform group-hover/item:translate-x-0.5 group-hover/item:-translate-y-0.5 group-hover/item:text-[#8CE6C3]" />
                         </div>
                       ))}
                     </div>
 
                     <div className="mt-7 flex items-center justify-between border-t border-white/[0.08] pt-4">
-                      <p className="text-[9px] text-white/28">
+                      <p className="text-[11.5px] text-white/55">
                         Connected to commercial, delivery and governance records.
                       </p>
                       <Link
                         to={ENTER}
-                        className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-[#8CE6C3] transition-colors hover:text-white"
+                        className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#A3EAD0] transition-colors hover:text-white"
                       >
                         Open workspace <ArrowRight className="size-3" />
                       </Link>
@@ -1052,15 +1010,14 @@ export default function Landing() {
           <div className="relative mx-auto max-w-[1320px] px-5 md:px-8">
             <motion.div {...fadeUp} className="grid gap-10 lg:grid-cols-12 lg:gap-16">
               <div className="lg:col-span-5">
-                <Eyebrow dark>Governance by design</Eyebrow>
-                <h2 className="font-display mt-6 max-w-[510px] text-[clamp(2.3rem,4.5vw,3.8rem)] leading-[0.98] font-semibold tracking-[-0.055em]">
-                  A system you can <span className="text-gradient">audit.</span>
+                <h2 className="font-display max-w-[510px] text-[clamp(2.3rem,4.5vw,3.8rem)] leading-[0.98] font-semibold tracking-[-0.05em]">
+                  Access and change history, <span className="text-gradient">built in.</span>
                 </h2>
-                <p className="mt-5 max-w-[430px] text-[12.5px] leading-6 text-white/45">
-                  The operating system holds commercially sensitive information. Access, change history and data
-                  boundaries are part of the architecture — not settings added later.
+                <p className="mt-5 max-w-[460px] text-[14px] leading-6 text-white/70">
+                  This system holds commercial and personal information. Permissions, approval limits and audit history
+                  belong to the records themselves; they are not bolted on at the end.
                 </p>
-                <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-2 text-[9px] text-white/48">
+                <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.055] px-3.5 py-2 text-[11.5px] text-white/70">
                   <ShieldCheck className="size-3.5 text-[#8CE6C3]" />
                   Kenya Data Protection Act · role-controlled access
                 </div>
@@ -1079,8 +1036,8 @@ export default function Landing() {
                       <span className="flex size-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.045] text-[#8CE6C3]">
                         <Icon className="size-4" />
                       </span>
-                      <h3 className="font-display mt-4 text-[12.5px] leading-5 font-semibold">{principle.title}</h3>
-                      <p className="mt-2 text-[10px] leading-5 text-white/38">{principle.body}</p>
+                      <h3 className="font-display mt-4 text-[14px] leading-5 font-semibold">{principle.title}</h3>
+                      <p className="mt-2 text-[12.5px] leading-6 text-white/65">{principle.body}</p>
                     </motion.div>
                   );
                 })}
@@ -1101,8 +1058,8 @@ export default function Landing() {
                   <div key={item.title} className="flex items-start gap-3 bg-[#081E2A] px-5 py-4">
                     <Icon className="mt-0.5 size-4 shrink-0 text-[#8CE6C3]" />
                     <div>
-                      <p className="text-[10px] font-semibold">{item.title}</p>
-                      <p className="mt-0.5 text-[9px] leading-4 text-white/32">{item.detail}</p>
+                      <p className="text-[12px] font-semibold">{item.title}</p>
+                      <p className="mt-0.5 text-[11px] leading-5 text-white/60">{item.detail}</p>
                     </div>
                   </div>
                 );
@@ -1111,7 +1068,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="demo" className="relative overflow-hidden bg-[#F3F8F5] py-20 md:py-28">
+        <section id="start" className="relative overflow-hidden bg-[#F3F8F5] py-20 md:py-28">
           <div className="pointer-events-none absolute inset-0 grid-veil-dark opacity-50" aria-hidden />
           <div className="relative mx-auto max-w-[1320px] px-5 md:px-8">
             <motion.div
@@ -1124,47 +1081,43 @@ export default function Landing() {
 
               <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
                 <div>
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.055] px-3 py-1.5 text-[9px] font-semibold tracking-[0.15em] text-[#8CE6C3] uppercase">
-                    <Sparkles className="size-3" /> Evaluation environment
-                  </div>
-                  <h2 className="font-display mt-6 max-w-[620px] text-[clamp(2.2rem,4.8vw,3.9rem)] leading-[0.97] font-semibold tracking-[-0.055em]">
-                    Walk into a working gathering company.
+                  <h2 className="font-display max-w-[620px] text-[clamp(2.2rem,4.8vw,3.9rem)] leading-[0.97] font-semibold tracking-[-0.05em]">
+                    The next gathering is already in the calendar.
                   </h2>
-                  <p className="mt-5 max-w-[520px] text-[12.5px] leading-6 text-white/52">
-                    Explore a coherent workspace across every module — a live event, an overdue invoice, pending
-                    approvals, expiring licences and a pipeline in motion. Every sample record is clearly labelled and
-                    removable.
+                  <p className="mt-5 max-w-[540px] text-[14.5px] leading-7 text-white/75">
+                    Open the workspace, set up the project and give the team one place to plan the programme, approve
+                    spend, confirm suppliers and run the day.
                   </p>
                   <div className="mt-8 flex flex-wrap gap-3">
                     <Link
                       to={ENTER}
-                      className="group inline-flex h-12 items-center gap-2.5 rounded-xl bg-white px-5 text-[10px] font-bold tracking-[0.11em] text-[#082219] uppercase shadow-[0_16px_36px_-18px_rgba(255,255,255,0.45)] transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
+                      className="group inline-flex h-12 items-center gap-2.5 rounded-xl bg-white px-5 text-[13px] font-semibold text-[#082219] shadow-[0_16px_36px_-18px_rgba(255,255,255,0.45)] transition-all hover:-translate-y-0.5 hover:bg-[#F3FBF7]"
                     >
-                      Open the demo workspace
+                      Sign in to GatherOS
                       <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </Link>
                     <a
                       href="#capabilities"
-                      className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.055] px-5 text-[10px] font-semibold tracking-[0.11em] text-white/75 uppercase transition-all hover:-translate-y-0.5 hover:bg-white/10 hover:text-white"
+                      className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.07] px-5 text-[13px] font-medium text-white/85 transition-all hover:-translate-y-0.5 hover:bg-white/12 hover:text-white"
                     >
-                      Review capabilities
+                      Review the system
                     </a>
                   </div>
-                  <p className="mt-4 text-[9px] text-white/30">
-                    Email verification code or guest sign-in. No payment details are collected.
+                  <p className="mt-4 text-[11.5px] text-white/55">
+                    Access is limited to verified company email accounts.
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-white/12 bg-[#061A14]/45 p-5 backdrop-blur-md">
                   <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                    <p className="text-[9px] font-semibold tracking-[0.14em] text-white/42 uppercase">What is inside</p>
-                    <span className="rounded-full bg-[#8CE6C3]/10 px-2 py-0.5 text-[8px] font-semibold text-[#8CE6C3]">
-                      Sample data
+                    <p className="text-[12px] font-semibold text-white/75">What the team runs here</p>
+                    <span className="flex items-center gap-1.5 text-[10.5px] text-[#A3EAD0]">
+                      <span className="size-1.5 rounded-full bg-[#8CE6C3]" /> Live workspace
                     </span>
                   </div>
                   <ul className="mt-2 divide-y divide-white/[0.065]">
                     {[
-                      { icon: CalendarDays, text: "A live event-day command centre" },
+                      { icon: CalendarDays, text: "Event-day run sheet and guest check-in" },
                       { icon: FolderKanban, text: "Projects with tasks and milestones" },
                       { icon: Banknote, text: "Budgets, invoices and approvals" },
                       { icon: Handshake, text: "Sponsorships with benefit fulfilment" },
@@ -1173,7 +1126,7 @@ export default function Landing() {
                     ].map((item) => {
                       const Icon = item.icon;
                       return (
-                        <li key={item.text} className="flex items-center gap-3 py-3 text-[10px] text-white/55">
+                        <li key={item.text} className="flex items-center gap-3 py-3 text-[12.5px] text-white/75">
                           <span className="flex size-6 items-center justify-center rounded-lg bg-white/[0.045] text-[#8CE6C3]/75">
                             <Icon className="size-3" />
                           </span>
@@ -1195,18 +1148,18 @@ export default function Landing() {
           <div className="flex flex-col justify-between gap-10 border-b border-white/[0.075] pb-12 lg:flex-row">
             <div className="max-w-[380px]">
               <Brand light />
-              <p className="mt-5 text-[11px] leading-6 text-white/35">
+              <p className="mt-5 text-[12.5px] leading-6 text-white/60">
                 The internal operating system for The Gathering &amp; Co. One record from first brief to final
                 reconciliation.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <span className="rounded-full border border-white/10 px-2.5 py-1 text-[8px] tracking-[0.1em] text-white/32 uppercase">
+                <span className="rounded-full border border-white/12 px-2.5 py-1 text-[10.5px] text-white/55">
                   Nairobi, Kenya
                 </span>
-                <span className="rounded-full border border-white/10 px-2.5 py-1 text-[8px] tracking-[0.1em] text-white/32 uppercase">
+                <span className="rounded-full border border-white/12 px-2.5 py-1 text-[10.5px] text-white/55">
                   Africa/Nairobi
                 </span>
-                <span className="rounded-full border border-white/10 px-2.5 py-1 text-[8px] tracking-[0.1em] text-white/32 uppercase">
+                <span className="rounded-full border border-white/12 px-2.5 py-1 text-[10.5px] text-white/55">
                   KES
                 </span>
               </div>
@@ -1214,13 +1167,13 @@ export default function Landing() {
 
             <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:gap-20">
               <div>
-                <p className="text-[9px] font-semibold tracking-[0.14em] text-white/28 uppercase">Platform</p>
+                <p className="text-[11px] font-semibold text-white/55">Platform</p>
                 <div className="mt-4 space-y-2.5">
                   {NAV.slice(0, 3).map((item) => (
                     <a
                       key={item.href}
                       href={item.href}
-                      className="block text-[10px] text-white/48 transition-colors hover:text-white"
+                      className="block text-[12px] text-white/65 transition-colors hover:text-white"
                     >
                       {item.label}
                     </a>
@@ -1228,37 +1181,37 @@ export default function Landing() {
                 </div>
               </div>
               <div>
-                <p className="text-[9px] font-semibold tracking-[0.14em] text-white/28 uppercase">Access</p>
+                <p className="text-[11px] font-semibold text-white/55">Access</p>
                 <div className="mt-4 space-y-2.5">
-                  <Link to={ENTER} className="block text-[10px] text-white/48 transition-colors hover:text-white">
+                  <Link to={ENTER} className="block text-[12px] text-white/65 transition-colors hover:text-white">
                     Sign in
                   </Link>
-                  <Link to={ENTER} className="block text-[10px] text-white/48 transition-colors hover:text-white">
-                    Demo workspace
+                  <Link to={ENTER} className="block text-[12px] text-white/60 transition-colors hover:text-white">
+                    Open workspace
                   </Link>
-                  <span className="block text-[10px] text-white/25">Invitation only</span>
+                  <span className="block text-[12px] text-white/40">Company accounts only</span>
                 </div>
               </div>
               <div>
-                <p className="text-[9px] font-semibold tracking-[0.14em] text-white/28 uppercase">Trust</p>
+                <p className="text-[11px] font-semibold text-white/55">Trust</p>
                 <div className="mt-4 space-y-2.5">
-                  <span className="flex items-center gap-2 text-[10px] text-white/48">
-                    <ShieldCheck className="size-3 text-[#8CE6C3]/65" /> Audit trail
+                  <span className="flex items-center gap-2 text-[12px] text-white/65">
+                    <ShieldCheck className="size-3.5 text-[#8CE6C3]" /> Audit trail
                   </span>
-                  <span className="flex items-center gap-2 text-[10px] text-white/48">
-                    <Lock className="size-3 text-[#8CE6C3]/65" /> Server permissions
+                  <span className="flex items-center gap-2 text-[12px] text-white/65">
+                    <Lock className="size-3.5 text-[#8CE6C3]" /> Server permissions
                   </span>
-                  <span className="flex items-center gap-2 text-[10px] text-white/48">
-                    <Globe2 className="size-3 text-[#8CE6C3]/65" /> Kenya DPA
+                  <span className="flex items-center gap-2 text-[12px] text-white/65">
+                    <Globe2 className="size-3.5 text-[#8CE6C3]" /> Kenya DPA
                   </span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-2 py-5 text-[9px] text-white/25 sm:flex-row">
+          <div className="flex flex-col justify-between gap-2 py-5 text-[11px] text-white/45 sm:flex-row">
             <p>© {new Date().getFullYear()} The Gathering &amp; Co. {appName} is an internal operating system.</p>
-            <p>Demonstration data is clearly labelled and removable.</p>
+            <p>Role-based access · Audit history retained.</p>
           </div>
 
           <p

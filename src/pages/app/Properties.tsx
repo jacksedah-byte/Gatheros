@@ -80,7 +80,7 @@ export default function Properties() {
       <PageHeader
         eyebrow="Module 06 · Event properties & IP"
         title="Event properties"
-        description="Owned, licensed and co-owned event concepts are managed as properties with editions, licensing obligations and their own financial performance. Producing an event does not imply ownership."
+        description="Owned, licensed and co-owned event properties, with editions, licence obligations and their own financial results."
         actions={
           canWrite ? (
             <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
@@ -125,12 +125,12 @@ export default function Properties() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-display text-sm font-semibold">{property.name as string}</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">{property.category as string ?? "Uncategorised"} · {editionCount} edition{editionCount === 1 ? "" : "s"}</p>
+                    <p className="mt-0.5 text-[11.5px] text-muted-foreground">{property.category as string ?? "Uncategorised"} · {editionCount} edition{editionCount === 1 ? "" : "s"}</p>
                   </div>
                   <StatusPill value={property.status as string} />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded border border-border px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">
+                  <span className="rounded border border-border px-1.5 py-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">
                     {titleCase(property.ownership as string)}
                   </span>
                   {property.licenceExpiry && Number(property.licenceExpiry) < now + 60 * 86_400_000 && (
@@ -186,7 +186,7 @@ export default function Properties() {
               <Panel title="Editions" description="Each edition maintains its own budget, attendance, revenue and event record." bodyClassName="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[620px] text-xs">
-                    <thead className="border-b border-border text-left text-[9px] uppercase tracking-wide text-muted-foreground">
+                    <thead className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Edition</th>
                         <th className="px-3 py-2">Date</th>
@@ -229,11 +229,11 @@ export default function Properties() {
                       <span className={cn("mt-1 size-1.5 rounded-full", item.ok ? "bg-emerald-600" : "bg-amber-500")} />
                       <div>
                         <p className="font-medium">{item.label}</p>
-                        <p className="text-[10px] leading-4 text-muted-foreground">{item.detail}</p>
+                        <p className="text-[11.5px] leading-4 text-muted-foreground">{item.detail}</p>
                       </div>
                     </div>
                   ))}
-                  <p className="text-[10px] leading-4 text-muted-foreground">
+                  <p className="text-[11.5px] leading-4 text-muted-foreground">
                     This checklist reflects recorded fields, not a legal opinion. Licence obligations must be confirmed against the executed agreement.
                   </p>
                 </div>

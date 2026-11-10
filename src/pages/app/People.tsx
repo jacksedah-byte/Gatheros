@@ -49,7 +49,7 @@ export default function People() {
       <PageHeader
         eyebrow="Module 14 · People & Workforce"
         title="People and workforce"
-        description="Employees, contractors, freelancers and event personnel with restricted personal information. Workforce records support project allocation, timesheets and event staffing."
+        description="Employees, contractors and event crew, with assignment, timesheets and restricted personal details."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -86,19 +86,19 @@ export default function People() {
               return (
                 <div>
                   <p className="label-eyebrow mb-2 text-muted-foreground">Timesheet history</p>
-                  <div className="mb-2 flex gap-2 text-[10px]">
+                  <div className="mb-2 flex gap-2 text-[11.5px]">
                     <span className="border border-border px-2 py-1">{entries.length} entries</span>
                     <span className="border border-border px-2 py-1">{entries.reduce((s, t) => s + Number(t.hours), 0)} hours</span>
                   </div>
                   {entries.map((entry) => (
-                    <div key={entry._id as string} className="flex items-center gap-2 border-b border-border py-1 text-[10px] last:border-0">
+                    <div key={entry._id as string} className="flex items-center gap-2 border-b border-border py-1 text-[11.5px] last:border-0">
                       <span>{projectName(entry.projectId)}</span>
                       <span className="ml-auto">{entry.hours as number}h</span>
                       <StatusPill value={entry.status as string} />
                     </div>
                   ))}
-                  {entries.length === 0 && <p className="text-[10px] text-muted-foreground">No timesheets recorded.</p>}
-                  <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+                  {entries.length === 0 && <p className="text-[11.5px] text-muted-foreground">No timesheets recorded.</p>}
+                  <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
                     Personal data access is restricted by role. Use the HR/administration role for sensitive records and never place identity documents in general project notes.
                   </p>
                 </div>

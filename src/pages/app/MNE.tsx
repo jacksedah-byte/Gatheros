@@ -62,7 +62,7 @@ export default function MNE() {
       <PageHeader
         eyebrow="Module 18 · Monitoring, Evaluation & Impact"
         title="Indicators, evaluation and learning"
-        description="Baselines, targets and current values with an explicit data source for every indicator. Outputs are not presented as impact, and figures without an attributable source are flagged for review."
+        description="Indicators, baselines and evaluations with a named source for every figure. Outputs are not treated as evidence of impact."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -92,20 +92,20 @@ export default function MNE() {
               { key: "projectId", header: "Scope", hideOnMobile: true, render: (row) => projectName(row.projectId) },
               { key: "target", header: "Target", align: "right", render: (row) => `${num(row.target as number)} ${row.unit as string}` },
               { key: "current", header: "Current", align: "right", render: (row) => `${num(row.current as number)} ${row.unit as string}` },
-              { key: "dataSource", header: "Source", render: (row) => row.dataSource ? <span className="text-[10px] text-emerald-700 dark:text-emerald-400">Recorded</span> : <span className="text-[10px] text-amber-700 dark:text-amber-400">Missing</span> },
+              { key: "dataSource", header: "Source", render: (row) => row.dataSource ? <span className="text-[11.5px] text-emerald-700 dark:text-emerald-400">Recorded</span> : <span className="text-[11.5px] text-amber-700 dark:text-amber-400">Missing</span> },
             ]}
             detailExtra={(row) => (
               <div className="space-y-2 text-[11px]">
                 <div>
                   <p className="label-eyebrow mb-1 text-muted-foreground">Progress against target</p>
                   <Meter value={progress(row)} max={100} />
-                  <p className="mt-1 text-[9px] text-muted-foreground">Baseline {num(row.baseline as number)} → current {num(row.current as number)} → target {num(row.target as number)} {row.unit as string}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">Baseline {num(row.baseline as number)} → current {num(row.current as number)} → target {num(row.target as number)} {row.unit as string}</p>
                 </div>
                 <p><span className="text-muted-foreground">Results level:</span> {titleCase(row.level as string)}</p>
                 <p><span className="text-muted-foreground">Source:</span> {row.dataSource as string ?? "No source recorded — verify before reporting"}</p>
                 <p><span className="text-muted-foreground">Frequency:</span> {row.frequency as string ?? "Not set"}</p>
                 {row.notes && <p className="leading-5">{row.notes as string}</p>}
-                <p className="text-[9px] leading-4 text-muted-foreground">Progress is calculated against the recorded baseline and target. Non-additive units are not consolidated into a single portfolio score.</p>
+                <p className="text-[11px] leading-4 text-muted-foreground">Progress is calculated against the recorded baseline and target. Non-additive units are not consolidated into a single portfolio score.</p>
               </div>
             )}
           />
@@ -118,7 +118,7 @@ export default function MNE() {
                   <StatusPill value={indicator.level as string} />
                 </div>
                 <Meter value={progress(indicator)} max={100} />
-                <p className="mt-1 text-[9px] text-muted-foreground">{num(indicator.current as number)} of {num(indicator.target as number)} {indicator.unit as string} · {Math.round(progress(indicator))}% of target path</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{num(indicator.current as number)} of {num(indicator.target as number)} {indicator.unit as string} · {Math.round(progress(indicator))}% of target path</p>
               </div>
             ))}
           </div>

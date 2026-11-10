@@ -65,7 +65,7 @@ export default function Marketing() {
       <PageHeader
         eyebrow="Module 13 · Marketing & Communications"
         title="Marketing operations"
-        description="Campaigns, content approvals and performance attribution. Content requires review and approval before publication; performance metrics are recorded from external platforms rather than invented."
+        description="Campaigns, content approvals and performance. Nothing publishes without review, and metrics come from the platform that recorded them."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -170,13 +170,13 @@ export default function Marketing() {
             <div className="divide-y divide-border">
               {(content ?? []).filter((c) => c.publishAt).sort((a, b) => Number(a.publishAt) - Number(b.publishAt)).map((item) => (
                 <div key={item._id as string} className="flex items-center gap-2 px-3 py-2 text-[11px]">
-                  <span className="w-20 text-[10px] text-muted-foreground">{date(item.publishAt as number, "d MMM")}</span>
+                  <span className="w-20 text-[11.5px] text-muted-foreground">{date(item.publishAt as number, "d MMM")}</span>
                   <Megaphone className="size-3 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{item.title as string}</span>
                   <StatusPill value={item.approvalStatus as string} />
                 </div>
               ))}
-              {(content ?? []).filter((c) => c.publishAt).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No scheduled content.</p>}
+              {(content ?? []).filter((c) => c.publishAt).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No scheduled content.</p>}
             </div>
           </Panel>
         </TabsContent>

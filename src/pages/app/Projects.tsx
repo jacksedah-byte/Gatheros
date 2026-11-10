@@ -83,7 +83,7 @@ export default function Projects() {
       <PageHeader
         eyebrow="Module 04 · Projects"
         title="Project delivery"
-        description="Commissioned engagements, internal initiatives and event projects. Health is based on visible delivery factors — overdue work, missed milestones, budget variance and recorded risk, not an arbitrary percentage."
+        description="Commissioned work and internal initiatives, with tasks, milestones, risks, budget and delivery health on one record."
         actions={
           canWrite ? (
             <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
@@ -133,7 +133,7 @@ export default function Projects() {
                       <div className="h-1 flex-1 bg-muted">
                         <div className="h-full bg-[#1F5F8B]" style={{ width: `${progress.pct}%` }} />
                       </div>
-                      <span className="text-[10px] tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>
+                      <span className="text-[11.5px] tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>
                     </div>
                   );
                 },
@@ -157,7 +157,7 @@ export default function Projects() {
               <div key={status} className="w-[260px] shrink-0 border border-border bg-card">
                 <div className="flex items-center justify-between border-b border-border px-3 py-2">
                   <p className="text-xs font-semibold">{titleCase(status)}</p>
-                  <span className="text-[10px] text-muted-foreground">{items.length}</span>
+                  <span className="text-[11.5px] text-muted-foreground">{items.length}</span>
                 </div>
                 <div className="space-y-2 p-2">
                   {items.map((project) => {
@@ -173,18 +173,18 @@ export default function Projects() {
                           <p className="text-[11px] font-medium leading-4">{project.name as string}</p>
                           <StatusPill value={project.health as string} />
                         </div>
-                        <p className="mt-1 text-[10px] text-muted-foreground">{orgName(project.organisationId)}</p>
+                        <p className="mt-1 text-[11.5px] text-muted-foreground">{orgName(project.organisationId)}</p>
                         <div className="mt-2 h-1 bg-muted">
                           <div className="h-full bg-[#1F5F8B]" style={{ width: `${progress.pct}%` }} />
                         </div>
-                        <div className="mt-1 flex justify-between text-[9px] text-muted-foreground">
+                        <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
                           <span>{project.code as string}</span>
                           <span>Due {dueLabel(project.endDate as number)}</span>
                         </div>
                       </button>
                     );
                   })}
-                  {items.length === 0 && <p className="py-6 text-center text-[10px] text-muted-foreground">No projects</p>}
+                  {items.length === 0 && <p className="py-6 text-center text-[11.5px] text-muted-foreground">No projects</p>}
                 </div>
               </div>
             );
@@ -233,7 +233,7 @@ function TimelineView({ projects }: { projects: Record<string, any>[] }) {
   return (
     <Panel title="Portfolio timeline" description="Recorded project windows. Dates are planning inputs, not a promise of delivery." bodyClassName="p-0">
       <div className="min-w-[680px]">
-        <div className="flex border-b border-border px-3 py-1.5 text-[9px] text-muted-foreground">
+        <div className="flex border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground">
           <div className="w-56 shrink-0">Project</div>
           <div className="relative flex-1">
             <span>{date(min, "d MMM")}</span>
@@ -253,7 +253,7 @@ function TimelineView({ projects }: { projects: Record<string, any>[] }) {
             >
               <div className="w-56 shrink-0 pr-3">
                 <p className="truncate text-[11px] font-medium">{project.name as string}</p>
-                <p className="text-[9px] text-muted-foreground">{project.code as string} · {titleCase(String(project.health))}</p>
+                <p className="text-[11px] text-muted-foreground">{project.code as string} · {titleCase(String(project.health))}</p>
               </div>
               <div className="relative h-4 flex-1 bg-muted/40">
                 <div

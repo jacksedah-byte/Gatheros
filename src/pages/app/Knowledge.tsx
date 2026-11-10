@@ -99,7 +99,7 @@ export default function Knowledge() {
       <PageHeader
         eyebrow="Module 19 · Knowledge & Document Management"
         title="Institutional knowledge"
-        description="Controlled documents, versions and SOPs stored in Convex file storage. Every upload creates a version record and an audit entry. Confidential documents are permission-checked on the server."
+        description="Controlled documents, versions and SOPs. Each upload creates a new version and an audit entry; confidential files are checked against your role."
         actions={
           canWrite ? (
             <Button size="sm" className="gap-1.5" onClick={() => setOpen(true)}>
@@ -146,17 +146,17 @@ export default function Knowledge() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 border border-border p-2">
                   <div>
-                    <p className="text-[10px] font-medium">{row.name as string}</p>
-                    <p className="text-[9px] text-muted-foreground">v{row.version as number} · {(row.mimeType as string) ?? "unknown type"} · {row.size ? `${Math.max(1, Math.round(Number(row.size) / 1024))} KB` : "size not recorded"}</p>
+                    <p className="text-[11.5px] font-medium">{row.name as string}</p>
+                    <p className="text-[11px] text-muted-foreground">v{row.version as number} · {(row.mimeType as string) ?? "unknown type"} · {row.size ? `${Math.max(1, Math.round(Number(row.size) / 1024))} KB` : "size not recorded"}</p>
                   </div>
                   <DocumentLink documentId={row._id as string} />
                 </div>
-                {row.externalUrl && <a href={row.externalUrl as string} target="_blank" rel="noreferrer" className="block truncate text-[10px] text-[#1F5F8B] underline underline-offset-2">{row.externalUrl as string}</a>}
-                <div className="grid grid-cols-2 gap-2 text-[10px]">
+                {row.externalUrl && <a href={row.externalUrl as string} target="_blank" rel="noreferrer" className="block truncate text-[11.5px] text-[#1F5F8B] underline underline-offset-2">{row.externalUrl as string}</a>}
+                <div className="grid grid-cols-2 gap-2 text-[11.5px]">
                   <div className="border border-border p-2"><p className="text-muted-foreground">Expiry</p><p>{date(row.expiryDate as number)}</p></div>
                   <div className="border border-border p-2"><p className="text-muted-foreground">Confidential</p><p>{row.confidential ? "Yes — restricted" : "No"}</p></div>
                 </div>
-                <p className="text-[9px] leading-4 text-muted-foreground">Each upload stores an immutable version record. Renaming or changing status does not overwrite the stored file.</p>
+                <p className="text-[11px] leading-4 text-muted-foreground">Each upload stores an immutable version record. Renaming or changing status does not overwrite the stored file.</p>
               </div>
             )}
           />
@@ -172,7 +172,7 @@ export default function Knowledge() {
             hideCreate={!canWrite}
             filters={[{ field: "status", label: "Status", options: opt(["draft", "review", "approved", "retired"]) }]}
             columns={[
-              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[10px]">{row.ref as string}</span> },
+              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[11.5px]">{row.ref as string}</span> },
               { key: "title", header: "SOP", render: (row) => <span className="font-medium">{row.title as string}</span> },
               { key: "department", header: "Department" },
               { key: "version", header: "Version", align: "right", render: (row) => `v${row.version}` },
@@ -183,8 +183,8 @@ export default function Knowledge() {
               <div className="space-y-2 text-[11px]">
                 <p><span className="text-muted-foreground">Purpose:</span> {row.purpose as string ?? "—"}</p>
                 <p><span className="text-muted-foreground">Scope:</span> {row.scope as string ?? "—"}</p>
-                <div className="whitespace-pre-wrap border border-border p-2 text-[10px] leading-5">{row.procedure as string ?? "No procedure recorded."}</div>
-                <p className="text-[10px] text-muted-foreground">Change history: {row.changeHistory as string ?? "None recorded"}</p>
+                <div className="whitespace-pre-wrap border border-border p-2 text-[11.5px] leading-5">{row.procedure as string ?? "No procedure recorded."}</div>
+                <p className="text-[11.5px] text-muted-foreground">Change history: {row.changeHistory as string ?? "None recorded"}</p>
               </div>
             )}
           />
@@ -214,7 +214,7 @@ export default function Knowledge() {
               <button type="button" onClick={() => inputRef.current?.click()} className="flex w-full items-center gap-2 rounded-md border border-dashed border-border px-3 py-5 text-left text-[11px] hover:border-foreground/30">
                 <FolderOpen className="size-4 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{file ? file.name : "Choose a file from your device"}</span>
-                {file && <span className="text-[9px] text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</span>}
+                {file && <span className="text-[11px] text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</span>}
               </button>
             </div>
             <div className="space-y-1.5">
@@ -235,9 +235,9 @@ export default function Knowledge() {
             </div>
             <label className="flex items-start gap-2 text-[11px]">
               <Checkbox checked={confidential} onCheckedChange={(value) => setConfidential(Boolean(value))} className="mt-0.5" />
-              <span>Mark as confidential<em className="mt-0.5 block not-italic text-[9px] text-muted-foreground">Restricted on the server to knowledge writers and administrators.</em></span>
+              <span>Mark as confidential<em className="mt-0.5 block not-italic text-[11px] text-muted-foreground">Restricted on the server to knowledge writers and administrators.</em></span>
             </label>
-            {file && <p className="text-[9px] text-muted-foreground">{titleCase(file.type || "unknown")} · version 1 will be recorded automatically.</p>}
+            {file && <p className="text-[11px] text-muted-foreground">{titleCase(file.type || "unknown")} · version 1 will be recorded automatically.</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>

@@ -79,7 +79,7 @@ export default function Events() {
       <PageHeader
         eyebrow="Module 05 · Events & Production"
         title="Event operations"
-        description="Every event has a lifecycle, a planning workspace, a programme, a versioned run of show and a live command centre. Production records are linked to the same project, finance and supplier data used elsewhere."
+        description="Every event has a stage, planning workspace, programme, run sheet and live command view. Production records stay linked to the project and its budget."
         actions={
           canWrite ? (
             <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
@@ -92,7 +92,7 @@ export default function Events() {
       {liveNow.length > 0 && (
         <div className="border border-[#1F5F8B]/35 bg-[#1F5F8B]/6 p-3">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-1.5 rounded bg-[#145C46] px-2 py-1 text-[10px] font-semibold tracking-wider text-[#F2F6F3] uppercase">
+            <span className="flex items-center gap-1.5 rounded bg-[#145C46] px-2 py-1 text-[11.5px] font-semibold tracking-wider text-[#F2F6F3] uppercase">
               <CircleDot className="size-3 animate-pulse" /> Live now
             </span>
             {liveNow.map((event) => (
@@ -132,7 +132,7 @@ export default function Events() {
                 <span className="flex items-center gap-1.5 whitespace-nowrap">
                   {date(row.startDate as number)}
                   {new Date(Number(row.startDate)).toDateString() === today && (
-                    <span className="rounded bg-[#1F5F8B]/15 px-1 text-[8px] font-semibold uppercase text-[#1F5F8B]">Today</span>
+                    <span className="rounded bg-[#1F5F8B]/15 px-1 text-[10px] font-semibold uppercase text-[#1F5F8B]">Today</span>
                   )}
                 </span>
               ),

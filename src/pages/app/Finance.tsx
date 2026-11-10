@@ -269,7 +269,7 @@ export default function Finance() {
       <PageHeader
         eyebrow="Module 07 · Finance & Accounting"
         title="Financial operations"
-        description="Project-level accounting, receivables, payables and approvals. GatherOS is an operational ledger for management reporting — it is not a replacement for statutory accounting or eTIMS; export records to the accounting platform."
+        description="Project budgets, invoices, payments, expenses and approvals. Use it for management reporting; statutory accounts remain in your accounting platform."
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => downloadCsv("gatheros-invoices", invoices ?? [])}>
@@ -329,12 +329,12 @@ export default function Finance() {
                 <div>
                   <p className="label-eyebrow text-muted-foreground">Approved</p>
                   <p className="font-display text-xl font-semibold">{KES(approvedExpenses.reduce((s, e) => s + Number(e.amount), 0), true)}</p>
-                  <p className="text-[10px] text-muted-foreground">{approvedExpenses.length} records</p>
+                  <p className="text-[11.5px] text-muted-foreground">{approvedExpenses.length} records</p>
                 </div>
                 <div>
                   <p className="label-eyebrow text-muted-foreground">Awaiting approval</p>
                   <p className="font-display text-xl font-semibold text-amber-700 dark:text-amber-400">{KES(pendingExpenses.reduce((s, e) => s + Number(e.amount), 0), true)}</p>
-                  <p className="text-[10px] text-muted-foreground">{pendingExpenses.length} records</p>
+                  <p className="text-[11.5px] text-muted-foreground">{pendingExpenses.length} records</p>
                 </div>
               </div>
               <div className="mt-3 border-t border-border pt-3">
@@ -345,7 +345,7 @@ export default function Finance() {
                   const utilisation = Number(budget.total) ? Math.round((actual / Number(budget.total)) * 100) : 0;
                   return (
                     <div key={budget._id as string} className="mb-1.5">
-                      <div className="flex justify-between text-[10px]">
+                      <div className="flex justify-between text-[11.5px]">
                         <span className="truncate">{budget.name as string}</span>
                         <span className={cn("tabular-nums", utilisation > 100 && "font-semibold text-red-600")}>{utilisation}%</span>
                       </div>
@@ -353,7 +353,7 @@ export default function Finance() {
                     </div>
                   );
                 })}
-                {(budgets ?? []).length === 0 && <p className="text-[10px] text-muted-foreground">No budgets recorded.</p>}
+                {(budgets ?? []).length === 0 && <p className="text-[11.5px] text-muted-foreground">No budgets recorded.</p>}
               </div>
             </Panel>
           </div>
@@ -363,13 +363,13 @@ export default function Finance() {
               {(payments ?? []).slice(0, 8).map((payment) => (
                 <div key={payment._id as string} className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] last:border-0">
                   <CircleDollarSign className="size-3.5 text-emerald-600" />
-                  <span className="font-mono text-[10px]">{payment.reference as string ?? "—"}</span>
+                  <span className="font-mono text-[11.5px]">{payment.reference as string ?? "—"}</span>
                   <span className="ml-auto tabular-nums">{KES(Number(payment.amount))}</span>
-                  <span className="text-[9px] text-muted-foreground">{date(payment.date as number)}</span>
+                  <span className="text-[11px] text-muted-foreground">{date(payment.date as number)}</span>
                   <StatusPill value={payment.status as string} />
                 </div>
               ))}
-              {(payments ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No payments recorded.</p>}
+              {(payments ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No payments recorded.</p>}
             </Panel>
             <Panel title="Approvals & controls" description="Segregation of duties is enforced on the server.">
               <div className="space-y-2 text-[11px]">
@@ -377,10 +377,10 @@ export default function Finance() {
                   <span>Pending approvals</span>
                   <Link to="/admin?tab=approvals" className="font-medium text-[#1F5F8B] hover:underline">Open queue →</Link>
                 </div>
-                <p className="text-[10px] leading-4 text-muted-foreground">
+                <p className="text-[11.5px] leading-4 text-muted-foreground">
                   No user can approve a request they raised. Financial controls apply to expenses, purchase orders, invoices and contracts according to the configured approval thresholds.
                 </p>
-                <p className="text-[10px] leading-4 text-muted-foreground">
+                <p className="text-[11.5px] leading-4 text-muted-foreground">
                   In-kind contributions are recorded separately and never treated as cash receipts. Foreign currency records retain their transaction currency; exchange rates are maintained in the ledger tab.
                 </p>
               </div>
@@ -416,7 +416,7 @@ export default function Finance() {
             hideCreate={!canWrite}
             filters={[{ field: "status", label: "Status", options: EXPENSE_STATUS }]}
             columns={[
-              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[10px]">{row.ref as string}</span> },
+              { key: "ref", header: "Ref", className: "w-20", render: (row) => <span className="font-mono text-[11.5px]">{row.ref as string}</span> },
               { key: "description", header: "Description", render: (row) => <span className="font-medium">{row.description as string}</span> },
               { key: "category", header: "Category", hideOnMobile: true },
               { key: "projectId", header: "Project", hideOnMobile: true, render: (row) => projectName(row.projectId) },
@@ -474,11 +474,11 @@ export default function Finance() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold">{budget.name as string}</p>
-                      <p className="text-[10px] text-muted-foreground">{projectName(budget.projectId)} · rev {budget.revision as number}</p>
+                      <p className="text-[11.5px] text-muted-foreground">{projectName(budget.projectId)} · rev {budget.revision as number}</p>
                     </div>
                     <StatusPill value={budget.status as string} />
                   </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2 text-[10px]">
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-[11.5px]">
                     <div><p className="text-muted-foreground">Planned</p><p className="font-medium tabular-nums">{KES(planned || Number(budget.total), true)}</p></div>
                     <div><p className="text-muted-foreground">Committed</p><p className="font-medium tabular-nums">{KES(committed, true)}</p></div>
                     <div><p className="text-muted-foreground">Actual</p><p className={cn("font-medium tabular-nums", actual > Number(budget.total) && "text-red-600")}>{KES(actual, true)}</p></div>
@@ -503,16 +503,16 @@ export default function Finance() {
                 return (
                   <div key={invoice._id as string} className="px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      <span className="font-mono text-[10px] font-medium">{invoice.number as string}</span>
+                      <span className="font-mono text-[11.5px] font-medium">{invoice.number as string}</span>
                       <span>{orgName(invoice.organisationId)}</span>
                       <span className="ml-auto tabular-nums">{KES(outstanding(invoice))}</span>
-                      <span className={cn("text-[10px]", Number(invoice.dueDate) < now && "text-red-600")}>due {date(invoice.dueDate as number)}</span>
+                      <span className={cn("text-[11.5px]", Number(invoice.dueDate) < now && "text-red-600")}>due {date(invoice.dueDate as number)}</span>
                       <StatusPill value={invoice.status as string} />
                       {canWrite && (
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-6 text-[10px]"
+                          className="h-6 text-[11.5px]"
                           onClick={() => {
                             setPaymentFor(invoice);
                             setPaymentAmount(String(outstanding(invoice)));
@@ -524,7 +524,7 @@ export default function Finance() {
                       )}
                     </div>
                     {invoicePayments.length > 0 && (
-                      <p className="mt-1 text-[9px] text-muted-foreground">
+                      <p className="mt-1 text-[11px] text-muted-foreground">
                         {invoicePayments.map((p) => `${KES(Number(p.amount))} on ${date(p.date as number)} (${p.status as string})`).join(" · ")}
                       </p>
                     )}
@@ -538,14 +538,14 @@ export default function Finance() {
             <div className="divide-y divide-border">
               {(expenses ?? []).filter((e) => ["submitted", "approved", "pending_approval"].includes(String(e.status))).map((expense) => (
                 <div key={expense._id as string} className="flex items-center gap-2 px-3 py-2 text-[11px]">
-                  <span className="font-mono text-[10px]">{expense.ref as string}</span>
+                  <span className="font-mono text-[11.5px]">{expense.ref as string}</span>
                   <span className="min-w-0 flex-1 truncate">{expense.description as string}</span>
                   <span className="tabular-nums">{KES(expense.amount as number)}</span>
                   <StatusPill value={expense.status as string} />
                 </div>
               ))}
               {(expenses ?? []).filter((e) => ["submitted", "approved", "pending_approval"].includes(String(e.status))).length === 0 && (
-                <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No payable exposure recorded.</p>
+                <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No payable exposure recorded.</p>
               )}
             </div>
           </Panel>
@@ -581,17 +581,17 @@ export default function Finance() {
                   <Landmark className="size-3.5 text-muted-foreground" />
                   <span className="font-medium">{rate.currency as string}</span>
                   <span className="ml-auto tabular-nums">{Number(rate.rate).toLocaleString("en-KE")} KES</span>
-                  <span className="text-[9px] text-muted-foreground">{date(rate.asOf as number)}</span>
+                  <span className="text-[11px] text-muted-foreground">{date(rate.asOf as number)}</span>
                 </div>
               ))}
-              {(rates ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No exchange rates recorded.</p>}
+              {(rates ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No exchange rates recorded.</p>}
             </Panel>
             <Panel title="Tax & statutory config">
               <div className="space-y-2 text-[11px]">
                 <div className="flex justify-between border-b border-border pb-1.5"><span>Default transaction currency</span><span className="font-medium">KES</span></div>
                 <div className="flex justify-between border-b border-border pb-1.5"><span>Default VAT rate</span><span className="font-medium">Configured per invoice</span></div>
                 <div className="flex justify-between border-b border-border pb-1.5"><span>eTIMS integration</span><StatusPill value="not_required" label="Not connected" /></div>
-                <p className="text-[10px] leading-4 text-muted-foreground">
+                <p className="text-[11.5px] leading-4 text-muted-foreground">
                   Tax rates and thresholds remain configurable and must be maintained against current Kenyan requirements. Withholding tax and VAT treatment can be recorded per transaction; statutory filing remains in the accounting system.
                 </p>
               </div>
@@ -853,7 +853,7 @@ export default function Finance() {
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-[10px] text-muted-foreground">
+          <p className="mt-2 text-[11.5px] text-muted-foreground">
             Amounts are recalculated from line items. Payments are recorded through “Record payment” so every receipt has a payment record. eTIMS transmission is not connected; statutory invoicing remains with the accounting platform.
           </p>
         </div>
@@ -887,7 +887,7 @@ export default function Finance() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[11px]">
-              <thead className="border-b border-border text-left text-[9px] uppercase text-muted-foreground">
+              <thead className="border-b border-border text-left text-[11px] uppercase text-muted-foreground">
                 <tr><th className="py-1.5">Category</th><th className="py-1.5 text-right">Planned</th><th className="py-1.5 text-right">Committed</th><th className="py-1.5 text-right">Actual</th><th className="py-1.5 text-right">Variance</th></tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -940,7 +940,7 @@ export default function Finance() {
               <Label className="text-xs">Bank / payment reference</Label>
               <Input value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} placeholder="Transaction reference" />
             </div>
-            <p className="text-[10px] leading-4 text-muted-foreground">
+            <p className="text-[11.5px] leading-4 text-muted-foreground">
               A confirmed payment is not a bank reconciliation. Reconcile against the bank statement in the accounting platform.
             </p>
           </div>

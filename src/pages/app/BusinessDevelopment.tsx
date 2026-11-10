@@ -171,7 +171,7 @@ export default function BusinessDevelopment() {
       <PageHeader
         eyebrow="Module 02 · Business Development"
         title="Commercial pipeline"
-        description="Leads, qualified opportunities, proposals and tenders in one connected revenue process. A won opportunity can be converted into a project with an initiation checklist and budget."
+        description="Leads, opportunities, proposals and tenders in one pipeline. A won opportunity becomes a project with its checklist and budget."
         actions={
           canWrite ? (
             <Button size="sm" className="gap-1.5" onClick={() => { setTab("pipeline"); setCreateOpen(true); }}>
@@ -226,9 +226,9 @@ export default function BusinessDevelopment() {
                   <div className="border-b border-border px-2.5 py-2">
                     <div className="flex items-center justify-between">
                       <p className="text-[11px] font-semibold">{titleCase(stage)}</p>
-                      <span className="text-[10px] text-muted-foreground">{items.length}</span>
+                      <span className="text-[11.5px] text-muted-foreground">{items.length}</span>
                     </div>
-                    <p className="text-[10px] tabular-nums text-muted-foreground">{KES(total, true)}</p>
+                    <p className="text-[11.5px] tabular-nums text-muted-foreground">{KES(total, true)}</p>
                   </div>
                   <div className="scrollbar-thin max-h-[440px] min-h-[80px] space-y-1.5 overflow-y-auto p-1.5">
                     {items.map((opp) => (
@@ -247,17 +247,17 @@ export default function BusinessDevelopment() {
                           <GripVertical className="mt-0.5 size-3 shrink-0 text-muted-foreground/40" />
                           <p className="min-w-0 text-[11px] leading-4 font-medium">{opp.title as string}</p>
                         </div>
-                        <p className="mt-1 truncate text-[10px] text-muted-foreground">{orgName(opp.organisationId)}</p>
+                        <p className="mt-1 truncate text-[11.5px] text-muted-foreground">{orgName(opp.organisationId)}</p>
                         <div className="mt-1.5 flex items-center justify-between">
-                          <span className="text-[10px] font-medium tabular-nums">{KES(Number(opp.value ?? 0), true)}</span>
-                          <span className="text-[9px] text-muted-foreground">{opp.probability as number}% · {date(opp.expectedCloseDate as number, "d MMM")}</span>
+                          <span className="text-[11.5px] font-medium tabular-nums">{KES(Number(opp.value ?? 0), true)}</span>
+                          <span className="text-[11px] text-muted-foreground">{opp.probability as number}% · {date(opp.expectedCloseDate as number, "d MMM")}</span>
                         </div>
                         <select
                           value={opp.stage as string}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => void move(opp._id as string, e.target.value)}
                           disabled={!canWrite}
-                          className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[9px]"
+                          className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[11px]"
                           aria-label={`Stage for ${opp.title}`}
                         >
                           {STAGES.map((s) => (
@@ -267,7 +267,7 @@ export default function BusinessDevelopment() {
                       </div>
                     ))}
                     {items.length === 0 && (
-                      <p className="px-1 py-4 text-center text-[10px] text-muted-foreground">No opportunities</p>
+                      <p className="px-1 py-4 text-center text-[11.5px] text-muted-foreground">No opportunities</p>
                     )}
                   </div>
                 </div>

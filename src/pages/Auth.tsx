@@ -14,8 +14,6 @@ import {
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
-  UserRound,
 } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -78,18 +76,6 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     }
   };
 
-  const handleGuestLogin = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      await signIn("anonymous");
-      navigate(redirect, { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Guest sign-in is not available right now.");
-      setIsLoading(false);
-    }
-  };
-
   return (
     <div className="relative grid min-h-screen overflow-hidden bg-[#F4F9F6] text-[#0B211A] lg:grid-cols-[1.06fr_0.94fr]">
       <aside className="relative hidden overflow-hidden bg-[#061A14] text-white lg:flex lg:flex-col lg:justify-between">
@@ -109,12 +95,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
               <span className="font-display block text-[14px] leading-none font-semibold tracking-[-0.025em]">
                 {appName}
               </span>
-              <span className="mt-1.5 block text-[8px] tracking-[0.18em] text-white/38 uppercase">{companyName}</span>
+              <span className="mt-1.5 block text-[10.5px] tracking-[0.04em] text-white/55">{companyName}</span>
             </span>
           </Link>
-          <span className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[8px] tracking-[0.14em] text-white/38 uppercase">
-            Internal system
-          </span>
         </div>
 
         <div className="relative px-8 pb-10 xl:px-12 xl:pb-14">
@@ -123,17 +106,13 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[9px] font-semibold tracking-[0.16em] text-[#8CE6C3] uppercase">
-              <Sparkles className="size-3" />
-              The room is already in the system
-            </div>
-            <h1 className="font-display mt-7 max-w-[590px] text-[clamp(2.6rem,4.3vw,4.4rem)] leading-[0.94] font-semibold tracking-[-0.06em]">
-              Every moving part.
-              <span className="mt-1 block text-gradient">One calm view.</span>
+            <h1 className="font-display max-w-[590px] text-[clamp(2.6rem,4.3vw,4.4rem)] leading-[0.94] font-semibold tracking-[-0.05em]">
+              The work behind the event,
+              <span className="mt-1 block text-gradient">in one place.</span>
             </h1>
-            <p className="mt-6 max-w-[460px] text-[12.5px] leading-6 text-white/48">
-              Projects, events, properties, money, suppliers, guests and the history of every decision — connected in
-              one operating record.
+            <p className="mt-6 max-w-[470px] text-[14.5px] leading-7 text-white/70">
+              Projects, venues, money, suppliers, guests and approval history stay on the same record. Sign in to pick
+              up where the team left off.
             </p>
           </motion.div>
 
@@ -149,11 +128,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#72DCB6] opacity-40" />
                   <span className="relative inline-flex size-2 rounded-full bg-[#72DCB6]" />
                 </span>
-                <span className="text-[8px] font-semibold tracking-[0.15em] text-white/45 uppercase">
-                  Today&apos;s operating picture
+                <span className="text-[11px] font-semibold text-white/70">
+                  Today's position
                 </span>
               </div>
-              <span className="rounded-full bg-[#8CE6C3]/10 px-2 py-0.5 text-[8px] font-semibold text-[#8CE6C3]">
+              <span className="rounded-full bg-[#8CE6C3]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#A3EAD0]">
                 Live
               </span>
             </div>
@@ -164,8 +143,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 { label: "Audit", value: "Current" },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
-                  <p className="text-[8px] tracking-[0.1em] text-white/28 uppercase">{item.label}</p>
-                  <p className="mt-1 text-[10px] font-semibold text-white/72">{item.value}</p>
+                  <p className="text-[10.5px] text-white/55">{item.label}</p>
+                  <p className="mt-1 text-[12px] font-semibold text-white/85">{item.value}</p>
                 </div>
               ))}
             </div>
@@ -174,11 +153,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           <div className="mt-7 grid max-w-[520px] grid-cols-2 gap-x-6 gap-y-3">
             {[
               "Role-based access",
-              "Immutable audit trail",
-              "Relational records",
-              "Demonstration data labelled",
+              "Append-only audit trail",
+              "Connected operational records",
+              "Departmental accountability",
             ].map((item) => (
-              <div key={item} className="flex items-center gap-2 text-[10px] text-white/42">
+              <div key={item} className="flex items-center gap-2 text-[12px] text-white/65">
                 <span className="flex size-4 items-center justify-center rounded-full bg-[#8CE6C3]/10">
                   <Check className="size-2.5 text-[#8CE6C3]" />
                 </span>
@@ -188,7 +167,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           </div>
         </div>
 
-        <div className="relative flex items-center justify-between border-t border-white/[0.075] px-8 py-4 text-[8.5px] tracking-[0.1em] text-white/26 uppercase xl:px-12">
+        <div className="relative flex items-center justify-between border-t border-white/[0.075] px-8 py-4 text-[10.5px] text-white/45 xl:px-12">
           <span>Nairobi, Kenya</span>
           <span className="flex items-center gap-2">
             <CircleDot className="size-2.5 text-[#8CE6C3]/55" /> Server-enforced access
@@ -201,11 +180,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         <div className="relative flex items-center justify-between px-5 py-4 lg:px-10">
           <Link
             to="/"
-            className="flex items-center gap-1.5 text-[10px] font-medium text-[#0B211A]/45 transition-colors hover:text-[#0B211A]"
+            className="flex items-center gap-1.5 text-[12px] font-medium text-[#0B211A]/60 transition-colors hover:text-[#0B211A]"
           >
             <ArrowLeft className="size-3" /> Back to {appName}
           </Link>
-          <span className="hidden text-[8px] tracking-[0.15em] text-[#0B211A]/30 uppercase sm:block">
+          <span className="hidden text-[10.5px] text-[#0B211A]/50 sm:block">
             Authorised access only
           </span>
         </div>
@@ -222,7 +201,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                 <BrandMark className="size-9 rounded-xl" />
                 <span>
                   <span className="font-display block text-[14px] font-semibold">{appName}</span>
-                  <span className="mt-1 block text-[8px] tracking-[0.16em] text-[#0B211A]/38 uppercase">
+                  <span className="mt-1 block text-[10.5px] text-[#0B211A]/55">
                     {companyName}
                   </span>
                 </span>
@@ -230,26 +209,24 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </div>
 
             <div className="panel-shadow rounded-[1.75rem] border border-[#0B211A]/8 bg-white/80 p-5 backdrop-blur-sm sm:p-8">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#155F8D]/10 bg-[#155F8D]/[0.055] px-3 py-1.5 text-[8.5px] font-semibold tracking-[0.15em] text-[#155F8D] uppercase">
-                <Lock className="size-3" />
-                {step === "signIn" ? "Company sign-in" : "Verify your email"}
-              </div>
-
               {step === "signIn" ? (
                 <>
-                  <h2 className="font-display mt-5 text-[clamp(1.9rem,3.3vw,2.55rem)] leading-[1.02] font-semibold tracking-[-0.045em]">
-                    Enter the workspace.
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-[#155F8D]/[0.07] text-[#155F8D]">
+                    <Lock className="size-4" />
+                  </span>
+                  <h2 className="font-display mt-5 text-[clamp(1.9rem,3.3vw,2.55rem)] leading-[1.02] font-semibold tracking-[-0.04em]">
+                    Sign in
                   </h2>
-                  <p className="mt-3 text-[12px] leading-6 text-[#0B211A]/52">
-                    Use your company email. We&apos;ll send a six-digit code — no password to manage. New accounts are
-                    created on first verification.
+                  <p className="mt-3 text-[13.5px] leading-6 text-[#0B211A]/65">
+                    Use your company email. We&apos;ll send a six-digit code; there is no password to manage. A new
+                    company account is created on first verification.
                   </p>
 
                   <form onSubmit={handleEmailSubmit} className="mt-6 space-y-4">
                     <div>
                       <label
                         htmlFor="email"
-                        className="mb-2 block text-[9.5px] font-semibold tracking-[0.1em] text-[#0B211A]/60 uppercase"
+                        className="mb-2 block text-[12px] font-semibold text-[#0B211A]/75"
                       >
                         Email address
                       </label>
@@ -278,44 +255,15 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     <Button
                       type="submit"
                       disabled={isLoading}
-                      className="group h-12 w-full gap-2 rounded-xl border-[#0B6B4F]/50 bg-[linear-gradient(135deg,#0B6B4F,#0E7358)] text-[10px] font-bold tracking-[0.11em] text-white uppercase shadow-[0_14px_30px_-18px_rgba(11,107,79,0.9)]"
+                      className="group h-12 w-full gap-2 rounded-xl border-[#0B6B4F]/50 bg-[linear-gradient(135deg,#0B6B4F,#0E7358)] text-[13px] font-semibold text-white shadow-[0_14px_30px_-18px_rgba(11,107,79,0.9)]"
                     >
                       {isLoading ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-3.5" />}
                       {isLoading ? "Sending code…" : "Send verification code"}
                     </Button>
                   </form>
 
-                  <div className="my-6 flex items-center gap-3">
-                    <span className="h-px flex-1 bg-[#0B211A]/8" />
-                    <span className="text-[8px] font-semibold tracking-[0.14em] text-[#0B211A]/30 uppercase">
-                      or evaluate
-                    </span>
-                    <span className="h-px flex-1 bg-[#0B211A]/8" />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleGuestLogin}
-                    disabled={isLoading}
-                    className="group flex w-full items-center justify-between rounded-xl border border-[#0B211A]/10 bg-[#F7FBF8] px-4 py-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-[#155F8D]/25 hover:bg-white hover:shadow-[0_10px_28px_-20px_rgba(12,52,40,0.35)] disabled:opacity-60"
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="flex size-9 items-center justify-center rounded-xl bg-[#155F8D]/[0.075] text-[#155F8D]">
-                        <UserRound className="size-4" />
-                      </span>
-                      <span>
-                        <span className="block text-[11px] font-semibold">Continue as guest</span>
-                        <span className="mt-0.5 block text-[9px] leading-4 text-[#0B211A]/40">
-                          Open the demonstration workspace with an assigned role.
-                        </span>
-                      </span>
-                    </span>
-                    <ArrowRight className="size-3.5 shrink-0 text-[#0B211A]/25 transition-transform group-hover:translate-x-0.5 group-hover:text-[#155F8D]" />
-                  </button>
-
-                  <p className="mt-5 text-[9px] leading-[1.15rem] text-[#0B211A]/35">
-                    Access is limited to invited team members. Permissions are assigned server-side by role, and all
-                    record changes are attributed in the audit trail.
+                  <p className="mt-5 text-[11.5px] leading-5 text-[#0B211A]/55">
+                    Permissions are assigned server-side by role. Every record change is attributed in the audit trail.
                   </p>
                 </>
               ) : (
@@ -323,7 +271,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   <h2 className="font-display mt-5 text-[clamp(1.9rem,3.3vw,2.55rem)] leading-[1.02] font-semibold tracking-[-0.045em]">
                     Check your inbox.
                   </h2>
-                  <p className="mt-3 text-[12px] leading-6 text-[#0B211A]/52">
+                  <p className="mt-3 text-[13.5px] leading-6 text-[#0B211A]/65">
                     We sent a six-digit code to <strong className="font-semibold text-[#0B211A]">{step.email}</strong>.
                     Enter it below to open {appName}.
                   </p>
@@ -332,7 +280,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     <input type="hidden" name="email" value={step.email} />
                     <input type="hidden" name="code" value={otp} />
                     <div>
-                      <label className="mb-2 block text-[9.5px] font-semibold tracking-[0.1em] text-[#0B211A]/60 uppercase">
+                      <label className="mb-2 block text-[12px] font-semibold text-[#0B211A]/75">
                         Verification code
                       </label>
                       <InputOTP
@@ -370,14 +318,14 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     <Button
                       type="submit"
                       disabled={isLoading || otp.length !== 6}
-                      className="h-12 w-full gap-2 rounded-xl border-[#0B6B4F]/50 bg-[linear-gradient(135deg,#0B6B4F,#0E7358)] text-[10px] font-bold tracking-[0.11em] text-white uppercase shadow-[0_14px_30px_-18px_rgba(11,107,79,0.9)]"
+                      className="h-12 w-full gap-2 rounded-xl border-[#0B6B4F]/50 bg-[linear-gradient(135deg,#0B6B4F,#0E7358)] text-[13px] font-semibold text-white shadow-[0_14px_30px_-18px_rgba(11,107,79,0.9)]"
                     >
                       {isLoading ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-3.5" />}
                       {isLoading ? "Verifying…" : "Verify and continue"}
                     </Button>
                   </form>
 
-                  <div className="mt-5 text-[10px] text-[#0B211A]/42">
+                  <div className="mt-5 text-[11.5px] text-[#0B211A]/60">
                     <button
                       type="button"
                       onClick={() => {
@@ -396,7 +344,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
           </motion.div>
         </div>
 
-        <div className="relative border-t border-[#0B211A]/7 px-5 py-4 text-[8.5px] leading-4 text-[#0B211A]/28 lg:px-10">
+        <div className="relative border-t border-[#0B211A]/7 px-5 py-4 text-[10.5px] leading-4 text-[#0B211A]/50 lg:px-10">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               {appName} · {companyName} · Internal operating system
@@ -415,7 +363,7 @@ export default function AuthPage(props: AuthProps) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F9F6] text-[10px] tracking-[0.18em] text-[#0B211A]/35 uppercase">
+        <div className="flex min-h-screen items-center justify-center bg-[#F4F9F6] text-[13px] text-[#0B211A]/55">
           Preparing sign-in…
         </div>
       }

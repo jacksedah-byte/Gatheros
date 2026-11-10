@@ -30,7 +30,7 @@ export default function Assets() {
       <PageHeader
         eyebrow="Module 15 · Assets & Inventory"
         title="Company assets"
-        description="Equipment, technology, furniture and branded materials with assignment, condition, maintenance and availability. Checkout and return actions are recorded through the asset record."
+        description="Equipment, technology, furniture and branded kit, with owners, condition, location, maintenance and availability."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -48,7 +48,7 @@ export default function Assets() {
         fields={fields}
         filters={[{ field: "availability", label: "Availability", options: opt(["available", "assigned", "reserved", "maintenance", "retired"]) }]}
         columns={[
-          { key: "ref", header: "Asset ID", className: "w-24", render: (row) => <span className="font-mono text-[10px]">{row.ref as string}</span> },
+          { key: "ref", header: "Asset ID", className: "w-24", render: (row) => <span className="font-mono text-[11.5px]">{row.ref as string}</span> },
           { key: "name", header: "Asset", render: (row) => <span className="font-medium">{row.name as string}</span> },
           { key: "category", header: "Category" },
           { key: "assignedTo", header: "Assigned to", hideOnMobile: true },

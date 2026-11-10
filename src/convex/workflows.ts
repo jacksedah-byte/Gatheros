@@ -4,7 +4,6 @@ import { mutation } from "./_generated/server";
 import { requireAccess, requireAdmin, requireViewer } from "./lib/access";
 import { logActivity, logAudit, nextRef, notify } from "./lib/audit";
 import { recalculateInvoice } from "./records";
-import { maybeSeedDemo } from "./seed";
 
 const DAY = 86_400_000;
 
@@ -48,8 +47,7 @@ export const ensureProfile = mutation({
     }
     updates.lastSeenAt = Date.now();
     if (Object.keys(updates).length) await ctx.db.patch(viewer.userId as never, updates as never);
-    const seeded = await maybeSeedDemo(ctx, viewer.userId);
-    return { seeded, role: updates.gatherRole ?? viewer.role };
+    return { role: updates.gatherRole ?? viewer.role };
   },
 });
 

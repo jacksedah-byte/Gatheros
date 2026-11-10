@@ -271,11 +271,11 @@ export default function ProjectDetail() {
                     <div key={milestone._id as string} className="flex items-center gap-2 px-3 py-2">
                       <CalendarClock className="size-3.5 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-[11px]">{milestone.title as string}</span>
-                      <span className={cn("text-[10px]", Number(milestone.dueDate) < Date.now() ? "text-red-600" : "text-muted-foreground")}>{dueLabel(Number(milestone.dueDate))}</span>
+                      <span className={cn("text-[11.5px]", Number(milestone.dueDate) < Date.now() ? "text-red-600" : "text-muted-foreground")}>{dueLabel(Number(milestone.dueDate))}</span>
                     </div>
                   ))}
                 {(milestones ?? []).filter((m) => !["complete", "completed"].includes(String(m.status))).length === 0 && (
-                  <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">All milestones complete.</p>
+                  <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">All milestones complete.</p>
                 )}
               </div>
             </Panel>
@@ -283,23 +283,23 @@ export default function ProjectDetail() {
             <Panel title="Project team">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-full bg-[#145C46] text-[9px] font-semibold text-[#F2F6F3]">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-[#145C46] text-[11px] font-semibold text-[#F2F6F3]">
                     {nameFor(p.managerId).slice(0, 2).toUpperCase()}
                   </span>
                   <div>
                     <p className="text-[11px] font-medium">{nameFor(p.managerId)}</p>
-                    <p className="text-[9px] uppercase text-muted-foreground">Project manager</p>
+                    <p className="text-[11px] uppercase text-muted-foreground">Project manager</p>
                   </div>
                 </div>
                 {Array.isArray(p.teamIds) && (p.teamIds as string[]).filter((member) => member !== p.managerId).map((member) => (
                   <div key={member} className="flex items-center gap-2">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-muted text-[9px] font-semibold">
+                    <span className="flex size-7 items-center justify-center rounded-full bg-muted text-[11px] font-semibold">
                       {nameFor(member).slice(0, 2).toUpperCase()}
                     </span>
                     <p className="text-[11px]">{nameFor(member)}</p>
                   </div>
                 ))}
-                <Link to="/people" className="mt-2 inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground">
+                <Link to="/people" className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-muted-foreground hover:text-foreground">
                   <Users className="size-3" /> Workforce allocation
                 </Link>
               </div>
@@ -336,7 +336,7 @@ export default function ProjectDetail() {
               <div key={status} className="border border-border bg-card">
                 <div className="flex items-center justify-between border-b border-border px-2.5 py-2">
                   <p className="text-[11px] font-semibold">{titleCase(status)}</p>
-                  <span className="text-[10px] text-muted-foreground">{(tasks ?? []).filter((t) => t.status === status).length}</span>
+                  <span className="text-[11.5px] text-muted-foreground">{(tasks ?? []).filter((t) => t.status === status).length}</span>
                 </div>
                 <div className="space-y-1.5 p-1.5">
                   {(tasks ?? []).filter((t) => t.status === status).map((task) => (
@@ -358,7 +358,7 @@ export default function ProjectDetail() {
                         </button>
                         <div className="min-w-0 flex-1">
                           <p className={cn("text-[11px] leading-4 font-medium", task.status === "done" && "line-through text-muted-foreground")}>{task.title as string}</p>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[9px] text-muted-foreground">
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                             <StatusPill value={task.priority as string} />
                             <span>{task.dueDate ? dueLabel(Number(task.dueDate)) : "No date"}</span>
                             <span>· {nameFor(task.assigneeId)}</span>
@@ -374,7 +374,7 @@ export default function ProjectDetail() {
                             toast.error(err instanceof Error ? err.message : "Could not update task");
                           }
                         }}
-                        className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[9px] disabled:opacity-60"
+                        className="mt-1.5 h-6 w-full rounded border border-border bg-transparent px-1 text-[11px] disabled:opacity-60"
                         aria-label="Task status"
                         disabled={!canWrite}
                       >
@@ -383,7 +383,7 @@ export default function ProjectDetail() {
                     </div>
                   ))}
                   {(tasks ?? []).filter((t) => t.status === status).length === 0 && (
-                    <p className="py-5 text-center text-[10px] text-muted-foreground">No tasks</p>
+                    <p className="py-5 text-center text-[11.5px] text-muted-foreground">No tasks</p>
                   )}
                 </div>
               </div>
@@ -399,7 +399,7 @@ export default function ProjectDetail() {
                   <span className="truncate text-muted-foreground">{entry.note as string ?? "—"}</span>
                 </div>
               ))}
-              {(timeEntries ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No time entries recorded.</p>}
+              {(timeEntries ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No time entries recorded.</p>}
             </div>
           </Panel>
         </TabsContent>
@@ -432,7 +432,7 @@ export default function ProjectDetail() {
                     </button>
                     <div className="min-w-0 flex-1">
                       <p className={cn("text-xs font-medium", complete && "line-through text-muted-foreground")}>{milestone.title as string}</p>
-                      <p className="text-[10px] text-muted-foreground">Due {date(milestone.dueDate)} · {titleCase(milestone.status as string)}</p>
+                      <p className="text-[11.5px] text-muted-foreground">Due {date(milestone.dueDate)} · {titleCase(milestone.status as string)}</p>
                     </div>
                     {overdue && <StatusPill value="overdue" />}
                   </div>
@@ -461,7 +461,7 @@ export default function ProjectDetail() {
               <Panel title="Budget lines" description="Planned, committed and actual cost by category." bodyClassName="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
-                    <thead className="border-b border-border text-left text-[10px] uppercase text-muted-foreground">
+                    <thead className="border-b border-border text-left text-[11.5px] uppercase text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2">Category</th>
                         <th className="px-3 py-2 text-right">Planned</th>
@@ -485,7 +485,7 @@ export default function ProjectDetail() {
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-1.5">
                                 <div className="h-1 w-16 bg-muted"><div className={cn("h-full", utilisation > 100 ? "bg-red-600" : "bg-[#1F5F8B]")} style={{ width: `${Math.min(utilisation, 100)}%` }} /></div>
-                                <span className="text-[9px] text-muted-foreground">{utilisation}%</span>
+                                <span className="text-[11px] text-muted-foreground">{utilisation}%</span>
                               </div>
                             </td>
                           </tr>
@@ -500,23 +500,23 @@ export default function ProjectDetail() {
                 <Panel title="Invoices" bodyClassName="p-0">
                   {(invoices ?? []).slice(0, 8).map((invoice) => (
                     <div key={invoice._id as string} className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] last:border-0">
-                      <span className="font-mono text-[10px]">{invoice.number as string}</span>
+                      <span className="font-mono text-[11.5px]">{invoice.number as string}</span>
                       <span className="ml-auto tabular-nums">{KES(Number(invoice.total) - Number(invoice.amountPaid), true)} due</span>
                       <StatusPill value={invoice.status as string} />
                     </div>
                   ))}
-                  {(invoices ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No invoices linked.</p>}
+                  {(invoices ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No invoices linked.</p>}
                 </Panel>
                 <Panel title="Expenses" bodyClassName="p-0">
                   {(expenses ?? []).slice(0, 8).map((expense) => (
                     <div key={expense._id as string} className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] last:border-0">
-                      <span className="font-mono text-[10px]">{expense.ref as string}</span>
+                      <span className="font-mono text-[11.5px]">{expense.ref as string}</span>
                       <span className="truncate text-muted-foreground">{expense.description as string}</span>
                       <span className="ml-auto tabular-nums">{KES(Number(expense.amount), true)}</span>
                       <StatusPill value={expense.status as string} />
                     </div>
                   ))}
-                  {(expenses ?? []).length === 0 && <p className="px-3 py-6 text-center text-[10px] text-muted-foreground">No expenses recorded.</p>}
+                  {(expenses ?? []).length === 0 && <p className="px-3 py-6 text-center text-[11.5px] text-muted-foreground">No expenses recorded.</p>}
                 </Panel>
               </div>
             </div>
@@ -544,7 +544,7 @@ export default function ProjectDetail() {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium">{risk.title as string} <span className="font-normal text-muted-foreground">({risk.ref as string})</span></p>
                     <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{risk.mitigation as string ?? "No mitigation recorded."}</p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">Likelihood {risk.likelihood as number} × impact {risk.impact as number} · owner {nameFor(risk.ownerId)} · due {date(risk.dueDate as number)}</p>
+                    <p className="mt-1 text-[11.5px] text-muted-foreground">Likelihood {risk.likelihood as number} × impact {risk.impact as number} · owner {nameFor(risk.ownerId)} · due {date(risk.dueDate as number)}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-display text-lg font-semibold tabular-nums">{risk.score as number}</p>

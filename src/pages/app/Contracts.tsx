@@ -62,7 +62,7 @@ export default function Contracts() {
       <PageHeader
         eyebrow="Module 16 · Contracts & Legal"
         title="Contracts and legal records"
-        description="Central contract register with parties, values, approval and signature status, confidentiality and renewals. Electronic signature is not connected in this build — status is recorded manually against an externally executed document."
+        description="Contract register with parties, value, approvals, signature status and renewal dates. Signatures are recorded from documents executed outside GatherOS."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -84,7 +84,7 @@ export default function Contracts() {
           { field: "signatureStatus", label: "Signature", options: opt(["not_sent", "sent_for_signature", "signed", "declined"]) },
         ]}
         columns={[
-          { key: "title", header: "Contract", render: (row) => (<div><p className="font-medium">{row.title as string}</p><p className="font-mono text-[9px] text-muted-foreground">{row.ref as string} · {titleCase(row.type as string)}</p></div>) },
+          { key: "title", header: "Contract", render: (row) => (<div><p className="font-medium">{row.title as string}</p><p className="font-mono text-[11px] text-muted-foreground">{row.ref as string} · {titleCase(row.type as string)}</p></div>) },
           { key: "parties", header: "Counterparty", render: (row) => { const parties = (row.parties ?? []) as string[]; return parties.length > 1 ? parties.slice(1).join(", ") : "—"; } },
           { key: "projectId", header: "Scope", hideOnMobile: true, render: (row) => projectName(row.projectId) },
           { key: "expiryDate", header: "Expires", hideOnMobile: true, render: (row) => date(row.expiryDate as number) },
@@ -130,7 +130,7 @@ export default function Contracts() {
                 </>
               )}
               {["signed", "executed"].includes(String(row.signatureStatus)) && (
-                <p className="text-[10px] text-muted-foreground">Signed contract recorded. The executed copy should be stored in the document library.</p>
+                <p className="text-[11.5px] text-muted-foreground">Signed contract recorded. The executed copy should be stored in the document library.</p>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
