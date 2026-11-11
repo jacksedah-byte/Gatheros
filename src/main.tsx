@@ -2,7 +2,6 @@ import "@vly-ai/integrations";
 import { Toaster } from "@/components/ui/sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { AppShell } from "@/components/app/AppShell";
-import { BrandMark } from "@/components/BrandMark";
 import { BrandingSync } from "@/components/BrandingSync";
 import { VlyToolbar } from "../vly-toolbar-readonly.tsx";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
@@ -64,9 +63,13 @@ function RouteLoading() {
   return (
     <div className="surface-glow flex min-h-screen items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-4">
-        <div className="relative flex size-14 items-center justify-center rounded-2xl bg-[#071B15] shadow-[0_18px_40px_-20px_rgba(7,27,21,0.7)] ring-1 ring-white/10">
-          <BrandMark className="size-9 rounded-xl" />
-          <span className="absolute -inset-1 -z-10 animate-pulse rounded-[1.15rem] bg-gradient-to-br from-[#0B6B4F]/30 to-[#155F8D]/30 blur-md" />
+        <div className="relative flex size-16 items-center justify-center rounded-full shadow-[0_18px_40px_-20px_rgba(7,27,21,0.7)]">
+          <img
+            src="/icon-192.png"
+            alt="The Gathering & Co."
+            className="size-16 rounded-full"
+          />
+          <span className="absolute -inset-1 -z-10 animate-pulse rounded-full bg-gradient-to-br from-[#0B6B4F]/30 to-[#155F8D]/30 blur-md" />
         </div>
         <p className="text-[9px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
           Opening GatherOS…
