@@ -52,7 +52,7 @@ export default function SignDocument() {
             <BrandMark className="size-9 rounded-xl" />
             <div>
               <p className="font-display text-sm font-semibold tracking-tight">{data.companyName}</p>
-              <p className="text-[10px] uppercase tracking-[0.15em] text-[#122820]/45">Secure document signing</p>
+              <p className="text-[10px] uppercase tracking-[0.15em] text-[#122820]/45">Internal signing record</p>
             </div>
           </div>
           <span className="hidden rounded-full border border-[#122820]/10 bg-white/60 px-3 py-1 text-[10px] font-semibold sm:inline-flex">
@@ -198,7 +198,7 @@ export default function SignDocument() {
                 </Button>
                 <p className="flex items-start gap-2 text-[10.5px] leading-4 text-[#122820]/45">
                   <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-                  This is an electronic signature record. It is not a certificate-based qualified electronic signature.
+                  This is a simple electronic signature record. It is not a qualified electronic signature (QES).
                 </p>
               </div>
             )}

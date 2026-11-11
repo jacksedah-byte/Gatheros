@@ -34,7 +34,7 @@ Email uses Resend. SMS and WhatsApp use Twilio. Secret values are never returned
 - Configure operational retention, backup reminders, portal lifetime and portal rate limits.
 - Preview and run bounded retention cleanup.
 
-Snapshots include up to 1,000 rows per collection. Truncated collections are explicitly named. Authentication credentials, active sessions and MFA secrets are excluded from logical snapshots. **A logical snapshot is not a substitute for the Convex platform backup.** The platform backup remains the disaster-recovery layer.
+Snapshots include up to 1,000 rows per collection. Truncated collections are explicitly named. Authentication credentials, active sessions and MFA secrets are excluded from logical snapshots. **Logical snapshots are an inspection/export layer**, not the disaster-recovery path. The daily full deployment export in `.github/workflows/backup.yml` is the application-level backup, and the Convex platform backup remains the recommended managed recovery layer.
 
 ### 4. Runtime errors
 - The signed-in app captures render-boundary errors, `window.error` events and unhandled promise rejections.
@@ -68,7 +68,7 @@ Set these through the project Keys/API keys UI. Do not commit them.
 1. **Configure email first.** Send one controlled test from Control Centre → Communications, then confirm the provider accepted it.
 2. **Configure SMS/WhatsApp only when needed.** Keep the sender identities verified in Twilio before enabling event-day messaging.
 3. **Create and verify a logical snapshot.** Do this before importing real data and again before the pilot.
-4. **Configure the Convex platform backup.** Record the schedule and the person responsible outside this repository.
+4. **Enable both backup layers.** Turn on Convex platform backups in the dashboard and add the repository secrets for the daily encrypted full export. Record the owners outside this repository.
 5. **Save the operations policy.** Agree the retention window with finance and governance. Audit history is never deleted by retention.
 6. **Run the reconciliation check.** Clear exceptions before the first reporting close.
 7. **Run one supervised pilot.** One project, one event, one named on-call owner. Use the Operations console during the pilot.
@@ -92,17 +92,32 @@ Set these through the project Keys/API keys UI. Do not commit them.
 3. Download the JSON for off-platform retention if required.
 4. Snapshots are not automatically restored. They are an inspection and export layer.
 
+### Full deployment backup
+`.github/workflows/backup.yml` runs daily at 02:17 UTC. It exports every table plus file storage with `convex export --include-file-storage`, encrypts the ZIP with AES-256, and keeps the encrypted artifact for 90 days.
+
+Required repository secrets:
+
+- `CONVEX_DEPLOY_KEY`: production deploy key with data read and file-storage read access.
+- `BACKUP_PASSPHRASE`: strong passphrase stored in the team password manager.
+
+Run the workflow manually once after setting the secrets and confirm the artifact downloads and decrypts. For retention beyond 90 days, copy the encrypted artifact to the organisation's S3/R2 archive; GitHub artifacts are not a permanent archive.
+
 ### Full restore
-1. Use the Convex dashboard's deployment backup/restore capability. This is the authoritative full restore path.
-2. Before restoring, export the current logical snapshot and record the incident start time.
-3. Restore into a separate deployment first when possible.
-4. Verify authentication, role assignments, record counts and the Operations readiness checks.
-5. Record the restore in the incident log and notify the workspace owner.
+1. Prefer the Convex dashboard backup/restore for a one-click platform restore.
+2. The CLI path is available when the dashboard backup is unavailable:
+   - Download the encrypted artifact from the successful backup run.
+   - Run `CONVEX_DEPLOY_KEY=... BACKUP_PASSPHRASE=... CONFIRM_RESTORE=replace-all ./scripts/restore-convex-backup.sh backup.zip.gpg`.
+   - The script decrypts the ZIP and runs `convex import --replace-all --yes`.
+3. Test the restore against a disposable development deployment first. `--replace-all` deletes tables that are absent from the backup and replaces all imported tables.
+4. Before restoring production, take a fresh logical snapshot and record the incident start time.
+5. Verify authentication, role assignments, record counts, file storage and the Operations readiness checks.
+6. Record the restore in the incident log and notify the workspace owner.
 
 ### Rollback
 - Code rollback is a normal deployment rollback.
-- Data restore is a platform-level operation and must be approved by the workspace owner.
-- Do not attempt a full restore by replaying a logical snapshot into production; IDs and storage references are not guaranteed to survive that process.
+- Data restore is destructive and must be approved by the workspace owner.
+- Do not attempt a full restore by replaying a logical snapshot into production; use the full ZIP export instead.
+- Restore into a separate deployment first whenever time permits.
 
 ## Retention matrix
 
@@ -129,8 +144,8 @@ Set these through the project Keys/API keys UI. Do not commit them.
 
 ## Known boundaries
 
-- Logical snapshots do not include binary storage files; they include storage IDs.
-- There is no bank feed, payment gateway settlement feed or accounting-platform OAuth connection yet. Those remain Phase Five integration candidates.
-- Internal signature evidence is not a qualified external e-signature service. Use the existing signature flow only where its evidence standard is acceptable.
+- Logical snapshots are an inspection/export layer and do not include binary storage files. The daily full export is the app-level backup; Convex platform backups remain the recommended managed recovery layer.
+- There is no bank feed, payment gateway settlement feed or accounting-platform OAuth connection yet. The accounting pack is a CSV handoff, not a live ledger sync.
+- Internal signature evidence is a simple electronic signature record, not a qualified external e-signature service. Use the existing flow only where its evidence standard is acceptable.
 - The error log is application-level monitoring. Uptime and infrastructure alerting remain platform responsibilities.
 - The Convex cron schedule processes the outbox every five minutes. Provider outages can still leave retries pending.
