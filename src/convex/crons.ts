@@ -10,4 +10,25 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "delivery queue",
+  { minutes: 5 },
+  internal.communicationsNode.sendQueued,
+  { limit: 20 },
+);
+
+crons.interval(
+  "operational retention cleanup",
+  { hours: 24 },
+  internal.operations.runRetentionCron,
+  {},
+);
+
+crons.interval(
+  "backup reminder",
+  { hours: 24 },
+  internal.operations.checkBackupReminder,
+  {},
+);
+
 export default crons;

@@ -1413,6 +1413,48 @@ const schema = defineSchema(
       createdAt: v.number(),
     }).index("by_rule", ["ruleId"]),
 
+    errorLogs: defineTable({
+      message: v.string(),
+      stack: optionalText,
+      source: v.string(),
+      href: optionalText,
+      userId: optionalId,
+      userAgent: optionalText,
+      severity: v.string(),
+      status: v.string(), // open | resolved | ignored
+      resolvedAt: optionalNumber,
+      resolvedBy: optionalId,
+      createdAt: v.number(),
+    })
+      .index("by_status", ["status"])
+      .index("by_created", ["createdAt"]),
+
+    rateLimits: defineTable({
+      key: v.string(),
+      windowStart: v.number(),
+      count: v.number(),
+      updatedAt: v.number(),
+    }).index("by_key_window", ["key", "windowStart"]),
+
+    backupSnapshots: defineTable({
+      label: v.string(),
+      storageId: v.id("_storage"),
+      sizeBytes: v.number(),
+      tableCounts: v.array(
+        v.object({
+          table: v.string(),
+          count: v.number(),
+        }),
+      ),
+      truncatedTables: v.array(v.string()),
+      status: v.string(), // created | verified | failed
+      error: optionalText,
+      verifiedAt: optionalNumber,
+      verifiedBy: optionalId,
+      createdBy: optionalId,
+      createdAt: v.number(),
+    }).index("by_created", ["createdAt"]),
+
     settings: defineTable({
       key: v.string(),
       value: v.any(),

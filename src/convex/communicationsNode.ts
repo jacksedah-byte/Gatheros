@@ -3,7 +3,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { ActionCtx } from "./_generated/server";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 
 async function requireControlAccess(ctx: ActionCtx) {
@@ -109,16 +109,17 @@ async function sendTwilio(
   return { ok: true as const, provider: "twilio", id: payload.sid };
 }
 
-export const sendPending = action({
-  args: { limit: v.optional(v.number()) },
-  handler: async (
-    ctx,
-    args,
-  ): Promise<{ processed: number; sent: number; failed: number; notConfigured: number }> => {
-    await requireControlAccess(ctx);
-    const messages = await ctx.runQuery(internal.communications.queuedMessages, {
-      limit: args.limit ?? 12,
-    });
+type QueueResult = {
+  processed: number;
+  sent: number;
+  failed: number;
+  notConfigured: number;
+};
+
+async function runQueue(ctx: ActionCtx, limit?: number): Promise<QueueResult> {
+  const messages = await ctx.runQuery(internal.communications.queuedMessages, {
+    limit: limit ?? 12,
+  });
     let sent = 0;
     let failed = 0;
     let notConfigured = 0;
@@ -161,6 +162,19 @@ export const sendPending = action({
         failed += 1;
       }
     }
-    return { processed: messages.length, sent, failed, notConfigured };
+  return { processed: messages.length, sent, failed, notConfigured };
+}
+
+export const sendPending = action({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<QueueResult> => {
+    await requireControlAccess(ctx);
+    return runQueue(ctx, args.limit);
   },
+});
+
+export const sendQueued = internalAction({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<QueueResult> =>
+    runQueue(ctx, args.limit ?? 20),
 });

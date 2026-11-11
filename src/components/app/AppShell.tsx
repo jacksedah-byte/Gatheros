@@ -1,3 +1,4 @@
+import { AppErrorBoundary } from "@/components/app/AppErrorBoundary";
 import { BrandMark } from "@/components/BrandMark";
 import { useBranding } from "@/hooks/use-branding";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -42,6 +43,7 @@ import { dateTime, initials, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import {
+  Activity,
   Banknote,
   BarChart3,
   Bell,
@@ -149,6 +151,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Risk & Compliance", to: "/risk", icon: ShieldAlert, module: "risk" },
       { label: "Approvals", to: "/admin?tab=approvals", icon: CheckCircle2, module: "approvals" },
       { label: "Control centre", to: "/controls", icon: SlidersHorizontal, module: "admin" },
+      { label: "Operations console", to: "/operations", icon: Activity, module: "admin" },
       { label: "Monitoring & Evaluation", to: "/mne", icon: Target, module: "mne" },
       { label: "Knowledge & Documents", to: "/knowledge", icon: Library, module: "knowledge" },
       { label: "CMS & Departments", to: "/cms", icon: Globe2, module: "cms" },
@@ -195,6 +198,7 @@ const MODULE_BY_PATH: Record<string, string> = {
   assistant: "assistant",
   notifications: "notifications",
   controls: "admin",
+  operations: "admin",
   admin: "admin",
   approvals: "approvals",
 };
@@ -768,6 +772,7 @@ export function AppShell() {
   const access = useQuery(api.admin.myAccess);
   const profile = useQuery(api.admin.myProfile);
   const updateProfile = useMutation(api.admin.updateProfile);
+  const reportClientError = useMutation(api.operations.reportClientError);
   const { dark, setDark } = useTheme();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("gatheros:nav-collapsed") === "1");
   const [mobileNav, setMobileNav] = useState(false);
@@ -814,6 +819,40 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
+
+  useEffect(() => {
+    const report = (message: string, stack: string | undefined, source: string) => {
+      void reportClientError({
+        message,
+        stack,
+        source,
+        href: window.location.href,
+        userAgent: navigator.userAgent,
+        severity: "error",
+      }).catch(() => undefined);
+    };
+    const handleError = (event: ErrorEvent) => {
+      report(
+        event.message || "Unhandled runtime error",
+        event.error instanceof Error ? event.error.stack : undefined,
+        "window.error",
+      );
+    };
+    const handleRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      report(
+        reason instanceof Error ? reason.message : String(reason),
+        reason instanceof Error ? reason.stack : undefined,
+        "window.unhandledrejection",
+      );
+    };
+    window.addEventListener("error", handleError);
+    window.addEventListener("unhandledrejection", handleRejection);
+    return () => {
+      window.removeEventListener("error", handleError);
+      window.removeEventListener("unhandledrejection", handleRejection);
+    };
+  }, [reportClientError]);
 
   const accessMap: Record<string, { read: boolean; write: boolean }> | undefined = access
     ? {
@@ -894,7 +933,9 @@ export function AppShell() {
                 )}
               </div>
             ) : (
-              <Outlet />
+              <AppErrorBoundary>
+                <Outlet />
+              </AppErrorBoundary>
             )}
           </div>
         </main>

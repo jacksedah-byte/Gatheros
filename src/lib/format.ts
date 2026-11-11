@@ -129,6 +129,15 @@ const STATUS_TONES: Record<string, Tone> = {
   open: "warning",
   mitigated: "info",
   upcoming: "info",
+  ready: "positive",
+  verified: "positive",
+  resolved: "positive",
+  ignored: "neutral",
+  created: "info",
+  queued: "warning",
+  sending: "info",
+  not_configured: "warning",
+  attention: "warning",
 };
 
 export function toneFor(value?: string | null): Tone {

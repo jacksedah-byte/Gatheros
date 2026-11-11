@@ -1,7 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { can, requireAccess, requireMfa } from "./lib/access";
 import { logAudit, notify } from "./lib/audit";
+import { consumeRateLimit } from "./lib/rateLimit";
+import { normalizeOperationsPolicy } from "./lib/operations";
 
 const DAY = 86_400_000;
 const CLIENT_SECTIONS = ["project", "milestones", "invoices", "documents", "messages"] as const;
@@ -24,6 +27,18 @@ function isLive(link: {
   expiresAt: number;
 }) {
   return link.status === "active" && link.expiresAt > Date.now();
+}
+
+async function portalPolicy(ctx: MutationCtx) {
+  const setting = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "operations_policy"))
+    .first();
+  return normalizeOperationsPolicy(setting?.value);
+}
+
+function portalRateWindow(policy: Awaited<ReturnType<typeof portalPolicy>>) {
+  return policy.portalWindowMinutes * 60_000;
 }
 
 export const portalAdminData = query({
@@ -162,7 +177,9 @@ export const createPortalLink = mutation({
     }
     const now = Date.now();
     const token = randomToken();
-    const expiresAt = now + Math.max(1, Math.min(args.expiresInDays ?? 30, 120)) * DAY;
+    const policy = await portalPolicy(ctx);
+    const requestedDays = args.expiresInDays ?? policy.portalLinkDays;
+    const expiresAt = now + Math.max(1, Math.min(requestedDays, 365)) * DAY;
     const id = await ctx.db.insert("portalLinks", {
       token,
       kind: args.kind,
@@ -553,11 +570,19 @@ export const publicPortal = query({
 export const markPortalViewed = mutation({
   args: { token: v.string() },
   handler: async (ctx, args) => {
+    const token = args.token.trim();
     const link = await ctx.db
       .query("portalLinks")
-      .withIndex("by_token", (q) => q.eq("token", args.token.trim()))
+      .withIndex("by_token", (q) => q.eq("token", token))
       .first();
     if (!link || !isLive(link)) return false;
+    const policy = await portalPolicy(ctx);
+    await consumeRateLimit(ctx, {
+      key: `portal:view:${token}`,
+      limit: policy.portalViewLimit,
+      windowMs: portalRateWindow(policy),
+      message: "This portal is receiving too many requests. Wait a few minutes and refresh.",
+    });
     await ctx.db.patch(link._id, {
       viewCount: link.viewCount + 1,
       lastViewedAt: Date.now(),
@@ -575,13 +600,21 @@ export const markPortalViewed = mutation({
 export const postPortalReply = mutation({
   args: { token: v.string(), authorName: v.string(), body: v.string() },
   handler: async (ctx, args) => {
+    const token = args.token.trim();
     const link = await ctx.db
       .query("portalLinks")
-      .withIndex("by_token", (q) => q.eq("token", args.token.trim()))
+      .withIndex("by_token", (q) => q.eq("token", token))
       .first();
     if (!link || !isLive(link) || !link.sections.includes("messages")) {
       throw new ConvexError("This portal link is no longer available.");
     }
+    const policy = await portalPolicy(ctx);
+    await consumeRateLimit(ctx, {
+      key: `portal:message:${token}`,
+      limit: policy.portalReplyLimit,
+      windowMs: portalRateWindow(policy),
+      message: "Too many messages. Wait a few minutes before sending another.",
+    });
     const authorName = args.authorName.trim();
     const body = args.body.trim();
     if (!authorName) throw new ConvexError("Enter your name.");
@@ -628,9 +661,10 @@ export const respondToOrder = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const token = args.token.trim();
     const link = await ctx.db
       .query("portalLinks")
-      .withIndex("by_token", (q) => q.eq("token", args.token.trim()))
+      .withIndex("by_token", (q) => q.eq("token", token))
       .first();
     if (
       !link ||
@@ -641,6 +675,13 @@ export const respondToOrder = mutation({
     ) {
       throw new ConvexError("This supplier portal is no longer available.");
     }
+    const policy = await portalPolicy(ctx);
+    await consumeRateLimit(ctx, {
+      key: `portal:order:${token}`,
+      limit: policy.portalReplyLimit,
+      windowMs: portalRateWindow(policy),
+      message: "Too many order updates. Wait a few minutes and try again.",
+    });
     const order = await ctx.db.get(args.orderId);
     if (!order) throw new ConvexError("Purchase order not found.");
     if (order.supplierId !== link.supplierId) {

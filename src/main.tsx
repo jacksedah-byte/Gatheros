@@ -43,6 +43,7 @@ const Reports = lazy(() => import("./pages/app/Reports.tsx"));
 const Assistant = lazy(() => import("./pages/app/Assistant.tsx"));
 const Admin = lazy(() => import("./pages/app/Admin.tsx"));
 const Controls = lazy(() => import("./pages/app/Controls.tsx"));
+const Operations = lazy(() => import("./pages/app/Operations.tsx"));
 const Portals = lazy(() => import("./pages/app/Portals.tsx"));
 const Intelligence = lazy(() => import("./pages/app/Intelligence.tsx"));
 const Portal = lazy(() => import("./pages/Portal.tsx"));
@@ -212,6 +213,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/assistant" element={<Assistant />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/controls" element={<Controls />} />
+                <Route path="/operations" element={<Operations />} />
                 <Route path="/portals" element={<Portals />} />
                 <Route path="/intelligence" element={<Intelligence />} />
                 <Route path="/admin" element={<Admin />} />

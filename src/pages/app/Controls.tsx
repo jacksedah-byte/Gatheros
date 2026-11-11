@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { useQuery } from "convex/react";
-import { ArrowUpRight, Database, FileSignature, Gauge, GitBranch, Link2, Mail, ShieldCheck } from "lucide-react";
+import { Activity, ArrowUpRight, Database, FileSignature, Gauge, GitBranch, Link2, Mail, ShieldCheck } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 
 const TABS = ["access", "workflow", "communications", "documents", "data"] as const;
@@ -142,7 +142,7 @@ export default function Controls() {
         title="The operating layers"
         description="GatherOS is being delivered in three connected layers. The trust layer protects the record; the collaboration layer opens it safely; the decision layer turns it into a forward view."
       >
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
           {[
             {
               phase: "Phase one",
@@ -166,6 +166,14 @@ export default function Controls() {
               description: "Cash forecast, saved scenarios, decision signals and board packs.",
               href: "/intelligence",
               icon: Gauge,
+              current: false,
+            },
+            {
+              phase: "Phase four",
+              title: "Production layer",
+              description: "Readiness, delivery health, logical backups, retention and reconciliation.",
+              href: "/operations",
+              icon: Activity,
               current: false,
             },
           ].map((layer) => {

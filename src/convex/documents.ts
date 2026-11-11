@@ -1,7 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { can, requireAccess, requireAdmin, requireMfa, requireViewer } from "./lib/access";
 import { logAudit } from "./lib/audit";
+import { consumeRateLimit } from "./lib/rateLimit";
+import { normalizeOperationsPolicy } from "./lib/operations";
 
 const DOCUMENT_KINDS = [
   "contract",
@@ -18,6 +21,14 @@ function randomToken() {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
+async function signingPolicy(ctx: MutationCtx) {
+  const setting = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "operations_policy"))
+    .first();
+  return normalizeOperationsPolicy(setting?.value);
 }
 
 export const templateById = internalQuery({
@@ -252,11 +263,19 @@ export const signingData = query({
 export const markViewed = mutation({
   args: { token: v.string() },
   handler: async (ctx, args) => {
+    const token = args.token.trim();
     const request = await ctx.db
       .query("signatureRequests")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
+      .withIndex("by_token", (q) => q.eq("token", token))
       .first();
     if (!request || request.status !== "sent") return false;
+    const policy = await signingPolicy(ctx);
+    await consumeRateLimit(ctx, {
+      key: `sign:view:${token}`,
+      limit: policy.portalViewLimit,
+      windowMs: policy.portalWindowMinutes * 60_000,
+      message: "This signing link is receiving too many requests. Wait a few minutes and refresh.",
+    });
     await ctx.db.patch(request._id, { status: "viewed", viewedAt: Date.now() });
     return true;
   },
@@ -270,14 +289,22 @@ export const signDocument = mutation({
     signerAgent: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const token = args.token.trim();
     const request = await ctx.db
       .query("signatureRequests")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
+      .withIndex("by_token", (q) => q.eq("token", token))
       .first();
     if (!request) throw new ConvexError("This signing link is not valid.");
     if (request.status === "signed") throw new ConvexError("This document has already been signed.");
     if (request.status === "declined") throw new ConvexError("This signing request was declined.");
     if (request.expiresAt < Date.now()) throw new ConvexError("This signing link has expired.");
+    const policy = await signingPolicy(ctx);
+    await consumeRateLimit(ctx, {
+      key: `sign:submit:${token}`,
+      limit: policy.portalReplyLimit,
+      windowMs: policy.portalWindowMinutes * 60_000,
+      message: "Too many signing attempts. Wait a few minutes and try again.",
+    });
     const signatureName = args.signatureName.trim();
     if (!signatureName) throw new ConvexError("Type your full name to sign.");
     if (!args.statement.trim()) throw new ConvexError("Confirm the signing statement.");
@@ -310,12 +337,20 @@ export const signDocument = mutation({
 export const declineDocument = mutation({
   args: { token: v.string(), reason: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    const token = args.token.trim();
     const request = await ctx.db
       .query("signatureRequests")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
+      .withIndex("by_token", (q) => q.eq("token", token))
       .first();
     if (!request) throw new ConvexError("This signing link is not valid.");
     if (request.status === "signed") throw new ConvexError("This document has already been signed.");
+    const policy = await signingPolicy(ctx);
+    await consumeRateLimit(ctx, {
+      key: `sign:decline:${token}`,
+      limit: policy.portalReplyLimit,
+      windowMs: policy.portalWindowMinutes * 60_000,
+      message: "Too many signing attempts. Wait a few minutes and try again.",
+    });
     await ctx.db.patch(request._id, {
       status: "declined",
       declinedAt: Date.now(),
