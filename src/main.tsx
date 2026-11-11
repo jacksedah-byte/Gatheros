@@ -119,7 +119,7 @@ class RootErrorBoundary extends React.Component<
         <div className="surface-glow flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
           <div className="panel-shadow w-full max-w-lg rounded-3xl border border-border/80 bg-card p-7 text-center">
             <img
-              src="/logo.svg"
+              src="/logo.png"
               alt="GatherOS"
               className="mx-auto size-10 rounded-xl"
             />

@@ -24,7 +24,7 @@ export const DEFAULT_BRANDING: Branding = {
 /**
  * Branding is public identity, so it is safe to read before sign-in on the
  * landing and authentication pages. Missing custom assets fall back to the
- * bundled green/blue identities.
+ * bundled company logo.
  */
 export function useBranding(): Branding {
   const remote = useQuery(api.admin.publicBranding);

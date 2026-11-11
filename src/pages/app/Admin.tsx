@@ -859,7 +859,7 @@ export default function Admin() {
                   <div className="border border-border p-3">
                     <div className="flex h-24 items-center justify-center rounded bg-muted/50 p-2">
                       <img
-                        src={publicBranding?.logoUrl ?? "/logo.svg"}
+                        src={publicBranding?.logoUrl ?? "/logo.png"}
                         alt="Current logo"
                         className="max-h-16 max-w-full object-contain"
                       />

@@ -14,13 +14,13 @@ function currentBranding(): Required<Omit<PrintBranding, "logoUrl">> & {
     return {
       appName: stored.appName || "GatherOS",
       companyName: stored.companyName || "The Gathering & Co.",
-      logoUrl: stored.logoUrl || "/icon.svg",
+      logoUrl: stored.logoUrl || "/logo.png",
     };
   } catch {
     return {
       appName: "GatherOS",
       companyName: "The Gathering & Co.",
-      logoUrl: "/icon.svg",
+      logoUrl: "/logo.png",
     };
   }
 }
