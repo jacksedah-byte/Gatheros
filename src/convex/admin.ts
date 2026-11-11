@@ -5,11 +5,13 @@ import {
   can,
   capabilities,
   requireAccess,
+  requireAccount,
   requireAdmin,
   requireMfa,
   requireViewer,
 } from "./lib/access";
 import { logAudit, notify } from "./lib/audit";
+import { recordAllows } from "./lib/scope";
 import { GATHER_ROLES, type GatherRole } from "./schema";
 import { canDecideApprovalStep } from "./workflows";
 
@@ -27,7 +29,7 @@ const APPROVAL_MODULES: Record<
 export const myAccess = query({
   args: {},
   handler: async (ctx) => {
-    const viewer = await requireViewer(ctx);
+    const viewer = await requireAccount(ctx);
     return {
       userId: viewer.userId,
       name: viewer.name,
@@ -40,7 +42,7 @@ export const myAccess = query({
 export const myProfile = query({
   args: {},
   handler: async (ctx) => {
-    const viewer = await requireViewer(ctx);
+    const viewer = await requireAccount(ctx);
     const user = await ctx.db.get(viewer.userId);
     if (!user) throw new ConvexError("Your account could not be found.");
     const departmentId = (user as { departmentId?: string }).departmentId;
@@ -108,7 +110,7 @@ export const users = query({
         _id: u._id,
         name: u.name ?? "Unnamed user",
         email: u.email ?? null,
-        role: (u as { gatherRole?: string }).gatherRole ?? "executive",
+        role: (u as { gatherRole?: string }).gatherRole ?? "pending",
         departmentId,
         departmentName: departmentId
           ? (departments.find((d) => d._id === departmentId)?.name ?? null)
@@ -218,11 +220,24 @@ export const toggleAutomation = mutation({
 export const settings = query({
   args: {},
   handler: async (ctx) => {
-    await requireViewer(ctx);
+    const viewer = await requireViewer(ctx);
     const rows = await ctx.db.query("settings").collect();
-    return rows.filter((r) => !r.key.startsWith("demo_"));
+    const all = can(viewer.role, "admin", "read");
+    return rows.filter(
+      (r) =>
+        !r.key.startsWith("demo_") && (all || SHARED_SETTINGS.includes(r.key)),
+    );
   },
 });
+
+const GENERAL_SETTINGS = ["company", "approval_thresholds", "workspace_mode"];
+// Readable by any member; everything else is for administrators.
+const SHARED_SETTINGS = [
+  "company",
+  "branding",
+  "approval_thresholds",
+  "workspace_mode",
+];
 
 const BRAND_ASSET_KEYS = {
   logo: "logoStorageId",
@@ -452,8 +467,24 @@ export const updateSetting = mutation({
   handler: async (ctx, args) => {
     const viewer = await requireAdmin(ctx);
     await requireMfa(ctx, viewer);
-    if (!args.key.trim() || args.key.startsWith("demo_")) {
+    // Security, operations and branding settings have their own mutations with
+    // their own validation; this one only takes the general workspace keys.
+    if (!GENERAL_SETTINGS.includes(args.key)) {
       throw new ConvexError("This setting cannot be changed here.");
+    }
+    if (args.key === "approval_thresholds") {
+      const thresholds = Object.values(
+        (args.value ?? {}) as Record<string, unknown>,
+      );
+      if (
+        thresholds.some(
+          (n) => typeof n !== "number" || !Number.isFinite(n) || n < 0,
+        )
+      ) {
+        throw new ConvexError(
+          "Approval thresholds must be zero or a positive amount.",
+        );
+      }
     }
     const existing = await ctx.db
       .query("settings")
@@ -546,6 +577,10 @@ export const documentUrl = query({
     const viewer = await requireAccess(ctx, "knowledge", "read");
     const doc = await ctx.db.get(args.documentId);
     if (!doc) return null;
+    if ((doc as { trashedAt?: number }).trashedAt) return null;
+    if (!(await recordAllows(ctx, viewer, "documents", doc))) {
+      throw new ConvexError("This document is outside your assigned scope.");
+    }
     if (
       doc.confidential &&
       !can(viewer.role, "knowledge", "write") &&

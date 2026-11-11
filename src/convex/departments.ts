@@ -117,7 +117,7 @@ export const directory = query({
           _id: user._id as string,
           name: user.name ?? user.email?.split("@")[0] ?? "Team member",
           email: admin ? (user.email ?? null) : null,
-          role: user.gatherRole ?? "executive",
+          role: user.gatherRole ?? "pending",
           departmentRole:
             (user as { departmentRole?: string }).departmentRole ?? "member",
           departmentTitle:
@@ -170,7 +170,7 @@ export const directory = query({
               _id: user._id as string,
               name: user.name ?? user.email ?? "Team member",
               email: user.email ?? null,
-              role: user.gatherRole ?? "executive",
+              role: user.gatherRole ?? "pending",
               departmentId:
                 (user as { departmentId?: string }).departmentId ?? null,
               departmentRole:

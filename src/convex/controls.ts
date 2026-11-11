@@ -54,7 +54,7 @@ export const accessData = query({
             _id: user._id,
             name: user.name ?? user.email ?? "Team member",
             email: user.email ?? null,
-            role: (user as { gatherRole?: string }).gatherRole ?? "reviewer",
+            role: (user as { gatherRole?: string }).gatherRole ?? "pending",
             accessScope: (user as { accessScope?: string }).accessScope ?? null,
             departmentId: departmentId ?? null,
             departmentName: departmentId
@@ -414,7 +414,7 @@ export const createAccessReview = mutation({
         runId,
         userId: user._id,
         userName: user.name ?? user.email ?? "Team member",
-        role: (user as { gatherRole?: string }).gatherRole ?? "reviewer",
+        role: (user as { gatherRole?: string }).gatherRole ?? "pending",
         departmentId,
         departmentName: departmentId
           ? departments.find((department) => department._id === departmentId)
@@ -517,6 +517,21 @@ export const updateSecurityPolicy = mutation({
   args: { requireMfaForPrivileged: v.boolean() },
   handler: async (ctx, args) => {
     const viewer = await requireAdmin(ctx);
+    if (args.requireMfaForPrivileged) {
+      // Turning enforcement on before the person doing it has an authenticator
+      // would lock every administrator out of the controls that undo it.
+      const factor = await ctx.db
+        .query("mfaFactors")
+        .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
+        .first();
+      if (!factor?.confirmedAt) {
+        throw new ConvexError(
+          "Enrol your own authenticator under Notifications → Account security before enforcing two-factor.",
+        );
+      }
+    } else {
+      await requireMfa(ctx, viewer);
+    }
     const existing = await ctx.db
       .query("settings")
       .withIndex("by_key", (q) => q.eq("key", "security_policy"))
@@ -545,6 +560,49 @@ export const updateSecurityPolicy = mutation({
       name: viewer.name,
     });
     return true;
+  },
+});
+
+export const resetUserMfa = mutation({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    if (args.userId === viewer.userId) {
+      throw new ConvexError(
+        "Ask another administrator to reset your own authenticator.",
+      );
+    }
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new ConvexError("User not found.");
+    const [factors, sessions] = await Promise.all([
+      ctx.db
+        .query("mfaFactors")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
+      ctx.db
+        .query("mfaSessions")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
+    ]);
+    for (const row of [...factors, ...sessions]) await ctx.db.delete(row._id);
+    await notify(ctx, {
+      userId: args.userId,
+      type: "security",
+      title: "Your authenticator was reset",
+      body: "An administrator removed your two-factor enrolment. Set it up again under Notifications → Account security.",
+      link: "/notifications",
+      priority: "high",
+    });
+    await logAudit(ctx, {
+      action: "mfa_reset",
+      entity: "users",
+      entityId: args.userId,
+      summary: `${viewer.name} reset two-factor enrolment for ${target.name ?? target.email ?? "a user"}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return factors.length > 0;
   },
 });
 

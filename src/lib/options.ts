@@ -19,6 +19,7 @@ export const ROLES = [
   { value: "freelancer", label: "External Freelancer" },
   { value: "collaborator", label: "External Collaborator" },
   { value: "reviewer", label: "Read-only Reviewer" },
+  { value: "pending", label: "Awaiting access" },
 ];
 
 export const PROJECT_STATUS = opt([

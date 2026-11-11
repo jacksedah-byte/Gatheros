@@ -1,8 +1,11 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getAuthSessionId, getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { AccessScope, GatherRole } from "../schema";
+
+// Stands in for the session id when the identity token does not carry one.
+export const ACCOUNT_WIDE = "account";
 
 export const MODULES = [
   "overview",
@@ -177,7 +180,6 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
       "guests",
       "calendar",
       "procurement",
-      "assets",
       "portals",
     ],
     admin: false,
@@ -316,6 +318,9 @@ export const ROLE_ACCESS: Record<GatherRole, Access> = {
     admin: false,
     label: "Read-only Reviewer",
   },
+  // Holding state for accounts that have signed in but have not been given a
+  // role yet. It opens nothing, including notifications.
+  pending: { read: [], write: [], admin: false, label: "Awaiting access" },
 };
 
 export function can(
@@ -323,10 +328,11 @@ export function can(
   moduleName: ModuleName,
   mode: AccessMode,
 ) {
-  // Personal notifications belong to every signed-in member, regardless of
-  // their operating role or module permissions.
+  if (role === "pending") return false;
+  // Personal notifications belong to every member with a role, whatever
+  // their module permissions.
   if (moduleName === "notifications") return true;
-  const access = ROLE_ACCESS[role] ?? ROLE_ACCESS.reviewer;
+  const access = ROLE_ACCESS[role] ?? ROLE_ACCESS.pending;
   const list = mode === "read" ? access.read : access.write;
   return list === "all" || list.includes(moduleName);
 }
@@ -341,7 +347,7 @@ const APPROVAL_MODULES: ModuleName[] = [
 ];
 
 export function capabilities(role: GatherRole) {
-  const access = ROLE_ACCESS[role] ?? ROLE_ACCESS.reviewer;
+  const access = ROLE_ACCESS[role] ?? ROLE_ACCESS.pending;
   return {
     role,
     label: access.label,
@@ -387,13 +393,14 @@ export const DEFAULT_ACCESS_SCOPE: Record<GatherRole, AccessScope> = {
   freelancer: "assigned",
   collaborator: "assigned",
   reviewer: "all",
+  pending: "own",
 };
 
 export function effectiveAccessScope(user: {
   gatherRole?: string;
   accessScope?: string;
 }): AccessScope {
-  const role = (user.gatherRole as GatherRole | undefined) ?? "reviewer";
+  const role = (user.gatherRole as GatherRole | undefined) ?? "pending";
   if (
     ["all", "department", "assigned", "own"].includes(String(user.accessScope))
   ) {
@@ -409,9 +416,15 @@ export async function getViewer(
   if (!userId) return null;
   const user = await ctx.db.get(userId);
   if (!user) return null;
+  // An account without a role gets nothing until an administrator assigns one.
+  // Signing in proves control of an email address, not membership of the team.
+  const stored = user.gatherRole as GatherRole | undefined;
   const role: GatherRole =
-    (user.gatherRole as GatherRole | undefined) ??
-    (user.role === "admin" ? "super_admin" : "executive");
+    stored && stored in ROLE_ACCESS
+      ? stored
+      : user.role === "admin"
+        ? "super_admin"
+        : "pending";
   const name = user.name?.trim() || user.email?.split("@")[0] || "Team member";
   return {
     userId,
@@ -423,7 +436,12 @@ export async function getViewer(
   };
 }
 
-export async function requireViewer(
+/**
+ * Signed in and not disabled, but possibly still waiting for a role. Only the
+ * handful of calls the waiting screen needs should use this; everything else
+ * goes through requireViewer.
+ */
+export async function requireAccount(
   ctx: QueryCtx | MutationCtx,
 ): Promise<Viewer> {
   const viewer = await getViewer(ctx);
@@ -434,6 +452,18 @@ export async function requireViewer(
   if (account?.disabled) {
     throw new ConvexError(
       "This account has been disabled. Contact a workspace administrator.",
+    );
+  }
+  return viewer;
+}
+
+export async function requireViewer(
+  ctx: QueryCtx | MutationCtx,
+): Promise<Viewer> {
+  const viewer = await requireAccount(ctx);
+  if (viewer.role === "pending") {
+    throw new ConvexError(
+      "Your account is waiting for an administrator to grant access.",
     );
   }
   return viewer;
@@ -488,7 +518,12 @@ export async function requireMfa(ctx: QueryCtx | MutationCtx, viewer: Viewer) {
     .query("mfaSessions")
     .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
     .collect();
-  const active = sessions.some((session) => session.expiresAt > Date.now());
+  // Verification belongs to the sign-in session it was done in. Passing the
+  // check on a laptop does not unlock a phone that is signed in separately.
+  const current = (await getAuthSessionId(ctx)) ?? ACCOUNT_WIDE;
+  const active = sessions.some(
+    (session) => session.token === current && session.expiresAt > Date.now(),
+  );
   if (!active) {
     throw new ConvexError(
       "Two-factor verification is required for this action. Verify your authenticator code under Notifications → Account security.",

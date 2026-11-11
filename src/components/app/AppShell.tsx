@@ -1122,6 +1122,40 @@ function Topbar({
   );
 }
 
+function AwaitingAccess({ email }: { email: string | null }) {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <div className="surface-glow flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="mx-auto flex max-w-lg flex-col items-center text-center">
+        <span className="flex size-11 items-center justify-center rounded-full border border-border bg-card">
+          <ShieldAlert className="size-5 text-[#1F5F8B]" />
+        </span>
+        <p className="mt-4 font-display text-xl font-semibold">
+          Waiting for access
+        </p>
+        <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
+          {email ? `You are signed in as ${email}. ` : ""}
+          An administrator has been notified and needs to assign your role
+          before you can open the workspace. This page updates on its own once
+          that is done.
+        </p>
+        <Button
+          className="mt-5"
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            await signOut();
+            navigate("/");
+          }}
+        >
+          <LogOut className="size-3.5" /> Sign out
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
   const access = useQuery(api.admin.myAccess);
@@ -1254,6 +1288,10 @@ export function AppShell() {
       titleCase(deniedModule))
     : null;
   const firstAllowed = ALL_NAV.find((item) => accessMap?.[item.module]?.read);
+
+  if (access?.role === "pending") {
+    return <AwaitingAccess email={access.email} />;
+  }
 
   return (
     <div className="surface-glow min-h-screen bg-background">

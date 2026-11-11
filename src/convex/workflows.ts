@@ -4,11 +4,13 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./_generated/server";
 import {
   requireAccess,
+  requireAccount,
   requireAdmin,
   requireMfa,
   requireViewer,
 } from "./lib/access";
 import { logActivity, logAudit, nextRef, notify } from "./lib/audit";
+import { recordAllows } from "./lib/scope";
 import { recalculateInvoice } from "./records";
 
 const DAY = 86_400_000;
@@ -16,32 +18,43 @@ const DAY = 86_400_000;
 export const ensureProfile = mutation({
   args: {},
   handler: async (ctx) => {
-    const viewer = await requireViewer(ctx);
-    const user = await ctx.db.get(viewer.userId as never);
+    const viewer = await requireAccount(ctx);
+    const user = await ctx.db.get(viewer.userId);
     if (!user) return null;
     const updates: Record<string, unknown> = {};
-    if (!(user as { gatherRole?: string }).gatherRole) {
-      const admins = await ctx.db
-        .query("users")
-        .collect()
-        .then((users) =>
-          users.filter(
-            (u) => (u as { gatherRole?: string }).gatherRole === "super_admin",
-          ),
-        );
-      // Anonymous evaluation access must never create an administrator. The first
-      // verified email account bootstraps super admin instead, so a demo guest
-      // cannot lock the workspace owner out or manage roles.
-      const isAnonymous = Boolean(
-        (user as { isAnonymous?: boolean }).isAnonymous,
+    if (!user.gatherRole) {
+      const everyone = await ctx.db.query("users").collect();
+      const admins = everyone.filter(
+        (u) => u.gatherRole === "super_admin" && !u.disabled,
       );
-      updates.gatherRole =
-        !isAnonymous && admins.length === 0 ? "super_admin" : "executive";
+      // The first verified email account sets the workspace up. Everyone after
+      // that waits for an administrator; guest sessions never get a role here.
+      const bootstrap =
+        !user.isAnonymous && Boolean(user.email) && admins.length === 0;
+      updates.gatherRole = bootstrap ? "super_admin" : "pending";
+      if (!bootstrap && !user.isAnonymous) {
+        const who = user.name?.trim() || user.email || "A new account";
+        for (const admin of admins) {
+          await notify(ctx, {
+            userId: admin._id,
+            type: "access_request",
+            title: "New account awaiting access",
+            body: `${who} has signed in and needs a role before they can open the workspace.`,
+            link: "/admin?tab=users",
+            priority: "high",
+          });
+        }
+        await logAudit(ctx, {
+          action: "access_requested",
+          entity: "users",
+          entityId: viewer.userId,
+          summary: `${who} signed in for the first time and is awaiting a role.`,
+          userId: viewer.userId,
+          name: viewer.name,
+        });
+      }
     }
-    if (
-      updates.gatherRole === "super_admin" &&
-      !(user as { departmentId?: string }).departmentId
-    ) {
+    if (updates.gatherRole === "super_admin" && !user.departmentId) {
       const executive = await ctx.db
         .query("departments")
         .withIndex("by_code", (q) => q.eq("code", "EXEC"))
@@ -53,16 +66,12 @@ export const ensureProfile = mutation({
         updates.department = executive.name;
       }
     }
-    if (
-      !(user as { name?: string }).name &&
-      (user as { email?: string }).email
-    ) {
-      updates.name = (user as { email?: string }).email!.split("@")[0];
+    if (!user.name && user.email) {
+      updates.name = user.email.split("@")[0];
     }
     updates.lastSeenAt = Date.now();
-    if (Object.keys(updates).length)
-      await ctx.db.patch(viewer.userId as never, updates as never);
-    return { role: updates.gatherRole ?? viewer.role };
+    await ctx.db.patch(viewer.userId, updates as never);
+    return { role: (updates.gatherRole as string | undefined) ?? viewer.role };
   },
 });
 
@@ -557,15 +566,11 @@ export const issueInvoice = mutation({
     if (requiresApproval) {
       const approved = await ctx.db
         .query("approvals")
+        .withIndex("by_record", (q) =>
+          q.eq("recordType", "invoices").eq("recordId", args.invoiceId),
+        )
         .collect()
-        .then((rows) =>
-          rows.some(
-            (row) =>
-              row.recordType === "invoices" &&
-              row.recordId === args.invoiceId &&
-              row.status === "approved",
-          ),
-        );
+        .then((rows) => rows.some((row) => row.status === "approved"));
       if (!approved) {
         throw new ConvexError(
           "This invoice requires approval before issue. Request approval and wait for a decision.",
@@ -627,8 +632,17 @@ export const recordPayment = mutation({
     const viewer = await requireAccess(ctx, "finance", "write");
     const invoice = await ctx.db.get(args.invoiceId);
     if (!invoice) throw new ConvexError("Invoice not found.");
-    if (args.amount <= 0)
+    if (!["issued", "partially_paid", "overdue"].includes(invoice.status)) {
+      throw new ConvexError(
+        "Payments can only be recorded against an issued invoice.",
+      );
+    }
+    if (!Number.isFinite(args.amount) || args.amount <= 0) {
       throw new ConvexError("Payment amount must be greater than zero.");
+    }
+    if (args.date !== undefined && args.date > Date.now() + DAY) {
+      throw new ConvexError("Payment date cannot be in the future.");
+    }
     if (args.reference) {
       const duplicate = await ctx.db
         .query("payments")
@@ -905,6 +919,31 @@ export const createPOFromRequest = mutation({
   },
 });
 
+// Where each approvable record keeps its state, which states may enter the
+// queue, and which field carries the amount used to pick a policy.
+const APPROVAL_SOURCE: Record<
+  string,
+  { field: string; from: string[]; amount: string }
+> = {
+  invoices: { field: "status", from: ["draft"], amount: "total" },
+  expenses: {
+    field: "status",
+    from: ["draft", "submitted", "rejected"],
+    amount: "amount",
+  },
+  purchaseOrders: { field: "status", from: ["draft"], amount: "total" },
+  proposals: {
+    field: "status",
+    from: ["draft", "internal_review"],
+    amount: "price",
+  },
+  contracts: {
+    field: "approvalStatus",
+    from: ["draft", "pending", "rejected"],
+    amount: "value",
+  },
+};
+
 export const requestApproval = mutation({
   args: {
     recordType: v.string(),
@@ -936,17 +975,37 @@ export const requestApproval = mutation({
     ) as string | null;
     if (!recordId)
       throw new ConvexError("The record requesting approval was not found.");
+    const target = (await ctx.db.get(recordId as never)) as Record<
+      string,
+      unknown
+    > | null;
+    if (!target || target.trashedAt) {
+      throw new ConvexError("The record requesting approval was not found.");
+    }
+    if (!(await recordAllows(ctx, viewer, args.recordType, target))) {
+      throw new ConvexError("This record is outside your assigned scope.");
+    }
+    const open = APPROVAL_SOURCE[args.recordType];
+    const state = String(target[open.field] ?? "draft");
+    if (!open.from.includes(state)) {
+      throw new ConvexError(
+        `Approval can only be requested while the record is ${open.from.join(" or ").replace(/_/g, " ")}; it is currently ${state.replace(/_/g, " ")}.`,
+      );
+    }
+    // The amount decides which approval policy applies, so it is read from the
+    // record rather than taken from the caller.
+    const recordAmount = Number(target[open.amount]);
+    const amount =
+      Number.isFinite(recordAmount) && recordAmount > 0
+        ? recordAmount
+        : undefined;
     const alreadyPending = await ctx.db
       .query("approvals")
+      .withIndex("by_record", (q) =>
+        q.eq("recordType", args.recordType).eq("recordId", recordId),
+      )
       .collect()
-      .then((rows) =>
-        rows.some(
-          (row) =>
-            row.recordType === args.recordType &&
-            row.recordId === recordId &&
-            row.status === "pending",
-        ),
-      );
+      .then((rows) => rows.some((row) => row.status === "pending"));
     if (alreadyPending) {
       throw new ConvexError(
         "This record already has a pending approval request.",
@@ -957,32 +1016,27 @@ export const requestApproval = mutation({
       recordId,
       title: args.title,
       requestedBy: viewer.userId,
-      amount: args.amount,
+      amount,
       assignedTo: args.assignedTo,
       dueDate: args.dueDate,
       viewerName: viewer.name,
       departmentId: viewer.departmentId,
     });
-    const target = await ctx.db.get(recordId as never);
-    if (target) {
-      if (args.recordType === "contracts") {
-        await ctx.db.patch(
-          recordId as never,
-          { approvalStatus: "review" } as never,
-        );
-      } else if (args.recordType === "proposals") {
-        await ctx.db.patch(
-          recordId as never,
-          { status: "internal_review" } as never,
-        );
-      } else if (
-        ["invoices", "expenses", "purchaseOrders"].includes(args.recordType)
-      ) {
-        await ctx.db.patch(
-          recordId as never,
-          { status: "pending_approval" } as never,
-        );
-      }
+    if (args.recordType === "contracts") {
+      await ctx.db.patch(
+        recordId as never,
+        { approvalStatus: "review" } as never,
+      );
+    } else if (args.recordType === "proposals") {
+      await ctx.db.patch(
+        recordId as never,
+        { status: "internal_review" } as never,
+      );
+    } else {
+      await ctx.db.patch(
+        recordId as never,
+        { status: "pending_approval" } as never,
+      );
     }
     await logAudit(ctx, {
       action: "request_approval",
@@ -1012,6 +1066,12 @@ export const decideApproval = mutation({
     if (approval.requestedBy && approval.requestedBy === viewer.userId) {
       throw new ConvexError(
         "Segregation of duties: you cannot approve your own request.",
+      );
+    }
+    const reason = args.reason?.trim() || undefined;
+    if (args.decision === "rejected" && !reason) {
+      throw new ConvexError(
+        "Give a reason when rejecting, so the requester knows what to change.",
       );
     }
     const moduleFor: Record<
@@ -1076,7 +1136,7 @@ export const decideApproval = mutation({
       status: args.decision,
       decidedBy: viewer.userId,
       decidedAt: now,
-      reason: args.reason,
+      reason,
     };
     const final =
       args.decision === "rejected" || currentIndex >= steps.length - 1;
@@ -1090,7 +1150,7 @@ export const decideApproval = mutation({
             status: args.decision,
             decidedBy: viewer.userId as never,
             decidedAt: now,
-            reason: args.reason,
+            reason,
             completedAt: now,
           }
         : {
@@ -1104,7 +1164,7 @@ export const decideApproval = mutation({
       decision: args.decision,
       decidedBy: viewer.userId as never,
       decidedByName: viewer.name,
-      reason: args.reason,
+      reason,
       createdAt: now,
     });
     if (final) {
@@ -1150,7 +1210,7 @@ export const decideApproval = mutation({
       recordId: approval.recordId,
       type: final ? args.decision : "approval_step",
       summary: final
-        ? `${approval.title} ${args.decision} by ${viewer.name}${args.reason ? ` — ${args.reason}` : ""}.`
+        ? `${approval.title} ${args.decision} by ${viewer.name}${reason ? ` — ${reason}` : ""}.`
         : `${approval.title} passed ${current.label} by ${viewer.name}; awaiting ${next!.label}.`,
       userId: viewer.userId,
       name: viewer.name,
@@ -1180,7 +1240,7 @@ export const decideApproval = mutation({
         userId: approval.requestedBy as string,
         type: "approval_decided",
         title: `${approval.title} ${args.decision}`,
-        body: args.reason ?? "The approval queue item has been decided.",
+        body: reason ?? "The approval queue item has been decided.",
         link: decisionLink,
         priority: "high",
       });
@@ -1663,90 +1723,6 @@ export const runAutomations = mutation({
       name: viewer.name,
     });
     return results;
-  },
-});
-
-export const updateSetting = mutation({
-  args: { key: v.string(), value: v.any() },
-  handler: async (ctx, args) => {
-    const viewer = await requireAdmin(ctx);
-    const existing = await ctx.db
-      .query("settings")
-      .withIndex("by_key", (q) => q.eq("key", args.key))
-      .first();
-    if (existing)
-      await ctx.db.patch(existing._id, {
-        value: args.value,
-        updatedAt: Date.now(),
-      });
-    else
-      await ctx.db.insert("settings", {
-        key: args.key,
-        value: args.value,
-        updatedAt: Date.now(),
-      });
-    await logAudit(ctx, {
-      action: "settings",
-      entity: "settings",
-      entityId: args.key,
-      summary: `Setting "${args.key}" updated by ${viewer.name}.`,
-      userId: viewer.userId,
-      name: viewer.name,
-    });
-    return true;
-  },
-});
-
-export const setUserRole = mutation({
-  args: { userId: v.id("users"), role: v.string() },
-  handler: async (ctx, args) => {
-    const viewer = await requireAdmin(ctx);
-    await requireMfa(ctx, viewer);
-    const target = await ctx.db.get(args.userId);
-    if (!target) throw new ConvexError("User not found.");
-    const allowed = [
-      "super_admin",
-      "executive",
-      "ops_manager",
-      "finance_manager",
-      "bd_manager",
-      "project_manager",
-      "event_producer",
-      "marketing_manager",
-      "creative",
-      "hr_admin",
-      "procurement_officer",
-      "freelancer",
-      "collaborator",
-      "reviewer",
-    ];
-    if (!allowed.includes(args.role)) throw new ConvexError("Unknown role.");
-    if (args.userId === viewer.userId && args.role !== "super_admin") {
-      throw new ConvexError("You cannot remove your own administrator access.");
-    }
-    if (target.isAnonymous && args.role === "super_admin") {
-      throw new ConvexError(
-        "Anonymous evaluation users cannot be made super administrators. Sign in with a verified email first.",
-      );
-    }
-    await ctx.db.patch(args.userId, { gatherRole: args.role as never });
-    await notify(ctx, {
-      userId: args.userId as string,
-      type: "access_role",
-      title: "Your access role changed",
-      body: `Your workspace role is now ${args.role.replace(/_/g, " ")}. Open notifications to review your position and access.`,
-      link: "/notifications",
-      priority: "high",
-    });
-    await logAudit(ctx, {
-      action: "permission_change",
-      entity: "users",
-      entityId: args.userId,
-      summary: `Role for ${target.name ?? target.email} changed to ${args.role} by ${viewer.name}.`,
-      userId: viewer.userId,
-      name: viewer.name,
-    });
-    return true;
   },
 });
 

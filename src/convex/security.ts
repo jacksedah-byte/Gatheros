@@ -1,11 +1,13 @@
 "use node";
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getAuthSessionId, getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { ActionCtx } from "./_generated/server";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { ACCOUNT_WIDE } from "./lib/access";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -58,20 +60,38 @@ function codeFor(secret: string, counter: number) {
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
-function verifyCode(secret: string, token: string) {
+/** Returns the time-step counter the code belongs to, or null if it is wrong. */
+function matchCode(secret: string, token: string) {
   const normalized = token.replace(/\s+/g, "");
-  if (!/^\d{6}$/.test(normalized)) return false;
+  if (!/^\d{6}$/.test(normalized)) return null;
   const counter = Math.floor(Date.now() / 30_000);
   for (let offset = -1; offset <= 1; offset += 1) {
     const expected = codeFor(secret, counter + offset);
-    if (
-      expected.length === normalized.length &&
-      timingSafeEqual(Buffer.from(expected), Buffer.from(normalized))
-    ) {
-      return true;
+    if (timingSafeEqual(Buffer.from(expected), Buffer.from(normalized))) {
+      return counter + offset;
     }
   }
-  return false;
+  return null;
+}
+
+type Factor = { _id: Id<"mfaFactors">; secret: string; lastCounter?: number };
+
+// Six digits is only a million guesses, so attempts are throttled per account
+// before the code is looked at, and a code that has been used once is spent.
+async function checkCode(
+  ctx: ActionCtx,
+  userId: Id<"users">,
+  factor: Factor,
+  code: string,
+) {
+  await ctx.runMutation(internal.securityInternal.countAttempt, { userId });
+  const counter = matchCode(factor.secret, code);
+  if (counter === null || counter <= (factor.lastCounter ?? 0)) {
+    throw new ConvexError(
+      "That authenticator code is not valid. Try the current six-digit code.",
+    );
+  }
+  return counter;
 }
 
 async function authenticatedUser(ctx: ActionCtx) {
@@ -121,17 +141,14 @@ export const confirmEnrollment = action({
       userId,
     });
     if (!factor) throw new ConvexError("Start authenticator setup first.");
-    if (!verifyCode(factor.secret, args.code)) {
-      throw new ConvexError(
-        "That authenticator code is not valid. Try the current six-digit code.",
-      );
-    }
+    const counter = await checkCode(ctx, userId, factor, args.code);
     await ctx.runMutation(internal.securityInternal.markFactorConfirmed, {
       factorId: factor._id,
+      counter,
     });
     await ctx.runMutation(internal.securityInternal.createSession, {
       userId,
-      token: base32Encode(randomBytes(24)),
+      token: (await getAuthSessionId(ctx)) ?? ACCOUNT_WIDE,
     });
     return { verified: true };
   },
@@ -146,17 +163,14 @@ export const verify = action({
     });
     if (!factor?.confirmedAt)
       throw new ConvexError("Enrol an authenticator before verifying.");
-    if (!verifyCode(factor.secret, args.code)) {
-      throw new ConvexError(
-        "That authenticator code is not valid. Try the current six-digit code.",
-      );
-    }
+    const counter = await checkCode(ctx, userId, factor, args.code);
     await ctx.runMutation(internal.securityInternal.markFactorConfirmed, {
       factorId: factor._id,
+      counter,
     });
     await ctx.runMutation(internal.securityInternal.createSession, {
       userId,
-      token: base32Encode(randomBytes(24)),
+      token: (await getAuthSessionId(ctx)) ?? ACCOUNT_WIDE,
     });
     return { verified: true };
   },

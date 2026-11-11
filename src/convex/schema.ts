@@ -31,6 +31,7 @@ export const GATHER_ROLES = [
   "freelancer",
   "collaborator",
   "reviewer",
+  "pending",
 ] as const;
 export const gatherRoleValidator = v.union(
   ...GATHER_ROLES.map((r) => v.literal(r)),
@@ -488,7 +489,9 @@ const schema = defineSchema(
       createdAt: v.number(),
     })
       .index("by_status", ["status"])
-      .index("by_org", ["organisationId"]),
+      .index("by_org", ["organisationId"])
+      .index("by_project", ["projectId"])
+      .index("by_event", ["eventId"]),
 
     payments: defineTable({
       invoiceId: v.optional(v.id("invoices")),
@@ -1088,7 +1091,9 @@ const schema = defineSchema(
       ),
       completedAt: optionalNumber,
       lastEscalatedAt: optionalNumber,
-    }).index("by_status", ["status"]),
+    })
+      .index("by_status", ["status"])
+      .index("by_record", ["recordType", "recordId"]),
 
     approvalPolicies: defineTable({
       name: v.string(),
@@ -1188,6 +1193,7 @@ const schema = defineSchema(
       confirmedAt: optionalNumber,
       createdAt: v.number(),
       lastUsedAt: optionalNumber,
+      lastCounter: optionalNumber,
     }).index("by_user", ["userId"]),
 
     mfaSessions: defineTable({

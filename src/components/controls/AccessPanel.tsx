@@ -46,6 +46,7 @@ export function AccessPanel({ canManage }: { canManage: boolean }) {
   const data = useQuery(api.controls.accessData);
   const mfa = useQuery(api.securityInternal.status);
   const setAccess = useMutation(api.controls.setUserAccess);
+  const resetMfa = useMutation(api.controls.resetUserMfa);
   const createDelegation = useMutation(api.controls.createDelegation);
   const endDelegation = useMutation(api.controls.endDelegation);
   const createGrant = useMutation(api.controls.createTemporaryGrant);
@@ -587,23 +588,47 @@ export function AccessPanel({ canManage }: { canManage: boolean }) {
                 key: "disabled",
                 header: "Account",
                 render: (row) => (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-6 text-[11px]"
-                    disabled={!canManage || busy !== null}
-                    onClick={() =>
-                      void scopeChange(
-                        row as never,
-                        (row.accessScope as string) ??
-                          ROLE_DEFAULT[String(row.role)] ??
-                          "assigned",
-                        !row.disabled,
-                      )
-                    }
-                  >
-                    {row.disabled ? "Enable" : "Disable"}
-                  </Button>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 text-[11px]"
+                      disabled={!canManage || busy !== null}
+                      onClick={() =>
+                        void scopeChange(
+                          row as never,
+                          (row.accessScope as string) ??
+                            ROLE_DEFAULT[String(row.role)] ??
+                            "assigned",
+                          !row.disabled,
+                        )
+                      }
+                    >
+                      {row.disabled ? "Enable" : "Disable"}
+                    </Button>
+                    {row.mfaEnrolled ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 text-[11px]"
+                        disabled={!canManage || busy !== null}
+                        onClick={async () => {
+                          try {
+                            await resetMfa({ userId: row._id as never });
+                            toast.success("Authenticator reset");
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not reset the authenticator",
+                            );
+                          }
+                        }}
+                      >
+                        Reset 2FA
+                      </Button>
+                    ) : null}
+                  </div>
                 ),
               },
             ]}
