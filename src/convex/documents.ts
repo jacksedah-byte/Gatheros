@@ -13,9 +13,10 @@ import {
   requireMfa,
   requireViewer,
 } from "./lib/access";
-import { logAudit } from "./lib/audit";
+import { logAudit, notify } from "./lib/audit";
 import { consumeRateLimit } from "./lib/rateLimit";
 import { normalizeOperationsPolicy } from "./lib/operations";
+import { randomToken, sha256Hex } from "./lib/tokens";
 
 const DOCUMENT_KINDS = [
   "contract",
@@ -26,13 +27,6 @@ const DOCUMENT_KINDS = [
   "brief",
   "letter",
 ] as const;
-
-function randomToken() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
-}
 
 async function signingPolicy(ctx: MutationCtx) {
   const setting = await ctx.db
@@ -217,7 +211,7 @@ export const createSignatureRequest = mutation({
     if (!args.title.trim() || !args.signerName.trim()) {
       throw new ConvexError("Signature title and signer name are required.");
     }
-    const token = randomToken();
+    const token = randomToken(32);
     const id = await ctx.db.insert("signatureRequests", {
       documentId: args.documentId,
       title: args.title.trim(),
@@ -249,12 +243,19 @@ export const signingData = query({
   handler: async (ctx, args) => {
     const request = await ctx.db
       .query("signatureRequests")
-      .withIndex("by_token", (q) => q.eq("token", args.token))
+      .withIndex("by_token", (q) => q.eq("token", args.token.trim()))
       .first();
     if (!request) return null;
     const document = await ctx.db.get(request.documentId);
     if (!document) return null;
-    const url = await ctx.storage.getUrl(document.storageId);
+    const expired =
+      request.expiresAt < Date.now() && request.status !== "signed";
+    // An expired or declined link keeps showing its status but no longer
+    // hands out the file.
+    const url =
+      expired || request.status === "declined"
+        ? null
+        : await ctx.storage.getUrl(document.storageId);
     const branding = await ctx.db
       .query("settings")
       .withIndex("by_key", (q) => q.eq("key", "branding"))
@@ -267,10 +268,7 @@ export const signingData = query({
       title: request.title,
       signerName: request.signerName,
       signerEmail: request.signerEmail,
-      status:
-        request.expiresAt < Date.now() && request.status !== "signed"
-          ? "expired"
-          : request.status,
+      status: expired ? "expired" : request.status,
       expiresAt: request.expiresAt,
       signedAt: request.signedAt ?? null,
       signatureName: request.signatureName ?? null,
@@ -296,7 +294,8 @@ export const markViewed = mutation({
       .query("signatureRequests")
       .withIndex("by_token", (q) => q.eq("token", token))
       .first();
-    if (!request || request.status !== "sent") return false;
+    if (!request || request.status !== "sent" || request.expiresAt < Date.now())
+      return false;
     const policy = await signingPolicy(ctx);
     await consumeRateLimit(ctx, {
       key: `sign:view:${token}`,
@@ -337,24 +336,39 @@ export const signDocument = mutation({
       windowMs: policy.portalWindowMinutes * 60_000,
       message: "Too many signing attempts. Wait a few minutes and try again.",
     });
-    const signatureName = args.signatureName.trim();
+    const signatureName = args.signatureName.trim().slice(0, 160);
+    const statement = args.statement.trim().slice(0, 1_000);
+    const signerAgent = args.signerAgent?.slice(0, 300);
     if (!signatureName) throw new ConvexError("Type your full name to sign.");
-    if (!args.statement.trim())
-      throw new ConvexError("Confirm the signing statement.");
+    if (!statement) throw new ConvexError("Confirm the signing statement.");
+    const document = await ctx.db.get(request.documentId);
+    if (!document)
+      throw new ConvexError(
+        "The document for this request is no longer available.",
+      );
+    const file = await ctx.db.system.get(document.storageId);
     const signedAt = Date.now();
-    const evidence = `${request._id}|${request.token}|${signatureName}|${request.signerEmail}|${signedAt}|${args.signerAgent ?? ""}`;
-    let hash = 2166136261;
-    for (let index = 0; index < evidence.length; index += 1) {
-      hash ^= evidence.charCodeAt(index);
-      hash = Math.imul(hash, 16777619);
-    }
+    // The evidence hash ties the signature to the exact file that was shown:
+    // regenerate or swap the PDF and the stored hash no longer matches.
+    const evidenceHash = await sha256Hex(
+      [
+        request._id,
+        request.token,
+        file?.sha256 ?? "",
+        signatureName,
+        request.signerEmail,
+        statement,
+        signedAt,
+        signerAgent ?? "",
+      ].join("|"),
+    );
     await ctx.db.patch(request._id, {
       status: "signed",
       signedAt,
       signatureName,
-      signatureStatement: args.statement.trim(),
-      signerAgent: args.signerAgent?.slice(0, 300),
-      evidenceHash: (hash >>> 0).toString(16).padStart(8, "0"),
+      signatureStatement: statement,
+      signerAgent,
+      evidenceHash,
       viewedAt: request.viewedAt ?? signedAt,
     });
     await logAudit(ctx, {
@@ -378,6 +392,10 @@ export const declineDocument = mutation({
     if (!request) throw new ConvexError("This signing link is not valid.");
     if (request.status === "signed")
       throw new ConvexError("This document has already been signed.");
+    if (request.status === "declined")
+      throw new ConvexError("This signing request was already declined.");
+    if (request.expiresAt < Date.now())
+      throw new ConvexError("This signing link has expired.");
     const policy = await signingPolicy(ctx);
     await consumeRateLimit(ctx, {
       key: `sign:decline:${token}`,
@@ -388,8 +406,27 @@ export const declineDocument = mutation({
     await ctx.db.patch(request._id, {
       status: "declined",
       declinedAt: Date.now(),
-      signatureStatement: args.reason?.trim() || "Declined by signer.",
+      signatureStatement:
+        args.reason?.trim().slice(0, 1_000) || "Declined by signer.",
     });
+    await logAudit(ctx, {
+      action: "document_declined",
+      entity: "signatureRequests",
+      entityId: request._id,
+      summary: `${request.signerEmail} declined to sign "${request.title}".`,
+    });
+    if (request.createdBy) {
+      await notify(ctx, {
+        userId: request.createdBy,
+        type: "signature_declined",
+        title: `Signature declined: ${request.title}`,
+        body:
+          args.reason?.trim().slice(0, 180) ||
+          `${request.signerName} declined to sign.`,
+        link: "/controls",
+        priority: "high",
+      });
+    }
     return true;
   },
 });

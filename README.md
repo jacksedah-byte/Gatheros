@@ -108,7 +108,7 @@ are.
   request.
 - Privileged actions can require an authenticator code.
 
-
+The full description is in [docs/security.md](docs/security.md).
 
 ## Conventions
 

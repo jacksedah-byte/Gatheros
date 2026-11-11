@@ -5,6 +5,7 @@ import { can, requireAccess, requireMfa } from "./lib/access";
 import { logAudit, notify } from "./lib/audit";
 import { consumeRateLimit } from "./lib/rateLimit";
 import { normalizeOperationsPolicy } from "./lib/operations";
+import { randomToken } from "./lib/tokens";
 
 const DAY = 86_400_000;
 const CLIENT_SECTIONS = [
@@ -15,13 +16,8 @@ const CLIENT_SECTIONS = [
   "messages",
 ] as const;
 const SUPPLIER_SECTIONS = ["orders", "documents", "messages"] as const;
-
-function randomToken() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  const bytes = new Uint8Array(28);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
-}
+const INTERNAL_ORDER_STATES = ["draft", "pending_approval"];
+const CLIENT_VISIBLE_INVOICES = ["issued", "partially_paid", "paid", "overdue"];
 
 function portalUrl(token: string) {
   const base = process.env.SITE_URL?.replace(/\/$/, "");
@@ -419,14 +415,20 @@ export const publicPortal = query({
 
     const milestones =
       link.sections.includes("milestones") && (project || event)
-        ? (await ctx.db.query("milestones").collect())
-            .filter((row) =>
-              project
-                ? row.projectId === project._id
-                : event
-                  ? row.eventId === event._id
-                  : false,
-            )
+        ? (
+            await (project
+              ? ctx.db
+                  .query("milestones")
+                  .withIndex("by_project", (q) =>
+                    q.eq("projectId", project._id),
+                  )
+                  .collect()
+              : ctx.db
+                  .query("milestones")
+                  .withIndex("by_event", (q) => q.eq("eventId", event!._id))
+                  .collect())
+          )
+            .filter((row) => !(row as { trashedAt?: number }).trashedAt)
             .sort((a, b) => a.dueDate - b.dueDate)
             .slice(0, 12)
             .map((row) => ({
@@ -450,16 +452,27 @@ export const publicPortal = query({
       link.sections.includes("invoices") &&
       (project || event || organisation)
     ) {
-      const rows = await ctx.db.query("invoices").take(300);
+      const rows = project
+        ? await ctx.db
+            .query("invoices")
+            .withIndex("by_project", (q) => q.eq("projectId", project._id))
+            .collect()
+        : event
+          ? await ctx.db
+              .query("invoices")
+              .withIndex("by_event", (q) => q.eq("eventId", event._id))
+              .collect()
+          : await ctx.db
+              .query("invoices")
+              .withIndex("by_org", (q) =>
+                q.eq("organisationId", organisation!._id),
+              )
+              .collect();
       for (const invoice of rows) {
-        const matches = project
-          ? invoice.projectId === project._id
-          : event
-            ? invoice.eventId === event._id
-            : organisation
-              ? invoice.organisationId === organisation._id
-              : false;
-        if (!matches) continue;
+        // Clients see what has actually been billed, not drafts, invoices
+        // still in approval, cancelled ones or anything in the recycle bin.
+        if (!CLIENT_VISIBLE_INVOICES.includes(invoice.status)) continue;
+        if ((invoice as { trashedAt?: number }).trashedAt) continue;
         invoices.push({
           number: invoice.number,
           issueDate: invoice.issueDate,
@@ -504,16 +517,16 @@ export const publicPortal = query({
           url: await ctx.storage.getUrl(row.storageId),
         });
       }
-      const contracts = await ctx.db.query("contracts").take(120);
+      const contracts = project
+        ? await ctx.db.query("contracts").collect()
+        : [];
       for (const contract of contracts) {
-        if (
-          !project ||
-          contract.projectId !== project._id ||
-          !contract.documentId
-        )
+        if (contract.projectId !== project!._id || !contract.documentId)
           continue;
+        if ((contract as { trashedAt?: number }).trashedAt) continue;
         const document = await ctx.db.get(contract.documentId);
         if (!document || document.confidential) continue;
+        if ((document as { trashedAt?: number }).trashedAt) continue;
         documents.push({
           name: document.name,
           category: "Contract",
@@ -542,7 +555,11 @@ export const publicPortal = query({
               .order("desc")
               .take(50)
           )
-            .filter((order) => order.status !== "draft")
+            .filter(
+              (order) =>
+                !INTERNAL_ORDER_STATES.includes(order.status) &&
+                !(order as { trashedAt?: number }).trashedAt,
+            )
             .map((order) => ({
               _id: order._id,
               ref: order.ref,
@@ -675,7 +692,7 @@ export const postPortalReply = mutation({
       windowMs: portalRateWindow(policy),
       message: "Too many messages. Wait a few minutes before sending another.",
     });
-    const authorName = args.authorName.trim();
+    const authorName = args.authorName.trim().slice(0, 120);
     const body = args.body.trim();
     if (!authorName) throw new ConvexError("Enter your name.");
     if (body.length < 2) throw new ConvexError("Write a message first.");
@@ -749,6 +766,9 @@ export const respondToOrder = mutation({
       throw new ConvexError(
         "This purchase order does not belong to your organisation.",
       );
+    }
+    if (INTERNAL_ORDER_STATES.includes(order.status)) {
+      throw new ConvexError("This purchase order has not been issued yet.");
     }
     if (["cancelled", "delivered"].includes(order.status)) {
       throw new ConvexError("This order is already closed.");

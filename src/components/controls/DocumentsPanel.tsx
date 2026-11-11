@@ -664,7 +664,7 @@ export function DocumentsPanel({ canManage }: { canManage: boolean }) {
                   <p className="mt-1.5 text-[10.5px] leading-4 text-muted-foreground">
                     Signed by {request.signatureName} at{" "}
                     {dateTime(request.signedAt)} · evidence{" "}
-                    {request.evidenceHash}
+                    {request.evidenceHash?.slice(0, 16)}
                   </p>
                 )}
                 {request.status !== "signed" && (
