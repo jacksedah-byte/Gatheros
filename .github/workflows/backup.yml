@@ -1,0 +1,67 @@
+name: Production backup
+
+on:
+  schedule:
+    # 02:17 UTC daily, avoiding the top of the hour.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: production-backup
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Export production deployment
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CONVEX_DEPLOY_KEY:-}" ]; then
+            echo "Missing repository secret CONVEX_DEPLOY_KEY."
+            echo "Create a production deploy key with data and file-storage read access."
+            exit 1
+          fi
+          mkdir -p backups
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          bunx convex export \
+            --include-file-storage \
+            --path "backups/gatheros-${stamp}.zip"
+          echo "BACKUP_FILE=backups/gatheros-${stamp}.zip" >> "$GITHUB_ENV"
+
+      - name: Encrypt backup
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKUP_PASSPHRASE:-}" ]; then
+            echo "Missing repository secret BACKUP_PASSPHRASE."
+            exit 1
+          fi
+          gpg --batch --yes --symmetric --cipher-algo AES256 \
+            --passphrase "$BACKUP_PASSPHRASE" \
+            --output "${BACKUP_FILE}.gpg" \
+            "$BACKUP_FILE"
+          rm "$BACKUP_FILE"
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatheros-backup-${{ github.run_id }}
+          path: backups/*.gpg
+          retention-days: 90
+          if-no-files-found: error

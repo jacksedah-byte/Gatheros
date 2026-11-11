@@ -1,0 +1,561 @@
+import { v } from "convex/values";
+import { ConvexError } from "convex/values";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import {
+  can,
+  capabilities,
+  requireAccess,
+  requireAdmin,
+  requireMfa,
+  requireViewer,
+} from "./lib/access";
+import { logAudit, notify } from "./lib/audit";
+import { GATHER_ROLES, type GatherRole } from "./schema";
+import { canDecideApprovalStep } from "./workflows";
+
+const APPROVAL_MODULES: Record<
+  string,
+  "finance" | "procurement" | "bd" | "contracts" | "events"
+> = {
+  invoices: "finance",
+  expenses: "finance",
+  purchaseOrders: "procurement",
+  proposals: "bd",
+  contracts: "contracts",
+};
+
+export const myAccess = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    return {
+      userId: viewer.userId,
+      name: viewer.name,
+      email: viewer.user.email ?? null,
+      ...capabilities(viewer.role),
+    };
+  },
+});
+
+export const myProfile = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const user = await ctx.db.get(viewer.userId);
+    if (!user) throw new ConvexError("Your account could not be found.");
+    const departmentId = (user as { departmentId?: string }).departmentId;
+    const normalizedDepartmentId = departmentId
+      ? ctx.db.normalizeId("departments", departmentId)
+      : null;
+    const department = normalizedDepartmentId
+      ? await ctx.db.get(normalizedDepartmentId)
+      : null;
+    return {
+      name: user.name ?? viewer.name,
+      email: user.email ?? null,
+      title: user.title ?? null,
+      department: department?.name ?? user.department ?? null,
+      departmentRole:
+        (user as { departmentRole?: string }).departmentRole ?? null,
+      departmentTitle:
+        (user as { departmentTitle?: string }).departmentTitle ?? null,
+      phone: user.phone ?? null,
+    };
+  },
+});
+
+export const updateProfile = mutation({
+  args: {
+    name: v.string(),
+    title: v.optional(v.string()),
+    phone: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const name = args.name.trim();
+    if (!name) throw new ConvexError("Your name cannot be empty.");
+    if (name.length > 100) throw new ConvexError("Your name is too long.");
+    const title = args.title?.trim() || undefined;
+    const phone = args.phone?.trim() || undefined;
+    if ([title, phone].some((value) => value && value.length > 120)) {
+      throw new ConvexError("Profile fields must be 120 characters or fewer.");
+    }
+    await ctx.db.patch(viewer.userId, { name, title, phone });
+    await logAudit(ctx, {
+      action: "profile_update",
+      entity: "users",
+      entityId: viewer.userId,
+      summary: `${name} updated their own profile.`,
+      userId: viewer.userId,
+      name,
+    });
+    return { name, title: title ?? null, phone: phone ?? null };
+  },
+});
+
+export const users = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "admin", "read");
+    const [users, departments] = await Promise.all([
+      ctx.db.query("users").collect(),
+      ctx.db.query("departments").collect(),
+    ]);
+    return users.map((u) => {
+      const departmentId =
+        (u as { departmentId?: string }).departmentId ?? null;
+      return {
+        _id: u._id,
+        name: u.name ?? "Unnamed user",
+        email: u.email ?? null,
+        role: (u as { gatherRole?: string }).gatherRole ?? "executive",
+        departmentId,
+        departmentName: departmentId
+          ? (departments.find((d) => d._id === departmentId)?.name ?? null)
+          : null,
+        departmentRole:
+          (u as { departmentRole?: string }).departmentRole ?? null,
+        departmentTitle:
+          (u as { departmentTitle?: string }).departmentTitle ?? null,
+        lastSeenAt: (u as { lastSeenAt?: number }).lastSeenAt ?? null,
+        isAnonymous: u.isAnonymous ?? false,
+      };
+    });
+  },
+});
+
+export const directory = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const canSeeEmail = can(viewer.role, "admin", "read");
+    const users = await ctx.db.query("users").collect();
+    return users.map((u) => ({
+      _id: u._id,
+      name: u.name ?? u.email?.split("@")[0] ?? "Team member",
+      // Assignee pickers only need names. Email addresses are personal data and
+      // are limited to roles that can administer the user directory.
+      email: canSeeEmail ? (u.email ?? null) : null,
+    }));
+  },
+});
+
+export const approvals = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const rows = await ctx.db.query("approvals").order("desc").take(100);
+    const visible = rows.filter((row) => {
+      const moduleName = APPROVAL_MODULES[row.recordType];
+      return Boolean(moduleName && can(viewer.role, moduleName, "read"));
+    });
+    return await Promise.all(
+      visible.map(async (row) => {
+        const moduleName = APPROVAL_MODULES[row.recordType];
+        const current = row.steps?.[row.currentStep ?? 0];
+        const allowed = current
+          ? await canDecideApprovalStep(ctx, {
+              viewerId: viewer.userId,
+              viewerRole: viewer.role,
+              step: current,
+            })
+          : Boolean(moduleName && can(viewer.role, moduleName, "write"));
+        return {
+          ...row,
+          canDecide: allowed && row.requestedBy !== viewer.userId,
+          currentLabel: current?.label ?? "Approval",
+          currentStepNumber: (row.currentStep ?? 0) + 1,
+          stepCount: row.steps?.length ?? 1,
+        };
+      }),
+    );
+  },
+});
+
+export const auditLogs = query({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    await requireAccess(ctx, "admin", "read");
+    return await ctx.db
+      .query("auditLogs")
+      .order("desc")
+      .take(Math.min(args.limit ?? 80, 200));
+  },
+});
+
+export const automationRules = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "admin", "read");
+    const rules = await ctx.db.query("automationRules").collect();
+    const executions = await ctx.db
+      .query("automationExecutions")
+      .order("desc")
+      .take(40);
+    return { rules, executions };
+  },
+});
+
+export const toggleAutomation = mutation({
+  args: { ruleId: v.id("automationRules") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    const rule = await ctx.db.get(args.ruleId);
+    if (!rule) throw new ConvexError("Automation rule not found.");
+    await ctx.db.patch(args.ruleId, { enabled: !rule.enabled });
+    await logAudit(ctx, {
+      action: "automation_toggle",
+      entity: "automationRules",
+      entityId: args.ruleId,
+      summary: `${rule.name} ${rule.enabled ? "disabled" : "enabled"} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return !rule.enabled;
+  },
+});
+
+export const settings = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireViewer(ctx);
+    const rows = await ctx.db.query("settings").collect();
+    return rows.filter((r) => !r.key.startsWith("demo_"));
+  },
+});
+
+const BRAND_ASSET_KEYS = {
+  logo: "logoStorageId",
+  favicon: "faviconStorageId",
+  icon: "iconStorageId",
+} as const;
+
+async function readBranding(ctx: QueryCtx) {
+  const row = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "branding"))
+    .first();
+  const value = (row?.value ?? {}) as Record<string, unknown>;
+  const companyRow = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "company"))
+    .first();
+  const company = (companyRow?.value ?? {}) as Record<string, unknown>;
+  const assetUrl = async (key: string) => {
+    const id = value[key];
+    if (typeof id !== "string") return null;
+    try {
+      return await ctx.storage.getUrl(id);
+    } catch {
+      return null;
+    }
+  };
+  return {
+    appName:
+      typeof value.appName === "string" && value.appName.trim()
+        ? value.appName
+        : "GatherOS",
+    companyName:
+      typeof value.companyName === "string" && value.companyName.trim()
+        ? value.companyName
+        : typeof company.name === "string" && company.name.trim()
+          ? company.name
+          : "The Gathering & Co.",
+    tagline:
+      typeof value.tagline === "string" && value.tagline.trim()
+        ? value.tagline
+        : "Enterprise operations & event management",
+    logoUrl: await assetUrl("logoStorageId"),
+    faviconUrl: await assetUrl("faviconStorageId"),
+    iconUrl: await assetUrl("iconStorageId"),
+    updatedAt: typeof row?.updatedAt === "number" ? row.updatedAt : null,
+  };
+}
+
+/** Public identity only — no records, permissions or sensitive settings. */
+export const publicBranding = query({
+  args: {},
+  handler: async (ctx) => await readBranding(ctx),
+});
+
+export const updateBranding = mutation({
+  args: {
+    appName: v.string(),
+    companyName: v.optional(v.string()),
+    tagline: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    const appName = args.appName.trim();
+    if (!appName) throw new ConvexError("Application name is required.");
+    if (appName.length > 60)
+      throw new ConvexError("Application name must be 60 characters or fewer.");
+    const companyName = (args.companyName ?? "The Gathering & Co.").trim();
+    const tagline = (args.tagline ?? "").trim();
+    if (companyName.length > 80)
+      throw new ConvexError("Company name must be 80 characters or fewer.");
+    if (tagline.length > 120)
+      throw new ConvexError("Tagline must be 120 characters or fewer.");
+
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "branding"))
+      .first();
+    const next = {
+      ...((existing?.value as Record<string, unknown> | undefined) ?? {}),
+      appName,
+      companyName,
+      tagline,
+    };
+    if (existing) {
+      await ctx.db.patch(existing._id, { value: next, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("settings", {
+        key: "branding",
+        value: next,
+        updatedAt: Date.now(),
+      });
+    }
+    await logAudit(ctx, {
+      action: "branding_updated",
+      entity: "settings",
+      entityId: "branding",
+      summary: `Workspace branding updated by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return await readBranding(ctx);
+  },
+});
+
+export const generateBrandUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const setBrandAsset = mutation({
+  args: {
+    kind: v.union(v.literal("logo"), v.literal("favicon"), v.literal("icon")),
+    storageId: v.union(v.id("_storage"), v.null()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    if (args.storageId) {
+      const metadata = await ctx.db.system.get("_storage", args.storageId);
+      if (!metadata) {
+        throw new ConvexError(
+          "The uploaded image could not be found. Upload it again.",
+        );
+      }
+      if (!metadata.contentType?.startsWith("image/")) {
+        await ctx.storage.delete(args.storageId);
+        throw new ConvexError(
+          "Brand assets must be image files (SVG, PNG, JPEG or WebP).",
+        );
+      }
+      if (metadata.size > 2 * 1024 * 1024) {
+        await ctx.storage.delete(args.storageId);
+        throw new ConvexError("Brand images must be 2 MB or smaller.");
+      }
+    }
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "branding"))
+      .first();
+    const previous = (existing?.value ?? {}) as Record<string, unknown>;
+    const field = BRAND_ASSET_KEYS[args.kind];
+    const next = { ...previous };
+    if (args.storageId) next[field] = args.storageId;
+    else delete next[field];
+    if (existing) {
+      await ctx.db.patch(existing._id, { value: next, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("settings", {
+        key: "branding",
+        value: next,
+        updatedAt: Date.now(),
+      });
+    }
+    const previousId = previous[field];
+    const stillReferenced =
+      previousId === args.storageId ||
+      Object.entries(next).some(
+        ([key, value]) => key !== field && value === previousId,
+      );
+    if (typeof previousId === "string" && !stillReferenced) {
+      try {
+        await ctx.storage.delete(previousId as never);
+      } catch {
+        // The previous file may already have been removed; the new brand asset is still valid.
+      }
+    }
+    await logAudit(ctx, {
+      action: args.storageId
+        ? "branding_asset_uploaded"
+        : "branding_asset_reset",
+      entity: "settings",
+      entityId: "branding",
+      summary: `${args.kind} ${args.storageId ? "updated" : "reset to default"} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return await readBranding(ctx);
+  },
+});
+
+export const setUserRole = mutation({
+  args: { userId: v.id("users"), role: v.string() },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    if (!(GATHER_ROLES as readonly string[]).includes(args.role)) {
+      throw new ConvexError("Unknown role.");
+    }
+    if (args.userId === viewer.userId) {
+      throw new ConvexError(
+        "You cannot change your own role. Ask another administrator.",
+      );
+    }
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new ConvexError("User not found.");
+    if (target.isAnonymous && args.role === "super_admin") {
+      throw new ConvexError(
+        "Anonymous evaluation users cannot be made super administrators. Sign in with a verified email first.",
+      );
+    }
+    await ctx.db.patch(args.userId, { gatherRole: args.role as never });
+    await notify(ctx, {
+      userId: args.userId as string,
+      type: "access_role",
+      title: "Your access role changed",
+      body: `Your workspace role is now ${capabilities(args.role as GatherRole).label}. Open your position to review what the role can access.`,
+      link: "/notifications",
+      priority: "high",
+    });
+    await logAudit(ctx, {
+      action: "role_changed",
+      entity: "users",
+      entityId: args.userId,
+      summary: `${target.name ?? target.email ?? "User"} role changed to ${args.role} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+export const updateSetting = mutation({
+  args: { key: v.string(), value: v.any() },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    if (!args.key.trim() || args.key.startsWith("demo_")) {
+      throw new ConvexError("This setting cannot be changed here.");
+    }
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", args.key))
+      .first();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        value: args.value,
+        updatedAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("settings", {
+        key: args.key,
+        value: args.value,
+        updatedAt: Date.now(),
+      });
+    }
+    await logAudit(ctx, {
+      action: "setting_updated",
+      entity: "settings",
+      entityId: args.key,
+      summary: `Setting "${args.key}" updated by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "knowledge", "write");
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const attachDocument = mutation({
+  args: {
+    storageId: v.id("_storage"),
+    name: v.string(),
+    category: v.string(),
+    folder: v.optional(v.string()),
+    confidential: v.optional(v.boolean()),
+    size: v.optional(v.number()),
+    mimeType: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAccess(ctx, "knowledge", "write");
+    const name = args.name.trim();
+    if (!name) throw new ConvexError("Document name is required.");
+    const documentId = await ctx.db.insert("documents", {
+      name,
+      category: args.category,
+      folder: args.folder ?? "General",
+      tags: [args.category.toLowerCase()],
+      storageId: args.storageId,
+      mimeType: args.mimeType,
+      size: args.size,
+      ownerId: viewer.userId as never,
+      approvalStatus: "draft",
+      version: 1,
+      confidential: args.confidential ?? false,
+      createdAt: Date.now(),
+      createdBy: viewer.userId as never,
+    });
+    await ctx.db.insert("documentVersions", {
+      documentId,
+      version: 1,
+      storageId: args.storageId,
+      notes: "Initial upload.",
+      createdAt: Date.now(),
+      createdBy: viewer.userId as never,
+    });
+    await logAudit(ctx, {
+      action: "upload",
+      entity: "documents",
+      entityId: documentId,
+      summary: `Document "${name}" uploaded to ${args.category}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return documentId;
+  },
+});
+
+export const documentUrl = query({
+  args: { documentId: v.id("documents") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAccess(ctx, "knowledge", "read");
+    const doc = await ctx.db.get(args.documentId);
+    if (!doc) return null;
+    if (
+      doc.confidential &&
+      !can(viewer.role, "knowledge", "write") &&
+      !can(viewer.role, "admin", "read")
+    ) {
+      throw new ConvexError(
+        "This document is marked confidential and your role cannot access it.",
+      );
+    }
+    if (!doc.storageId) return null;
+    return await ctx.storage.getUrl(doc.storageId);
+  },
+});
