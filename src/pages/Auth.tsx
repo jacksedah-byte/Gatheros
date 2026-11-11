@@ -8,6 +8,8 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { useAuth } from "@/hooks/use-auth";
+import { api } from "@/convex/_generated/api";
+import { useMutation } from "convex/react";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -18,6 +20,7 @@ import {
   Lock,
   Mail,
   ShieldCheck,
+  UserPlus,
 } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -39,6 +42,7 @@ function resolveRedirectAfterAuth(
 function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const { appName, companyName } = useBranding();
   const { isLoading: authLoading, isAuthenticated, signIn } = useAuth();
+  const requestAccess = useMutation(api.access.requestAccess);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = resolveRedirectAfterAuth(
@@ -49,6 +53,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestName, setRequestName] = useState("");
+  const [requestEmail, setRequestEmail] = useState("");
+  const [requestBusy, setRequestBusy] = useState(false);
+  const [requestMessage, setRequestMessage] = useState<string | null>(null);
+  const [deniedEmail, setDeniedEmail] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
@@ -60,18 +70,51 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     event.preventDefault();
     setIsLoading(true);
     setError(null);
+    setDeniedEmail(null);
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "");
     try {
-      const formData = new FormData(event.currentTarget);
       await signIn("email-otp", formData);
-      setStep({ email: formData.get("email") as string });
+      setStep({ email });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "We could not send a verification code. Please try again.";
+      setError(message);
+      setDeniedEmail(email);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAccessRequest = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setRequestBusy(true);
+    setError(null);
+    try {
+      const status = await requestAccess({
+        email: requestEmail || deniedEmail || "",
+        name: requestName || undefined,
+      });
+      setRequestMessage(
+        status.status === "approved"
+          ? "This email is already approved. Request a sign-in code above."
+          : status.status === "active"
+            ? "This email already has an active account. Request a sign-in code above."
+            : "Request sent. A super administrator will review it and assign your role and access before a sign-in code is issued.",
+      );
+      setRequestOpen(false);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "We could not send a verification code. Please try again.",
+          : "We could not send the access request.",
       );
     } finally {
-      setIsLoading(false);
+      setRequestBusy(false);
     }
   };
 
@@ -256,8 +299,8 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   </h2>
                   <p className="mt-3 text-[13.5px] leading-6 text-[#0B211A]/65">
                     Use your company email. We&apos;ll send a six-digit code;
-                    there is no password to manage. A new company account is
-                    created on first verification.
+                    there is no password to manage. New accounts need approval
+                    from a super administrator before a code is issued.
                   </p>
 
                   <form onSubmit={handleEmailSubmit} className="mt-6 space-y-4">
@@ -304,7 +347,77 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     </Button>
                   </form>
 
-                  <p className="mt-5 text-[11.5px] leading-5 text-[#0B211A]/55">
+                  <div className="mt-5 border-t border-[#0B211A]/8 pt-4">
+                    {requestMessage ? (
+                      <p className="rounded-xl border border-[#0B6B4F]/15 bg-[#0B6B4F]/[0.06] px-3.5 py-2.5 text-[11px] leading-5 text-[#0B6B4F]">
+                        {requestMessage}
+                      </p>
+                    ) : requestOpen ? (
+                      <form onSubmit={handleAccessRequest} className="space-y-3">
+                        <div>
+                          <p className="text-[12px] font-semibold text-[#0B211A]/80">
+                            Request workspace access
+                          </p>
+                          <p className="mt-1 text-[11px] leading-5 text-[#0B211A]/55">
+                            A super administrator will review the request and
+                            assign your role before any sign-in code is sent.
+                          </p>
+                        </div>
+                        <Input
+                          value={requestName}
+                          onChange={(event) => setRequestName(event.target.value)}
+                          placeholder="Your full name"
+                          className="h-10 rounded-xl border-[#0B211A]/10 bg-[#F7FBF8] text-[12px] shadow-none"
+                        />
+                        <Input
+                          type="email"
+                          required
+                          value={requestEmail}
+                          onChange={(event) => setRequestEmail(event.target.value)}
+                          placeholder="you@company.com"
+                          className="h-10 rounded-xl border-[#0B211A]/10 bg-[#F7FBF8] text-[12px] shadow-none"
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={requestBusy}
+                            className="gap-1.5"
+                          >
+                            {requestBusy ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <UserPlus className="size-3.5" />
+                            )}
+                            {requestBusy ? "Sending…" : "Send request"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setRequestOpen(false)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRequestEmail(deniedEmail ?? "");
+                          setRequestOpen(true);
+                          setError(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#155F8D] underline underline-offset-4 transition-colors hover:text-[#0B6B4F]"
+                      >
+                        <UserPlus className="size-3.5" /> Need access? Request
+                        approval
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="mt-4 text-[11.5px] leading-5 text-[#0B211A]/55">
                     Permissions are assigned server-side by role. Every record
                     change is attributed in the audit trail.
                   </p>

@@ -16,6 +16,7 @@ export const emailOtp = Email({
     return generateRandomString(random, alphabet, 6);
   },
   async sendVerificationRequest({ identifier: email, token }) {
+    await assertEmailMaySignIn(email);
     try {
       await axios.post(
         freebuffEmailOtpUrl(),
@@ -27,6 +28,62 @@ export const emailOtp = Email({
     }
   },
 });
+
+// No code is sent until the address is an active account or a super
+// administrator has approved an access request. This runs before the email
+// gateway is called, so an unapproved address never receives a login code.
+async function assertEmailMaySignIn(email: string) {
+  const site = process.env.CONVEX_SITE_URL?.replace(/\/+$/, "");
+  const key = process.env.AUTH_ACCESS_KEY ?? process.env.VLY_INTEGRATION_KEY;
+  if (!site || !key) {
+    throw new Error(
+      "Access verification is not configured on this deployment, so sign-in codes cannot be sent.",
+    );
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${site}/auth/access-check`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-auth-gate": key,
+      },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    throw new Error(
+      "Access verification is temporarily unavailable. Try again in a moment.",
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      "Access verification is temporarily unavailable. Try again in a moment.",
+    );
+  }
+  const result = (await response.json()) as {
+    allowed?: boolean;
+    status?: string;
+  };
+  if (result.allowed) return;
+  if (result.status === "pending") {
+    throw new Error(
+      "Your access request is waiting for a super administrator to approve it.",
+    );
+  }
+  if (result.status === "rejected") {
+    throw new Error(
+      "Access for this email was declined. Contact a super administrator if you believe this is a mistake.",
+    );
+  }
+  if (result.status === "disabled") {
+    throw new Error(
+      "This account has been disabled. Contact a super administrator.",
+    );
+  }
+  throw new Error(
+    "This email has not been approved for workspace access. Request access, then wait for a super administrator to approve you.",
+  );
+}
 
 // Sign-in codes are sent by the Freebuff integrations gateway, which knows
 // this project by its own key: VLY_INTEGRATION_KEY, a Convex environment

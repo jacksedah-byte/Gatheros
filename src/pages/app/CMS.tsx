@@ -1,3 +1,4 @@
+import { AccessApprovalPanel } from "@/components/cms/AccessApprovalPanel";
 import {
   EntityManager,
   FormDialog,
@@ -74,8 +75,6 @@ function roleTone(role: string) {
 
 export default function CMS() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab =
-    searchParams.get("tab") === "content" ? "content" : "departments";
   const entries = useQuery(api.records.list, { entity: "cmsEntries" });
   const projects = useQuery(api.records.list, { entity: "projects" });
   const properties = useQuery(api.records.list, { entity: "eventProperties" });
@@ -83,6 +82,13 @@ export default function CMS() {
   const directory = useQuery(api.departments.directory);
   const canWrite = Boolean(access?.modules.cms.write);
   const canAdmin = Boolean(directory?.canManage);
+  const requestedTab = searchParams.get("tab");
+  const activeTab =
+    requestedTab === "content"
+      ? "content"
+      : requestedTab === "access" && canAdmin
+        ? "access"
+        : "departments";
 
   const updateContent = useMutation(api.records.update);
   const createDepartment = useMutation(api.departments.createDepartment);
@@ -431,7 +437,7 @@ export default function CMS() {
     <div className="space-y-6">
       <PageHeader
         title="CMS & operating departments"
-        description="Website content and the company operating model: departments, the systems they run, who leads them and who owns each piece of content."
+        description="Website content, sign-in access approvals and the company operating model: departments, the systems they run, who leads them and who owns each piece of content."
         actions={
           <>
             {canAdmin && (
@@ -451,6 +457,16 @@ export default function CMS() {
             >
               <LayoutTemplate className="size-3.5" /> Website content
             </Button>
+            {canAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setTab("access")}
+              >
+                <UserCog className="size-3.5" /> Access approvals
+              </Button>
+            )}
           </>
         }
       />
@@ -497,6 +513,9 @@ export default function CMS() {
         <TabsList className="flex-wrap">
           <TabsTrigger value="departments">Departments & systems</TabsTrigger>
           <TabsTrigger value="content">Website content</TabsTrigger>
+          {canAdmin && (
+            <TabsTrigger value="access">Access approvals</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="departments" className="mt-4 space-y-5">
@@ -1343,6 +1362,19 @@ export default function CMS() {
             ]}
           />
         </TabsContent>
+
+        {canAdmin && (
+          <TabsContent value="access" className="mt-4">
+            <AccessApprovalPanel
+              departments={departments.map((department) => ({
+                _id: department._id,
+                code: department.code,
+                name: department.name,
+              }))}
+              canManage={canAdmin}
+            />
+          </TabsContent>
+        )}
       </Tabs>
 
       <FormDialog

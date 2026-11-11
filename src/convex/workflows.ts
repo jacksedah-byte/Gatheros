@@ -27,31 +27,69 @@ export const ensureProfile = mutation({
       const admins = everyone.filter(
         (u) => u.gatherRole === "super_admin" && !u.disabled,
       );
-      // The first verified email account sets the workspace up. Everyone after
-      // that waits for an administrator; guest sessions never get a role here.
-      const bootstrap =
-        !user.isAnonymous && Boolean(user.email) && admins.length === 0;
-      updates.gatherRole = bootstrap ? "super_admin" : "pending";
-      if (!bootstrap && !user.isAnonymous) {
-        const who = user.name?.trim() || user.email || "A new account";
-        for (const admin of admins) {
-          await notify(ctx, {
-            userId: admin._id,
-            type: "access_request",
-            title: "New account awaiting access",
-            body: `${who} has signed in and needs a role before they can open the workspace.`,
-            link: "/admin?tab=users",
-            priority: "high",
+      const email = user.email?.trim().toLowerCase();
+      const approved = email
+        ? await ctx.db
+            .query("accessRequests")
+            .withIndex("by_email", (q) => q.eq("email", email))
+            .first()
+        : null;
+      // An approved request is applied before the account can open anything.
+      // This is how a pre-approved email signs in with the role already intact.
+      if (
+        approved?.status === "approved" &&
+        approved.role &&
+        approved.role !== "pending"
+      ) {
+        updates.gatherRole = approved.role;
+        updates.accessScope = approved.accessScope ?? undefined;
+        updates.departmentId = approved.departmentId ?? undefined;
+        updates.accessReviewedAt = approved.reviewedAt ?? Date.now();
+        await ctx.db.patch(approved._id, { userId: viewer.userId });
+      } else {
+        // The first verified email account sets the workspace up. Everyone
+        // after that waits for a super administrator; guest sessions never get
+        // a role here.
+        const emailUsers = everyone.filter(
+          (row) => row.email && !row.isAnonymous,
+        );
+        const bootstrap =
+          !user.isAnonymous &&
+          Boolean(email) &&
+          admins.length === 0 &&
+          emailUsers.length <= 1;
+        updates.gatherRole = bootstrap ? "super_admin" : "pending";
+        if (!bootstrap && !user.isAnonymous && email) {
+          const who = user.name?.trim() || email;
+          if (!approved) {
+            await ctx.db.insert("accessRequests", {
+              email,
+              name: user.name ?? undefined,
+              status: "pending",
+              userId: viewer.userId,
+              requestedAt: Date.now(),
+              lastNotifiedAt: Date.now(),
+            });
+          }
+          for (const admin of admins) {
+            await notify(ctx, {
+              userId: admin._id,
+              type: "access_request",
+              title: "New account awaiting access",
+              body: `${who} has signed in and needs a role before they can open the workspace.`,
+              link: "/cms?tab=access",
+              priority: "high",
+            });
+          }
+          await logAudit(ctx, {
+            action: "access_requested",
+            entity: "users",
+            entityId: viewer.userId,
+            summary: `${who} signed in for the first time and is awaiting a role.`,
+            userId: viewer.userId,
+            name: viewer.name,
           });
         }
-        await logAudit(ctx, {
-          action: "access_requested",
-          entity: "users",
-          entityId: viewer.userId,
-          summary: `${who} signed in for the first time and is awaiting a role.`,
-          userId: viewer.userId,
-          name: viewer.name,
-        });
       }
     }
     if (updates.gatherRole === "super_admin" && !user.departmentId) {

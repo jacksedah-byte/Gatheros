@@ -79,6 +79,26 @@ const schema = defineSchema(
       accessReviewedAt: optionalNumber,
     }).index("email", ["email"]),
 
+    // Pre-login access gate. A request is created when someone asks for access
+    // or when a super administrator pre-approves an email. A sign-in code is
+    // only issued for an active account or an approved request.
+    accessRequests: defineTable({
+      email: v.string(),
+      name: optionalText,
+      status: v.string(), // pending | approved | rejected
+      role: optionalText,
+      accessScope: optionalText,
+      departmentId: optionalText,
+      note: optionalText,
+      userId: optionalId,
+      requestedAt: v.number(),
+      reviewedBy: optionalId,
+      reviewedAt: optionalNumber,
+      lastNotifiedAt: optionalNumber,
+    })
+      .index("by_email", ["email"])
+      .index("by_status", ["status"]),
+
     // ── CRM / business development ──────────────────────────────────────────
     organisations: defineTable({
       ref: v.string(),
