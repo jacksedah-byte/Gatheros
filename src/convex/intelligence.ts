@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { can, requireAccess } from "./lib/access";
 import { logAudit } from "./lib/audit";
-import { recordAllows } from "./lib/scope";
+import { live, recordAllows } from "./lib/scope";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -62,21 +62,21 @@ export const overview = query({
       budgetRows,
       budgetLineRows,
     ] = await Promise.all([
-      ctx.db.query("invoices").take(400),
-      ctx.db.query("expenses").take(400),
-      ctx.db.query("purchaseOrders").take(300),
-      ctx.db.query("projects").take(200),
-      ctx.db.query("tasks").take(600),
+      ctx.db.query("invoices").take(400).then(live),
+      ctx.db.query("expenses").take(400).then(live),
+      ctx.db.query("purchaseOrders").take(300).then(live),
+      ctx.db.query("projects").take(200).then(live),
+      ctx.db.query("tasks").take(600).then(live),
       ctx.db.query("approvals").take(200),
-      ctx.db.query("contracts").take(200),
-      ctx.db.query("complianceItems").take(120),
-      ctx.db.query("suppliers").take(200),
-      ctx.db.query("risks").take(200),
+      ctx.db.query("contracts").take(200).then(live),
+      ctx.db.query("complianceItems").take(120).then(live),
+      ctx.db.query("suppliers").take(200).then(live),
+      ctx.db.query("risks").take(200).then(live),
       ctx.db.query("scenarios").order("desc").take(30),
       ctx.db.query("users").take(200),
-      ctx.db.query("opportunities").take(200),
-      ctx.db.query("budgets").take(300),
-      ctx.db.query("budgetLines").take(800),
+      ctx.db.query("opportunities").take(200).then(live),
+      ctx.db.query("budgets").take(300).then(live),
+      ctx.db.query("budgetLines").take(800).then(live),
     ]);
 
     const invoices = await scoped(ctx, viewer, "invoices", invoiceRows);

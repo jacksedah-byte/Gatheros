@@ -261,11 +261,38 @@ export async function recordAllows(
   table: string,
   doc: Row | null | undefined,
 ): Promise<boolean> {
-  if (!doc) return false;
+  if (!doc || doc.trashedAt) return false;
   if (await baseRecordAllows(ctx, viewer, table, doc)) return true;
   if (viewer.accessScope === "all" || viewer.role === "super_admin")
     return true;
   return temporaryGrantAllows(ctx, viewer, table, doc);
+}
+
+/**
+ * A scoped user may only attach new work to a project or event they can
+ * already see. Without this, anyone with write access to a module could file
+ * tasks, costs or documents under somebody else's project.
+ */
+export async function parentAllows(
+  ctx: Ctx,
+  viewer: Viewer,
+  table: string,
+  values: Row,
+): Promise<boolean> {
+  if (viewer.accessScope === "all" || viewer.role === "super_admin")
+    return true;
+  if (!SCOPED_TABLES.has(table)) return true;
+  const projectId = table === "projects" ? undefined : id(values.projectId);
+  const eventId = table === "events" ? undefined : id(values.eventId);
+  if (!projectId && !eventId) return true;
+  if (projectId && (await projectAllows(ctx, projectId, viewer))) return true;
+  if (eventId && (await eventAllows(ctx, eventId, viewer))) return true;
+  return temporaryGrantAllows(ctx, viewer, table, values);
+}
+
+/** Drops rows that are sitting in the recycle bin. */
+export function live<T>(rows: T[]): T[] {
+  return rows.filter((row) => !(row as { trashedAt?: number }).trashedAt);
 }
 
 export function scopeDescription(scope: string) {

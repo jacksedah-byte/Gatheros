@@ -4,7 +4,14 @@ import { mutation, query } from "./_generated/server";
 import type { ModuleName } from "./lib/access";
 import { can, requireAccess, requireAdmin, requireViewer } from "./lib/access";
 import { logActivity, logAudit, notify } from "./lib/audit";
-import { recordAllows, redactRecord, stripSensitiveWrites } from "./lib/scope";
+import {
+  parentAllows,
+  recordAllows,
+  redactRecord,
+  stripSensitiveWrites,
+} from "./lib/scope";
+import { checkAgainstTable } from "./lib/validate";
+import schema from "./schema";
 
 type EntityConfig = {
   table: string;
@@ -1159,6 +1166,96 @@ function validateRequired(
   }
 }
 
+// Set by a workflow (issue, payment, approval, check-in), never typed in.
+const SERVER_OWNED: Record<string, string[]> = {
+  invoices: ["amountPaid", "approvedBy", "approvedAt"],
+  expenses: ["approvedBy", "approvedAt"],
+  budgets: ["approvedBy", "approvedAt"],
+  payments: ["confirmedBy"],
+  registrations: ["checkInAt"],
+};
+
+// Record types with an approval path. These values are reached through the
+// approvals queue or a dedicated mutation, so a plain edit cannot skip review.
+const GATED: Record<string, { field: string; values: string[]; via: string }> =
+  {
+    invoices: {
+      field: "status",
+      values: ["pending_approval", "issued", "partially_paid", "paid"],
+      via: "Use Request approval, Issue invoice or Record payment",
+    },
+    expenses: {
+      field: "status",
+      values: ["approved", "rejected"],
+      via: "Approval decisions are recorded through the approvals queue",
+    },
+    purchaseOrders: {
+      field: "status",
+      values: ["pending_approval", "issued"],
+      via: "Purchase orders are issued through the approvals queue",
+    },
+    proposals: {
+      field: "status",
+      values: ["approved"],
+      via: "Proposals are approved through the approvals queue",
+    },
+    contracts: {
+      field: "approvalStatus",
+      values: ["approved", "rejected"],
+      via: "Contract decisions are recorded through the approvals queue",
+    },
+  };
+
+function enforceWorkflow(
+  config: EntityConfig,
+  values: Record<string, unknown>,
+  existing?: Record<string, unknown>,
+) {
+  for (const field of SERVER_OWNED[config.table] ?? []) delete values[field];
+  const gate = GATED[config.table];
+  if (!gate || !(gate.field in values)) return;
+  const next = values[gate.field];
+  if (existing && next === existing[gate.field]) return;
+  if (gate.values.includes(String(next))) {
+    throw new ConvexError(
+      `${config.label} cannot be set to "${String(next).replace(/_/g, " ")}" by editing the record. ${gate.via}.`,
+    );
+  }
+}
+
+function tableHas(config: EntityConfig, field: string) {
+  const table = (schema.tables as Record<string, { validator: unknown }>)[
+    config.table
+  ];
+  return Boolean(
+    (table?.validator as { fields?: Record<string, unknown> })?.fields?.[field],
+  );
+}
+
+function checkTypes(
+  ctx: MutationCtx,
+  config: EntityConfig,
+  values: Record<string, unknown>,
+  mode: "create" | "update",
+) {
+  const table = (schema.tables as Record<string, { validator: unknown }>)[
+    config.table
+  ];
+  if (!table) return values;
+  const result = checkAgainstTable(
+    table.validator as never,
+    values,
+    (name, value) => ctx.db.normalizeId(name as never, value) !== null,
+    mode,
+  );
+  if (result.problems.length) {
+    throw new ConvexError(
+      `${config.label} could not be saved: ${result.problems.join("; ")}.`,
+    );
+  }
+  return result.values;
+}
+
 function recordLink(
   table: string,
   values: Record<string, unknown>,
@@ -1338,15 +1435,23 @@ export const create = mutation({
       pickAllowed(config, args.values ?? {}) as Record<string, unknown>,
     );
     const now = Date.now();
+    enforceWorkflow(config, values);
     values = applyOperationalDefaults(config, values, now);
     validateRequired(config, values);
-    if (
-      config.table === "expenses" &&
-      ["approved", "rejected", "reimbursed"].includes(String(values.status))
-    ) {
+    values = checkTypes(ctx, config, values, "create");
+    if (config.table === "expenses" && values.status === "reimbursed") {
       throw new ConvexError(
         "Expenses enter as draft or submitted. Approval is recorded through the approvals queue.",
       );
+    }
+    if (!(await parentAllows(ctx, viewer, config.table, values))) {
+      throw new ConvexError(
+        "You can only add records to projects and events assigned to you.",
+      );
+    }
+    if (config.table === "budgets" && values.status === "approved") {
+      values.approvedBy = viewer.userId;
+      values.approvedAt = now;
     }
     if (args.entity === "invoices") values = recalculateInvoice(values);
     if (args.entity === "risks") {
@@ -1354,7 +1459,7 @@ export const create = mutation({
         Number(values.likelihood ?? 1) * Number(values.impact ?? 1);
     }
     values.createdAt = now;
-    if (config.fields.includes("createdBy")) values.createdBy = viewer.userId;
+    if (tableHas(config, "createdBy")) values.createdBy = viewer.userId;
     if (config.table === "cmsEntries") values.authorId = viewer.userId;
     if (
       ["projects", "events"].includes(config.table) &&
@@ -1466,28 +1571,52 @@ export const update = mutation({
       viewer,
       pickAllowed(config, args.values ?? {}),
     );
-    if (config.table === "expenses") {
-      const nextStatus = values.status;
-      if (nextStatus === "approved" && existing.status !== "approved") {
-        throw new ConvexError(
-          "Approval decisions are recorded through the approvals queue, not by editing an expense.",
-        );
-      }
-      if (nextStatus === "rejected" && existing.status !== "rejected") {
-        throw new ConvexError(
-          "Rejection decisions are recorded through the approvals queue, not by editing an expense.",
-        );
-      }
-      if (nextStatus === "reimbursed" && existing.status !== "approved") {
-        throw new ConvexError(
-          "Only an approved expense can be marked reimbursed.",
-        );
-      }
-    }
-    if (UPDATED_AT_TABLES.has(config.table)) values.updatedAt = Date.now();
     for (const field of config.immutable ?? []) {
       if (field in values) delete values[field];
     }
+    enforceWorkflow(config, values, existing);
+    values = checkTypes(ctx, config, values, "update");
+    if (
+      config.table === "expenses" &&
+      values.status === "reimbursed" &&
+      !["approved", "reimbursed"].includes(String(existing.status))
+    ) {
+      throw new ConvexError(
+        "Only an approved expense can be marked reimbursed.",
+      );
+    }
+    const reparented =
+      (values.projectId !== undefined &&
+        values.projectId !== existing.projectId) ||
+      (values.eventId !== undefined && values.eventId !== existing.eventId);
+    if (
+      reparented &&
+      !(await parentAllows(ctx, viewer, config.table, {
+        ...existing,
+        ...values,
+      }))
+    ) {
+      throw new ConvexError(
+        "You can only move records to projects and events assigned to you.",
+      );
+    }
+    const approving =
+      values.status === "approved" && existing.status !== "approved";
+    if (approving && config.table === "procurementRequests") {
+      if (
+        existing.requesterId === viewer.userId &&
+        viewer.role !== "super_admin"
+      ) {
+        throw new ConvexError(
+          "Segregation of duties: you cannot approve your own purchase request.",
+        );
+      }
+    }
+    if (approving && config.table === "budgets") {
+      values.approvedBy = viewer.userId;
+      values.approvedAt = Date.now();
+    }
+    if (UPDATED_AT_TABLES.has(config.table)) values.updatedAt = Date.now();
     if (args.entity === "invoices") {
       const recalculated = recalculateInvoice({ ...existing, ...values });
       values = {
@@ -2007,16 +2136,27 @@ export const importRows = mutation({
             ),
           ),
         );
+        enforceWorkflow(config, values);
         values = applyOperationalDefaults(config, values);
         validateRequired(config, values);
+        values = checkTypes(ctx, config, values, "create");
+        if (config.table === "expenses" && values.status === "reimbursed") {
+          throw new ConvexError(
+            "Imported expenses must be draft or submitted.",
+          );
+        }
+        if (!(await parentAllows(ctx, viewer, config.table, values))) {
+          throw new ConvexError(
+            "This row belongs to a project or event outside your scope.",
+          );
+        }
         if (args.entity === "invoices") values = recalculateInvoice(values);
         if (args.entity === "risks") {
           values.score =
             Number(values.likelihood ?? 1) * Number(values.impact ?? 1);
         }
         values.createdAt = Date.now();
-        if (config.fields.includes("createdBy"))
-          values.createdBy = viewer.userId;
+        if (tableHas(config, "createdBy")) values.createdBy = viewer.userId;
         if (
           ["projects", "events"].includes(config.table) &&
           !values.departmentId &&
