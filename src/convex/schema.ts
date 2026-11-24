@@ -321,6 +321,8 @@ const schema = defineSchema(
       stakeholders: optionalText,
       riskLevel: v.string(),
       currency: optionalText,
+      remindersEnabled: v.optional(v.boolean()),
+      reminderOffsets: optionalText,
       createdAt: v.number(),
       updatedAt: v.number(),
       createdBy: optionalId,
@@ -969,6 +971,128 @@ const schema = defineSchema(
       createdAt: v.number(),
     }),
 
+    // ── Studio: editable public and internal content ─────────────────────────
+    studioPages: defineTable({
+      title: v.string(),
+      slug: v.string(),
+      kind: v.string(), // landing | public | internal
+      status: v.string(), // draft | published | archived
+      seoTitle: optionalText,
+      seoDescription: optionalText,
+      showInNav: v.boolean(),
+      showInFooter: v.boolean(),
+      visibility: v.string(), // public | signed_in
+      roles: v.array(v.string()),
+      sections: v.array(v.any()),
+      version: v.number(),
+      publishedVersion: optionalNumber,
+      updatedAt: v.number(),
+      createdAt: v.number(),
+      updatedBy: optionalId,
+      publishedAt: optionalNumber,
+    })
+      .index("by_slug", ["slug"])
+      .index("by_kind", ["kind"])
+      .index("by_status", ["status"]),
+
+    studioPageVersions: defineTable({
+      pageId: v.id("studioPages"),
+      version: v.number(),
+      snapshot: v.any(),
+      createdAt: v.number(),
+      createdBy: optionalId,
+    })
+      .index("by_page", ["pageId"])
+      .index("by_page_version", ["pageId", "version"]),
+
+    // Each row is a version. The newest row for a slot is the current asset,
+    // which keeps rollback simple and never rewrites the uploaded file.
+    studioAssets: defineTable({
+      slot: v.string(),
+      label: v.string(),
+      storageId: v.id("_storage"),
+      alt: optionalText,
+      mimeType: optionalText,
+      size: optionalNumber,
+      createdAt: v.number(),
+      createdBy: optionalId,
+    }).index("by_slot", ["slot"]),
+
+    studioChanges: defineTable({
+      action: v.string(),
+      entity: v.string(),
+      entityId: optionalText,
+      summary: v.string(),
+      before: optionalText,
+      after: optionalText,
+      actorId: optionalId,
+      actorName: optionalText,
+      createdAt: v.number(),
+    })
+      .index("by_entity", ["entity"])
+      .index("by_created", ["createdAt"]),
+
+    // ── Event-day people and reminders ───────────────────────────────────────
+    volunteerShifts: defineTable({
+      eventId: v.id("events"),
+      title: v.string(),
+      start: v.number(),
+      end: v.number(),
+      location: optionalText,
+      capacity: optionalNumber,
+      notes: optionalText,
+      status: v.string(),
+      createdAt: v.number(),
+      createdBy: optionalId,
+    }).index("by_event", ["eventId"]),
+
+    volunteerSignups: defineTable({
+      shiftId: v.id("volunteerShifts"),
+      userId: v.optional(v.id("users")),
+      name: v.string(),
+      email: optionalText,
+      phone: optionalText,
+      status: v.string(),
+      checkedInAt: optionalNumber,
+      checkedOutAt: optionalNumber,
+      hours: optionalNumber,
+      certificateSentAt: optionalNumber,
+      notes: optionalText,
+      createdAt: v.number(),
+    })
+      .index("by_shift", ["shiftId"])
+      .index("by_user", ["userId"])
+      .index("by_email", ["email"]),
+
+    eventReminderLog: defineTable({
+      eventId: v.id("events"),
+      offsetHours: v.number(),
+      sentAt: v.number(),
+      recipients: v.number(),
+      createdAt: v.number(),
+    }).index("by_event", ["eventId"]),
+
+    calendarFeedTokens: defineTable({
+      userId: v.id("users"),
+      token: v.string(),
+      createdAt: v.number(),
+      revokedAt: optionalNumber,
+    })
+      .index("by_token", ["token"])
+      .index("by_user", ["userId"]),
+
+    onboardingItems: defineTable({
+      userId: v.id("users"),
+      key: v.string(),
+      label: v.string(),
+      status: v.string(), // todo | done
+      dueAt: optionalNumber,
+      completedAt: optionalNumber,
+      createdAt: v.number(),
+    })
+      .index("by_user", ["userId"])
+      .index("by_user_key", ["userId", "key"]),
+
     cmsEntries: defineTable({
       title: v.string(),
       type: v.string(),
@@ -1243,6 +1367,8 @@ const schema = defineSchema(
       sms: v.boolean(),
       whatsapp: v.boolean(),
       highPriorityOnly: v.boolean(),
+      inApp: v.optional(v.boolean()),
+      dailyDigest: v.optional(v.boolean()),
       updatedAt: v.number(),
     }).index("by_user", ["userId"]),
 

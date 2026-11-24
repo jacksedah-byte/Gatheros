@@ -19,6 +19,8 @@ import "./index.css";
 
 // Lazy load route components for better code splitting
 const Landing = lazy(() => import("./pages/Landing.tsx"));
+const PublicPage = lazy(() => import("./pages/PublicPage.tsx"));
+const Studio = lazy(() => import("./pages/app/Studio.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Dashboard = lazy(() => import("./pages/app/Dashboard.tsx"));
 const Calendar = lazy(() => import("./pages/app/Calendar.tsx"));
@@ -40,6 +42,8 @@ const Sponsors = lazy(() => import("./pages/app/Sponsors.tsx"));
 const Guests = lazy(() => import("./pages/app/Guests.tsx"));
 const Marketing = lazy(() => import("./pages/app/Marketing.tsx"));
 const People = lazy(() => import("./pages/app/People.tsx"));
+const Volunteers = lazy(() => import("./pages/app/Volunteers.tsx"));
+const InternalPage = lazy(() => import("./pages/app/InternalPage.tsx"));
 const Assets = lazy(() => import("./pages/app/Assets.tsx"));
 const Contracts = lazy(() => import("./pages/app/Contracts.tsx"));
 const Risk = lazy(() => import("./pages/app/Risk.tsx"));
@@ -179,6 +183,12 @@ function RouteSyncer() {
   return null;
 }
 
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <RootErrorBoundary>
@@ -192,6 +202,7 @@ createRoot(document.getElementById("root")!).render(
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/" element={<Landing />} />
+              <Route path="/:slug" element={<PublicPage />} />
               <Route
                 path="/auth"
                 element={<AuthPage redirectAfterAuth="/dashboard" />}
@@ -230,12 +241,16 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/guests" element={<Guests />} />
                 <Route path="/marketing" element={<Marketing />} />
                 <Route path="/people" element={<People />} />
+                <Route path="/volunteers" element={<Volunteers />} />
+                <Route path="/pages/:slug" element={<InternalPage />} />
                 <Route path="/assets" element={<Assets />} />
                 <Route path="/contracts" element={<Contracts />} />
                 <Route path="/risk" element={<Risk />} />
                 <Route path="/mne" element={<MNE />} />
                 <Route path="/knowledge" element={<Knowledge />} />
                 <Route path="/cms" element={<CMS />} />
+                <Route path="/app/studio" element={<Studio />} />
+                <Route path="/studio" element={<Navigate to="/app/studio" replace />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/assistant" element={<Assistant />} />
                 <Route path="/notifications" element={<Notifications />} />

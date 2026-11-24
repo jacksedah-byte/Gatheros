@@ -2,6 +2,7 @@ import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { auth } from "./auth";
+import { buildCalendar } from "../lib/ics";
 import { helloHttp, inboxHttp, queryHttp } from "./tgc";
 
 const http = httpRouter();
@@ -33,6 +34,33 @@ http.route({
       email: body.email,
     });
     return Response.json(result);
+  }),
+});
+
+// A private, read-only calendar subscription. The token is the only credential
+// and the feed only contains entries owned by or assigned to that user.
+http.route({
+  pathPrefix: "/calendar/",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    const token = url.pathname.split("/").filter(Boolean).pop()?.replace(/\.ics$/i, "");
+    if (!token) return new Response("Not found", { status: 404 });
+    const now = Date.now();
+    const feed = await ctx.runQuery(internal.calendarFeed.feedForToken, {
+      token,
+      from: now - 365 * 86_400_000,
+      to: now + 730 * 86_400_000,
+    });
+    if (!feed) return new Response("This calendar feed is unavailable.", { status: 404 });
+    return new Response(buildCalendar(feed.name, feed.email, feed.items), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/calendar; charset=utf-8",
+        "Content-Disposition": `inline; filename="gatheros-${token.slice(0, 8)}.ics"`,
+        "Cache-Control": "public, max-age=300",
+      },
+    });
   }),
 });
 

@@ -1,4 +1,5 @@
 import { BrandMark } from "@/components/BrandMark";
+import { Watermark } from "@/components/public/Watermark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,8 +55,9 @@ export default function SignDocument() {
   const isDeclined = data.status === "declined" || declined;
 
   return (
-    <div className="min-h-screen bg-[#f5f2e9] text-[#122820]">
-      <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-5 py-6 sm:px-8">
+    <div className="relative min-h-screen overflow-hidden bg-[#f5f2e9] text-[#122820]">
+      <Watermark placement="signing" />
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-5xl flex-col px-5 py-6 sm:px-8">
         <header className="flex items-center justify-between border-b border-[#122820]/10 pb-5">
           <div className="flex items-center gap-3">
             <BrandMark className="size-9 rounded-xl" />

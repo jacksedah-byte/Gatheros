@@ -34,4 +34,7 @@ crons.interval(
 // Messages to the Knowledge Hub and the website that are due for another try.
 crons.interval("deliver to connected systems", { minutes: 5 }, internal.tgc.retryDue, {});
 
+// Registrant and crew reminders at the intervals recorded on each event.
+crons.interval("event reminders", { minutes: 30 }, internal.reminders.sendEventReminders, {});
+
 export default crons;

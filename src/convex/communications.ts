@@ -29,6 +29,8 @@ export const myPreferences = query({
         sms: false,
         whatsapp: false,
         highPriorityOnly: true,
+        inApp: true,
+        dailyDigest: false,
       }
     );
   },
@@ -40,6 +42,8 @@ export const updatePreferences = mutation({
     sms: v.boolean(),
     whatsapp: v.boolean(),
     highPriorityOnly: v.boolean(),
+    inApp: v.optional(v.boolean()),
+    dailyDigest: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const viewer = await requireViewer(ctx);
@@ -47,7 +51,12 @@ export const updatePreferences = mutation({
       .query("communicationPreferences")
       .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
       .first();
-    const value = { ...args, updatedAt: Date.now() };
+    const value = {
+      ...args,
+      inApp: args.inApp ?? existing?.inApp ?? true,
+      dailyDigest: args.dailyDigest ?? existing?.dailyDigest ?? false,
+      updatedAt: Date.now(),
+    };
     if (existing) await ctx.db.patch(existing._id, value);
     else
       await ctx.db.insert("communicationPreferences", {

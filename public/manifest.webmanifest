@@ -1,11 +1,12 @@
 {
   "name": "GatherOS · The Gathering & Co.",
   "short_name": "GatherOS",
-  "description": "Enterprise operations and event management for The Gathering & Co.",
-  "start_url": "/",
+  "description": "The internal workspace for The Gathering & Co.",
+  "start_url": "/dashboard",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f3f8f5",
-  "theme_color": "#071b15",
+  "background_color": "#FAF6F0",
+  "theme_color": "#172C42",
   "icons": [
     {
       "src": "/icon-192.png",

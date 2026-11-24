@@ -309,6 +309,8 @@ export const ENTITIES: Record<string, EntityConfig> = {
       "riskLevel",
       "currency",
       "departmentId",
+      "remindersEnabled",
+      "reminderOffsets",
     ],
   ),
   sessions: cfg(
