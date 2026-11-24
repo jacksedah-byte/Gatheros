@@ -1492,6 +1492,65 @@ const schema = defineSchema(
       message: optionalText,
       createdAt: v.number(),
     }),
+
+    // ── Connection with the Knowledge Hub and the website (see tgc.ts) ─────────
+    tgcSettings: defineTable({
+      key: v.string(),
+      secret: v.optional(v.string()),
+      peers: v.array(v.object({ name: v.string(), url: v.string(), connectedAt: v.optional(v.number()), lastSeenAt: v.optional(v.number()) })),
+    }).index("by_key", ["key"]),
+    tgcOutbox: defineTable({
+      msgId: v.string(),
+      to: v.string(),
+      type: v.string(),
+      payload: v.any(),
+      status: v.union(v.literal("pending"), v.literal("sent"), v.literal("failed")),
+      attempts: v.number(),
+      nextAt: v.number(),
+      lastError: v.optional(v.string()),
+      createdAt: v.number(),
+      sentAt: v.optional(v.number()),
+    }).index("by_status_next", ["status", "nextAt"]),
+    tgcInbox: defineTable({
+      msgId: v.string(),
+      from: v.string(),
+      type: v.string(),
+      receivedAt: v.number(),
+      status: v.union(v.literal("done"), v.literal("failed")),
+      error: v.optional(v.string()),
+    }).index("by_msg", ["msgId"]),
+
+    // Personal and team calendar entries, with who may see them (lib/calendar.ts).
+    calendarEntries: defineTable({
+      title: v.string(),
+      notes: optionalText,
+      start: v.number(),
+      end: optionalNumber,
+      allDay: v.boolean(),
+      ownerId: v.optional(v.id("users")),
+      ownerEmail: v.string(),
+      ownerName: v.string(),
+      audience: v.union(v.literal("private"), v.literal("founder"), v.literal("leadership"), v.literal("department"), v.literal("everyone")),
+      department: optionalText,
+      assigneeEmails: v.array(v.string()),
+      kind: optionalText,
+      done: v.optional(v.boolean()),
+      createdAt: v.number(),
+    })
+      .index("by_start", ["start"])
+      .index("by_owner", ["ownerEmail"]),
+
+    // Documents published in the Knowledge Hub, for department pages.
+    hubDocuments: defineTable({
+      ref: v.string(),
+      title: v.string(),
+      department: optionalText,
+      category: optionalText,
+      version: optionalText,
+      requiresAck: v.boolean(),
+      url: v.string(),
+      publishedAt: v.number(),
+    }).index("by_ref", ["ref"]),
   },
   {
     schemaValidation: false,

@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { afterRecordWrite } from "./tgcEvents";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import type { ModuleName } from "./lib/access";
@@ -1469,6 +1470,7 @@ export const create = mutation({
       values.departmentId = viewer.departmentId as never;
     }
     const id = await ctx.db.insert(config.table as never, values as never);
+    await afterRecordWrite(ctx, config.table, id as string, null, values as Record<string, unknown>);
     await ctx.db.insert("recordVersions", {
       entity: config.table,
       recordId: String(id),
@@ -1659,6 +1661,7 @@ export const update = mutation({
       createdAt: Date.now(),
     });
     await ctx.db.patch(normalized as never, values as never);
+    await afterRecordWrite(ctx, config.table, String(normalized), existing as Record<string, unknown>, { ...(existing as Record<string, unknown>), ...(values as Record<string, unknown>) });
     const changed = Object.keys(values).filter((k) => k !== "updatedAt");
     const statusChange = values.status && values.status !== existing.status;
     await logActivity(ctx, {
