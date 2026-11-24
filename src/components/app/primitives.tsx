@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
+import { Watermark } from "@/components/public/Watermark";
 import {
   date,
   dateTime,
@@ -274,15 +275,16 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-gradient-to-b from-card to-secondary/25 px-6 py-14 text-center">
-      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl border border-border/70 bg-card shadow-sm">
+    <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-border bg-gradient-to-b from-card to-secondary/25 px-6 py-14 text-center">
+      <Watermark placement="empty_states" />
+      <div className="relative z-10 mb-4 flex size-11 items-center justify-center rounded-2xl border border-border/70 bg-card shadow-sm">
         <span className="size-2 rounded-full bg-primary/50" />
       </div>
-      <p className="font-display text-sm font-semibold">{title}</p>
-      <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
+      <p className="relative z-10 font-display text-sm font-semibold">{title}</p>
+      <p className="relative z-10 mt-1 max-w-md text-xs leading-5 text-muted-foreground">
         {description}
       </p>
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="relative z-10 mt-4">{action}</div>}
     </div>
   );
 }

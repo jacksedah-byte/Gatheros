@@ -24,8 +24,9 @@ export function RoleHomePanel() {
   const seeded = useRef(false);
 
   useEffect(() => {
-    if (seeded.current || !home || home.onboarding.length > 0) return;
+    if (seeded.current || !home) return;
     seeded.current = true;
+    // Idempotent: adds any role-specific steps the person does not have yet.
     void seedOnboarding().catch(() => undefined);
   }, [home, seedOnboarding]);
 
@@ -33,7 +34,9 @@ export function RoleHomePanel() {
     return <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />;
   }
 
-  const openOnboarding = home.onboarding.filter((item) => item.status !== "done");
+  const openOnboarding = home.onboarding.filter(
+    (item) => item.status !== "done" && item.kind !== "offboarding",
+  );
 
   return (
     <div className="space-y-3">
@@ -141,7 +144,9 @@ export function RoleHomePanel() {
                 >
                   <Check className="size-2.5 text-[#33CC7A]" />
                 </button>
-                <span className="min-w-0 flex-1 text-[10.5px] font-medium">{item.label}</span>
+                <Link to={item.href ?? "/dashboard"} className="min-w-0 flex-1 text-[10.5px] font-medium hover:underline">
+                  {item.label}
+                </Link>
               </div>
             ))}
             {openOnboarding.length === 0 && <div className="px-4 py-7 text-center"><ListTodo className="mx-auto size-4 text-muted-foreground/50" /><p className="mt-2 text-[10.5px] text-muted-foreground">You are all caught up.</p></div>}

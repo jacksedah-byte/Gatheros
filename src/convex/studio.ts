@@ -143,6 +143,70 @@ async function assetRows(ctx: QueryCtx) {
   return await ctx.db.query("studioAssets").collect();
 }
 
+async function mediaRows(ctx: QueryCtx) {
+  return await ctx.db.query("studioMedia").order("desc").collect();
+}
+
+const ROLE_ONBOARDING: Record<string, Array<{ key: string; label: string; href: string }>> = {
+  super_admin: [
+    { key: "access_review", label: "Review pending access requests and roles", href: "/admin?tab=users" },
+    { key: "workspace_controls", label: "Check workspace controls and delivery readiness", href: "/controls" },
+  ],
+  leadership: [
+    { key: "delivery_health", label: "Review delivery health and open decisions", href: "/reports" },
+    { key: "approvals", label: "Check approvals waiting on leadership", href: "/admin?tab=approvals" },
+  ],
+  finance: [
+    { key: "finance_review", label: "Review budgets, invoices and payments", href: "/finance" },
+    { key: "procurement", label: "Check purchase requests waiting on finance", href: "/procurement" },
+  ],
+  operations: [
+    { key: "delivery_plan", label: "Open your current project and event plans", href: "/projects" },
+    { key: "supplier_checks", label: "Review supplier and venue requirements", href: "/suppliers" },
+  ],
+  production: [
+    { key: "event_plan", label: "Open the next event plan and run sheet", href: "/events" },
+    { key: "crew", label: "Check crew shifts and event-day contacts", href: "/volunteers" },
+  ],
+  marketing: [
+    { key: "campaigns", label: "Open current campaigns and content approvals", href: "/marketing" },
+    { key: "website_content", label: "Check website content owned by your department", href: "/cms" },
+  ],
+  crew: [
+    { key: "shifts", label: "Check your shifts, check-in time and location", href: "/volunteers" },
+    { key: "event_brief", label: "Read the event brief and run sheet", href: "/events" },
+  ],
+};
+
+function onboardingForRole(role: string) {
+  const common = [
+    { key: "profile", label: "Complete your profile", href: "/dashboard" },
+    { key: "calendar", label: "Check your calendar for the week", href: "/calendar" },
+    { key: "knowledge", label: "Read your starter documents", href: "/knowledge" },
+    { key: "department", label: "Find your department page", href: "/cms" },
+    { key: "tour", label: "Take the welcome tour", href: "/dashboard" },
+  ];
+  return [...common, ...(ROLE_ONBOARDING[role] ?? [])];
+}
+
+const OFFBOARDING_COMMON = [
+  { key: "handover", label: "Hand over open tasks, projects and events", href: "/projects" },
+  { key: "equipment", label: "Return equipment, keys and access cards", href: "/assets" },
+  { key: "documents", label: "File final documents and signed agreements", href: "/knowledge" },
+  { key: "timesheet", label: "Submit the final timesheet", href: "/people" },
+  { key: "access", label: "Remove workspace access and connected accounts", href: "/admin?tab=users" },
+];
+
+function offboardingForRole(role: string) {
+  const extra =
+    role === "production" || role === "operations" || role === "crew"
+      ? [{ key: "event_kit", label: "Return event kit and close event-day access", href: "/volunteers" }]
+      : role === "finance"
+        ? [{ key: "finance_handover", label: "Hand over approvals, cards and finance files", href: "/finance" }]
+        : [];
+  return [...OFFBOARDING_COMMON, ...extra];
+}
+
 async function latestAssets(ctx: QueryCtx) {
   const rows = await assetRows(ctx);
   const latest = new Map<string, (typeof rows)[number]>();
@@ -357,7 +421,7 @@ export const studioOverview = query({
       ctx.db.query("studioChanges").order("desc").take(150),
       latestAssets(ctx),
       ctx.db.query("settings").collect(),
-      assetRows(ctx),
+      mediaRows(ctx),
     ]);
     return {
       pages: pages.sort((a, b) => b.updatedAt - a.updatedAt),
@@ -369,12 +433,22 @@ export const studioOverview = query({
         .filter((row) => row.key.startsWith("studio_") && row.key !== "studio_seeded")
         .map((row) => ({ key: row.key, value: row.value, updatedAt: row.updatedAt })),
       media: await Promise.all(
-        media
-          .sort((a, b) => b.createdAt - a.createdAt)
-          .map(async (row) => ({
+        media.map(async (row) => {
+          const url = await ctx.storage.getUrl(row.storageId);
+          const usedOn = pages
+            .filter((page) =>
+              page.sections.some(
+                (section: { imageUrl?: string }) => section.imageUrl && section.imageUrl === url,
+              ),
+            )
+            .map((page) => page.title);
+          return {
             ...row,
-            url: await ctx.storage.getUrl(row.storageId),
-          })),
+            url,
+            usedOn,
+            slot: row.mimeType?.startsWith("image/") ? "page image" : "file",
+          };
+        }),
       ),
     };
   },
@@ -665,6 +739,78 @@ export const createAssetUpload = mutation({
   handler: async (ctx) => {
     await requireStudio(ctx);
     return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const mediaLibrary = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireStudio(ctx);
+    const rows = await mediaRows(ctx);
+    return await Promise.all(
+      rows.map(async (row) => ({
+        ...row,
+        url: await ctx.storage.getUrl(row.storageId),
+      })),
+    );
+  },
+});
+
+export const saveMedia = mutation({
+  args: {
+    storageId: v.id("_storage"),
+    label: v.optional(v.string()),
+    alt: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireStudio(ctx);
+    const metadata = await ctx.db.system.get("_storage", args.storageId);
+    if (!metadata) throw new ConvexError("The uploaded file could not be found.");
+    if (!metadata.contentType?.startsWith("image/")) {
+      await ctx.storage.delete(args.storageId);
+      throw new ConvexError("Page media must be an image file.");
+    }
+    if (metadata.size > 12 * 1024 * 1024) {
+      await ctx.storage.delete(args.storageId);
+      throw new ConvexError("Page images must be 12 MB or smaller.");
+    }
+    const id = await ctx.db.insert("studioMedia", {
+      label: args.label?.trim() || "Page image",
+      storageId: args.storageId,
+      alt: args.alt?.trim() || undefined,
+      mimeType: metadata.contentType,
+      size: metadata.size,
+      createdAt: Date.now(),
+      createdBy: viewer.userId,
+    });
+    await recordStudioChange(ctx, viewer, {
+      action: "studio_media_uploaded",
+      entity: "studioMedia",
+      entityId: id,
+      summary: `Uploaded page media “${args.label?.trim() || "Page image"}”.`,
+      after: { label: args.label, storageId: args.storageId },
+    });
+    return id;
+  },
+});
+
+export const updateMediaAlt = mutation({
+  args: { mediaId: v.id("studioMedia"), alt: v.string() },
+  handler: async (ctx, args) => {
+    const viewer = await requireStudio(ctx);
+    const row = await ctx.db.get(args.mediaId);
+    if (!row) throw new ConvexError("Media not found.");
+    const before = row.alt ?? "";
+    await ctx.db.patch(args.mediaId, { alt: args.alt.trim() || undefined });
+    await recordStudioChange(ctx, viewer, {
+      action: "studio_media_alt_updated",
+      entity: "studioMedia",
+      entityId: args.mediaId,
+      summary: `Updated alt text for “${row.label}”.`,
+      before,
+      after: args.alt.trim(),
+    });
+    return true;
   },
 });
 
@@ -1009,24 +1155,126 @@ export const seedOnboarding = mutation({
       .query("onboardingItems")
       .withIndex("by_user", (q) => q.eq("userId", viewer.userId))
       .collect();
-    if (existing.length) return existing.length;
-    const items = [
-      ["profile", "Complete your profile"],
-      ["calendar", "Check your calendar for the week"],
-      ["knowledge", "Read your starter documents"],
-      ["department", "Find your department page"],
-      ["tour", "Take the welcome tour"],
-    ] as const;
-    for (const [key, label] of items) {
+    const existingKeys = new Set(
+      existing
+        .filter((item) => item.kind !== "offboarding")
+        .map((item) => item.key),
+    );
+    const items = onboardingForRole(viewer.role).filter(
+      (item) => !existingKeys.has(item.key),
+    );
+    for (const item of items) {
       await ctx.db.insert("onboardingItems", {
         userId: viewer.userId,
-        key,
-        label,
+        key: item.key,
+        label: item.label,
+        kind: "onboarding",
+        href: item.href,
         status: "todo",
         createdAt: Date.now(),
       });
     }
     return items.length;
+  },
+});
+
+export const userChecklist = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    await requireStudio(ctx);
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw new ConvexError("User not found.");
+    const [items, signatures] = await Promise.all([
+      ctx.db
+        .query("onboardingItems")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
+      ctx.db.query("signatureRequests").collect(),
+    ]);
+    const email = (user.email ?? "").toLowerCase();
+    const documentsOutstanding = signatures.filter(
+      (row) =>
+        row.signerEmail.toLowerCase() === email &&
+        row.status !== "signed" &&
+        row.status !== "declined",
+    ).length;
+    return {
+      userId: user._id,
+      name: user.name ?? user.email ?? "Team member",
+      email: user.email ?? "",
+      role: user.role ?? "",
+      documentsOutstanding,
+      items: items.sort((a, b) => a.createdAt - b.createdAt),
+    };
+  },
+});
+
+export const seedUserChecklist = mutation({
+  args: {
+    userId: v.id("users"),
+    kind: v.union(v.literal("onboarding"), v.literal("offboarding")),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireStudio(ctx);
+    const user = await ctx.db.get(args.userId);
+    if (!user) throw new ConvexError("User not found.");
+    const existing = await ctx.db
+      .query("onboardingItems")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    const existingKeys = new Set(
+      existing
+        .filter((item) => (item.kind ?? "onboarding") === args.kind)
+        .map((item) => item.key),
+    );
+    const items = (
+      args.kind === "offboarding"
+        ? offboardingForRole(user.role ?? "")
+        : onboardingForRole(user.role ?? "")
+    ).filter((item) => !existingKeys.has(item.key));
+    for (const item of items) {
+      await ctx.db.insert("onboardingItems", {
+        userId: args.userId,
+        key: item.key,
+        label: item.label,
+        kind: args.kind,
+        href: item.href,
+        status: "todo",
+        createdAt: Date.now(),
+      });
+    }
+    await recordStudioChange(ctx, viewer, {
+      action: `studio_${args.kind}_checklist_seeded`,
+      entity: "onboardingItems",
+      entityId: args.userId,
+      summary: `Created the ${args.kind} checklist for ${user.name ?? user.email ?? "a team member"}.`,
+      after: items,
+    });
+    return items.length;
+  },
+});
+
+export const toggleUserChecklistItem = mutation({
+  args: { itemId: v.id("onboardingItems"), done: v.boolean() },
+  handler: async (ctx, args) => {
+    const viewer = await requireStudio(ctx);
+    const item = await ctx.db.get(args.itemId);
+    if (!item) throw new ConvexError("Checklist item not found.");
+    await ctx.db.patch(
+      args.itemId,
+      args.done
+        ? { status: "done", completedAt: Date.now() }
+        : { status: "todo" },
+    );
+    await recordStudioChange(ctx, viewer, {
+      action: "studio_checklist_item_updated",
+      entity: "onboardingItems",
+      entityId: args.itemId,
+      summary: `${args.done ? "Completed" : "Reopened"} checklist item “${item.label}”.`,
+      before: item.status,
+      after: args.done ? "done" : "todo",
+    });
+    return true;
   },
 });
 

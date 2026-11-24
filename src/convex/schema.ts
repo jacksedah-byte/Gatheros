@@ -1032,6 +1032,18 @@ const schema = defineSchema(
       .index("by_entity", ["entity"])
       .index("by_created", ["createdAt"]),
 
+    // General Studio media (page images, downloadable files), separate from the
+    // restricted brand slots so a page image never replaces a logo.
+    studioMedia: defineTable({
+      label: v.string(),
+      storageId: v.id("_storage"),
+      alt: optionalText,
+      mimeType: optionalText,
+      size: optionalNumber,
+      createdAt: v.number(),
+      createdBy: optionalId,
+    }).index("by_created", ["createdAt"]),
+
     // ── Event-day people and reminders ───────────────────────────────────────
     volunteerShifts: defineTable({
       eventId: v.id("events"),
@@ -1086,6 +1098,8 @@ const schema = defineSchema(
       key: v.string(),
       label: v.string(),
       status: v.string(), // todo | done
+      kind: v.optional(v.string()), // onboarding | offboarding
+      href: v.optional(v.string()),
       dueAt: optionalNumber,
       completedAt: optionalNumber,
       createdAt: v.number(),

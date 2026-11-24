@@ -39,11 +39,32 @@ export const providerStatus = action({
   },
 });
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function emailHtml(body: string, headerUrl: string | null) {
+  const paragraphs = escapeHtml(body)
+    .split(/\n{2,}/)
+    .map((part) => `<p style="margin:0 0 14px;line-height:1.65">${part.replace(/\n/g, "<br />")}</p>`)
+    .join("");
+  const header = headerUrl
+    ? `<div style="background:#172C42;padding:20px 24px;text-align:left"><img src="${escapeHtml(headerUrl)}" alt="The Gathering &amp; Co." style="max-height:56px;max-width:220px;object-fit:contain" /></div>`
+    : "";
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#EFE7DC;font-family:Montserrat,Arial,sans-serif;color:#1F3954"><div style="max-width:620px;margin:0 auto;background:#FAF6F0">${header}<div style="padding:26px 24px;font-size:14px">${paragraphs}</div><div style="border-top:1px solid #E2D8CB;padding:16px 24px;font-size:11px;color:#6B7785">Sent by GatherOS · The Gathering &amp; Co.</div></div></body></html>`;
+}
+
 async function sendEmail(message: {
   to?: string;
   subject?: string;
   body: string;
   _id: string;
+  headerUrl: string | null;
 }) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.COMM_FROM_EMAIL;
@@ -71,6 +92,7 @@ async function sendEmail(message: {
       to: [message.to],
       subject: message.subject || "GatherOS notification",
       text: message.body,
+      html: emailHtml(message.body, message.headerUrl),
     }),
   });
   const payload = (await response.json().catch(() => ({}))) as {
@@ -151,9 +173,12 @@ type QueueResult = {
 };
 
 async function runQueue(ctx: ActionCtx, limit?: number): Promise<QueueResult> {
-  const messages = await ctx.runQuery(internal.communications.queuedMessages, {
-    limit: limit ?? 12,
-  });
+  const [messages, branding] = await Promise.all([
+    ctx.runQuery(internal.communications.queuedMessages, {
+      limit: limit ?? 12,
+    }),
+    ctx.runQuery(api.admin.publicBranding, {}),
+  ]);
   let sent = 0;
   let failed = 0;
   let notConfigured = 0;
@@ -169,6 +194,7 @@ async function runQueue(ctx: ActionCtx, limit?: number): Promise<QueueResult> {
               subject: message.subject,
               body: message.body,
               _id: message._id,
+              headerUrl: branding.emailHeaderUrl ?? branding.primaryLogoUrl ?? null,
             })
           : message.channel === "sms" || message.channel === "whatsapp"
             ? await sendTwilio(message.channel, {

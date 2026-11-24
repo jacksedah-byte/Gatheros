@@ -456,7 +456,7 @@ function NavItemRow({
         cn(
           "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-all duration-200",
           active
-            ? "bg-gradient-to-r from-[#1A6049] via-[#144C39] to-[#103F2F] text-white shadow-[0_6px_18px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.07)]"
+            ? "bg-[var(--sidebar-accent)] text-[var(--sidebar-accent-foreground)] shadow-[0_6px_18px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.07)]"
             : "text-sidebar-foreground/65 hover:translate-x-0.5 hover:bg-white/[0.055] hover:text-sidebar-foreground",
         )
       }
@@ -560,7 +560,13 @@ function SidebarNav({
   const isAllowed = (module: string) => !access || access[module]?.read;
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden border-r border-white/[0.04] bg-[linear-gradient(180deg,#071B15_0%,#071B15_48%,#09271E_100%)] text-sidebar-foreground shadow-[10px_0_40px_-28px_rgba(3,23,16,0.7)]">
+    <div
+      className="relative flex h-full flex-col overflow-hidden border-r border-white/[0.04] bg-[var(--sidebar)] text-sidebar-foreground shadow-[10px_0_40px_-28px_rgba(3,23,16,0.7)]"
+      style={{
+        background:
+          "linear-gradient(180deg, var(--sidebar) 0%, var(--sidebar) 48%, color-mix(in srgb, var(--sidebar) 88%, var(--sidebar-primary)) 100%)",
+      }}
+    >
       <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-64 -translate-x-1/2 rounded-full bg-[#2A8768]/20 blur-3xl" />
       <div className="pointer-events-none absolute right-[-25%] bottom-[8%] size-56 rounded-full bg-[#1F5F8B]/10 blur-3xl" />
       <div className="relative z-10 flex h-full flex-col">
@@ -1108,6 +1114,7 @@ function Topbar({
   onOpenTour,
   dark,
   setDark,
+  allowDark,
 }: {
   onOpenNav: () => void;
   onOpenPalette: () => void;
@@ -1115,6 +1122,7 @@ function Topbar({
   onOpenTour: () => void;
   dark: boolean;
   setDark: (value: boolean) => void;
+  allowDark: boolean;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -1203,15 +1211,17 @@ function Topbar({
           <Search className="size-4" />
         </Button>
         <PageHelpButton />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setDark(!dark)}
-          aria-label="Toggle theme"
-          className="rounded-xl"
-        >
-          {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-        </Button>
+        {allowDark && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setDark(!dark)}
+            aria-label="Toggle theme"
+            className="rounded-xl"
+          >
+            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -1354,6 +1364,7 @@ function AwaitingAccess({ email }: { email: string | null }) {
 
 export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
+  const appearance = useQuery(api.studio.publicAppearance);
   const access = useQuery(api.admin.myAccess);
   const welcome = useQuery(api.studio.welcomeTour);
   const profile = useQuery(api.admin.myProfile);
@@ -1548,6 +1559,7 @@ export function AppShell() {
           onOpenTour={() => setTourOpen(true)}
           dark={dark}
           setDark={setDark}
+          allowDark={appearance?.theme?.darkMode ?? true}
         />
         <main className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
           <div
@@ -1593,22 +1605,26 @@ export function AppShell() {
         <footer className="no-print border-t border-border/60 px-4 py-3.5 text-[11.5px] text-muted-foreground md:px-7">
           <div className="mx-auto flex max-w-[1500px] flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <span>
-              © {new Date().getFullYear()} The Gathering &amp; Co. All rights
-              reserved.
+              © {new Date().getFullYear()}{" "}
+              {appearance?.org?.organisationName ?? "The Gathering & Co."} All
+              rights reserved.
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <a
-                href="mailto:info@thegatheringandco.online"
+                href={`mailto:${appearance?.footer?.contactEmail ?? appearance?.org?.contactEmail ?? "info@thegatheringandco.online"}`}
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
               >
-                <Mail className="size-3" /> info@thegatheringandco.online
+                <Mail className="size-3" />{" "}
+                {appearance?.footer?.contactEmail ??
+                  appearance?.org?.contactEmail ??
+                  "info@thegatheringandco.online"}
               </a>
-              <a
-                href="mailto:admin@thegatheringandco.online"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-              >
-                <Mail className="size-3" /> admin@thegatheringandco.online
-              </a>
+              {appearance?.footer?.contactPhone && (
+                <span>{appearance.footer.contactPhone}</span>
+              )}
+              {appearance?.footer?.address && (
+                <span>{appearance.footer.address}</span>
+              )}
             </span>
           </div>
         </footer>

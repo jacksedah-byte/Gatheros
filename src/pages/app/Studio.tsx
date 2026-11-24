@@ -654,10 +654,102 @@ function Field({ label, children, className }: { label: string; children: React.
   );
 }
 
+function MediaPicker({
+  open,
+  onOpenChange,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (value: boolean) => void;
+  onSelect: (media: { url: string; alt?: string }) => void;
+}) {
+  const media = useQuery(api.studio.mediaLibrary, open ? {} : "skip");
+  const createUpload = useMutation(api.studio.createAssetUpload);
+  const saveMedia = useMutation(api.studio.saveMedia);
+  const [busy, setBusy] = useState(false);
+
+  const upload = async (file: File) => {
+    setBusy(true);
+    try {
+      const url = await createUpload({});
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error("The upload did not complete.");
+      const body = (await response.json()) as { storageId?: string };
+      if (!body.storageId) throw new Error("The uploaded file was not returned.");
+      await saveMedia({
+        storageId: body.storageId as never,
+        label: file.name,
+        alt: file.name,
+      });
+      toast.success("Image uploaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not upload the image");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[82vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Page media</DialogTitle>
+          <DialogDescription>
+            Upload an image or choose one already stored. The file is kept exactly as uploaded.
+          </DialogDescription>
+        </DialogHeader>
+        <label className={cn("inline-flex h-9 w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-[11px] font-semibold hover:bg-secondary", busy && "pointer-events-none opacity-60")}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+          Upload image
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void upload(file);
+            }}
+          />
+        </label>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(media ?? []).map((item) => (
+            <button
+              key={item._id}
+              type="button"
+              className="overflow-hidden rounded-xl border border-border text-left transition-colors hover:border-primary/35 hover:bg-secondary/30"
+              onClick={() => {
+                if (!item.url) return;
+                onSelect({ url: item.url, alt: item.alt ?? item.label });
+                onOpenChange(false);
+              }}
+            >
+              <div className="flex h-24 items-center justify-center bg-secondary/30 p-2">
+                {item.url ? <img src={item.url} alt={item.alt ?? item.label} className="max-h-full max-w-full object-contain" /> : <ImageIcon className="size-5 text-muted-foreground" />}
+              </div>
+              <p className="truncate px-2 py-2 text-[10px] font-semibold">{item.label}</p>
+            </button>
+          ))}
+        </div>
+        {media && media.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-[11px] text-muted-foreground">
+            No page images yet. Upload the first one above.
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function BlockEditor({ block, update }: { block: StudioBlock; update: (patch: Partial<StudioBlock>) => void }) {
   const points = typeof block.settings?.points === "string" ? block.settings.points : "";
   const glossary = typeof block.settings?.glossary === "string" ? block.settings.glossary : "";
   const collapsible = block.settings?.collapsible === true;
+  const [mediaOpen, setMediaOpen] = useState(false);
   return (
     <div className="space-y-3">
       <div>
@@ -694,8 +786,24 @@ function BlockEditor({ block, update }: { block: StudioBlock; update: (patch: Pa
       <Field label="First action link"><Input value={block.actions?.[0]?.href ?? ""} onChange={(event) => update({ actions: [{ label: block.actions?.[0]?.label ?? "Learn more", href: event.target.value }] })} /></Field>
       {(block.type === "text_image" || block.type === "video") && (
         <>
-          <Field label="Image or video URL"><Input value={block.imageUrl ?? ""} onChange={(event) => update({ imageUrl: event.target.value })} placeholder={block.type === "video" ? "https://… embed URL" : "Paste a media URL"} /></Field>
+          <Field label="Image or video URL">
+            <div className="flex gap-1.5">
+              <Input value={block.imageUrl ?? ""} onChange={(event) => update({ imageUrl: event.target.value })} placeholder={block.type === "video" ? "https://… embed URL" : "Paste a media URL"} />
+              {block.type === "text_image" && (
+                <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 px-2 text-[10px]" onClick={() => setMediaOpen(true)}>
+                  <ImageIcon className="mr-1 size-3" /> Media
+                </Button>
+              )}
+            </div>
+          </Field>
           <Field label="Image description"><Input value={block.imageAlt ?? ""} onChange={(event) => update({ imageAlt: event.target.value })} /></Field>
+          {block.type === "text_image" && (
+            <MediaPicker
+              open={mediaOpen}
+              onOpenChange={setMediaOpen}
+              onSelect={(media) => update({ imageUrl: media.url, imageAlt: media.alt ?? "" })}
+            />
+          )}
         </>
       )}
       <label className="flex items-center gap-2 text-[11px] font-medium">
@@ -1111,23 +1219,68 @@ function OrganisationPanel({
 
 /* ───────────────────────────── Media and history ───────────────────────────── */
 
-function MediaPanel({ media }: { media: Array<{ _id: string; slot: string; label: string; url: string | null; alt?: string; createdAt: number; size?: number }> }) {
+function MediaPanel({ media }: { media: Array<{ _id: string; slot: string; label: string; url: string | null; alt?: string; createdAt: number; size?: number; usedOn?: string[] }> }) {
   const [query, setQuery] = useState("");
-  const filtered = media.filter((item) => `${item.label} ${item.slot} ${item.alt ?? ""}`.toLowerCase().includes(query.toLowerCase()));
+  const [busy, setBusy] = useState(false);
+  const createUpload = useMutation(api.studio.createAssetUpload);
+  const saveMedia = useMutation(api.studio.saveMedia);
+  const updateAlt = useMutation(api.studio.updateMediaAlt);
+  const filtered = media.filter((item) => `${item.label} ${item.slot} ${item.alt ?? ""} ${(item.usedOn ?? []).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
+  const upload = async (file: File) => {
+    setBusy(true);
+    try {
+      const url = await createUpload({});
+      const response = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+      if (!response.ok) throw new Error("The upload did not complete.");
+      const body = (await response.json()) as { storageId?: string };
+      if (!body.storageId) throw new Error("The uploaded file was not returned.");
+      await saveMedia({ storageId: body.storageId as never, label: file.name, alt: file.name });
+      toast.success("Media uploaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not upload the file");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <Panel title="Media library" description="Every uploaded file, its slot, alt text and usage. Brand files are never overwritten." actions={<div className="relative"><Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search media…" className="h-8 w-56 pl-8 text-[11px]" /></div>}>
+    <Panel
+      title="Media library"
+      description="Every page image, its alt text and the pages using it. Brand slots remain separate and versioned."
+      actions={
+        <div className="flex items-center gap-2">
+          <div className="relative"><Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search media…" className="h-8 w-48 pl-8 text-[11px]" /></div>
+          <label className={cn("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 text-[10.5px] font-semibold hover:bg-secondary", busy && "pointer-events-none opacity-60")}>
+            {busy ? <Loader2 className="size-3 animate-spin" /> : <Upload className="size-3" />} Upload
+            <input type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (file) void upload(file); }} />
+          </label>
+        </div>
+      }
+    >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {filtered.map((item) => (
           <div key={item._id} className="rounded-2xl border border-border bg-card p-3">
             <div className="flex h-28 items-center justify-center overflow-hidden rounded-xl bg-secondary/30 p-2">{item.url ? <img src={item.url} alt={item.alt ?? item.label} className="max-h-full max-w-full object-contain" /> : <ImageIcon className="size-5 text-muted-foreground" />}</div>
             <p className="mt-3 truncate text-[11px] font-semibold">{item.label}</p>
-            <p className="mt-0.5 text-[9.5px] text-muted-foreground">{item.slot.replace(/_/g, " ")} · {dateTime(item.createdAt)}</p>
-            {item.alt && <p className="mt-1 truncate text-[9.5px] text-muted-foreground">Alt: {item.alt}</p>}
-            {item.url && <Button asChild size="sm" variant="ghost" className="mt-2 h-7 px-2 text-[10px]"><a href={item.url} target="_blank" rel="noreferrer">Open file <ChevronRight className="ml-1 size-3" /></a></Button>}
+            <p className="mt-0.5 text-[9.5px] text-muted-foreground">{item.slot} · {dateTime(item.createdAt)}</p>
+            <Field label="Alt text" className="mt-2">
+              <Input
+                defaultValue={item.alt ?? ""}
+                className="h-7 text-[10px]"
+                onBlur={(event) => {
+                  const value = event.target.value.trim();
+                  if (value === (item.alt ?? "")) return;
+                  void updateAlt({ mediaId: item._id as never, alt: value }).catch((error) => {
+                    toast.error(error instanceof Error ? error.message : "Could not save alt text");
+                  });
+                }}
+              />
+            </Field>
+            <p className="mt-2 truncate text-[9.5px] text-muted-foreground">{(item.usedOn ?? []).length ? `Used on: ${(item.usedOn ?? []).join(", ")}` : "Not used on a page yet"}</p>
+            {item.url && <Button asChild size="sm" variant="ghost" className="mt-1 h-7 px-2 text-[10px]"><a href={item.url} target="_blank" rel="noreferrer">Open file <ChevronRight className="ml-1 size-3" /></a></Button>}
           </div>
         ))}
       </div>
-      {filtered.length === 0 && <p className="py-14 text-center text-[11px] text-muted-foreground">No media yet. Upload a brand asset to populate the library.</p>}
+      {filtered.length === 0 && <p className="py-14 text-center text-[11px] text-muted-foreground">No page media yet. Upload an image to populate the library.</p>}
     </Panel>
   );
 }
