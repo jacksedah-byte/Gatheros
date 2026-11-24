@@ -8,6 +8,7 @@ import {
   SummaryStrip,
 } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
+import { ConnectionsPanel } from "@/components/connections/ConnectionsPanel";
 import {
   Dialog,
   DialogContent,
@@ -351,7 +352,16 @@ export default function Admin() {
               Settings
             </TabsTrigger>
           )}
+          {!approvalsOnly && (
+            <TabsTrigger value="connections" className="text-xs">
+              Connections
+            </TabsTrigger>
+          )}
         </TabsList>
+
+        <TabsContent value="connections" className="mt-3 space-y-3">
+          <ConnectionsPanel />
+        </TabsContent>
 
         <TabsContent value="approvals" className="mt-3 space-y-3">
           <p className="text-xs text-muted-foreground">

@@ -31,4 +31,7 @@ crons.interval(
   {},
 );
 
+// Messages to the Knowledge Hub and the website that are due for another try.
+crons.interval("deliver to connected systems", { minutes: 5 }, internal.tgc.retryDue, {});
+
 export default crons;

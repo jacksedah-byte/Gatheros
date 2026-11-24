@@ -1,4 +1,5 @@
 import { AccessApprovalPanel } from "@/components/cms/AccessApprovalPanel";
+import { HubDepartmentPanel } from "@/components/connections/HubDepartmentPanel";
 import {
   EntityManager,
   FormDialog,
@@ -748,6 +749,8 @@ export default function CMS() {
                       ))}
                     </div>
                   </section>
+
+                  <HubDepartmentPanel departmentId={selectedDepartment._id} />
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <Panel
