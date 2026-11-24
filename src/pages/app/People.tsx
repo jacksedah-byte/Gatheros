@@ -97,7 +97,7 @@ export default function People() {
       label: "Status",
       type: "select",
       required: true,
-      options: opt(["active", "inactive", "on_leave", "ended"]),
+      options: opt(["applicant", "onboarding", "active", "inactive", "on_leave", "ended"]),
       defaultValue: "active",
     },
     { key: "notes", label: "Notes", type: "textarea" },

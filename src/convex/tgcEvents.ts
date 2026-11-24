@@ -25,6 +25,7 @@ export async function afterRecordWrite(ctx: MutationCtx, table: string, id: stri
     const wasEnded = before ? str(before.status) === "ended" || str(before.status) === "inactive" : false;
     await emit(ctx, "hub", "person.upserted", { email, name: str(after.name), roleTitle: str(after.roleTitle), department: str(after.department), status: ended ? "left" : status || "active", tier: tierOfRole(user?.gatherRole as string | undefined) });
     if (ended && !wasEnded) await emit(ctx, "hub", "person.left", { email, name: str(after.name), department: str(after.department), leftOn: now });
+    if (before && str(before.status) === "applicant" && !ended && status !== "applicant") await emit(ctx, "hub", "person.accepted", { email, name: str(after.name), roleTitle: str(after.roleTitle) });
     return;
   }
   if (table === "opportunities" && after.stage === "won" && before?.stage !== "won") {
