@@ -1369,7 +1369,7 @@ const DEFAULT_WELCOME = {
 };
 
 const DEFAULT_FOOTER = {
-  contactEmail: "info@thegatheringandco.online",
+  contactEmail: "hello@thegatheringandco.online",
   contactPhone: "",
   address: "Nairobi, Kenya",
   instagram: "",

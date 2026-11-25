@@ -700,8 +700,8 @@ export function PublicPageRenderer({
           </div>
           <div>
             <p className="text-[9.5px] font-bold tracking-[0.14em] text-white/30 uppercase">Contact</p>
-            <a href={`mailto:${footer?.contactEmail || org?.contactEmail || "info@thegatheringandco.online"}`} className="mt-3 inline-flex items-center gap-2 text-[11.5px] text-white/55 hover:text-white">
-              <Mail className="size-3" /> {footer?.contactEmail || org?.contactEmail || "info@thegatheringandco.online"}
+            <a href={`mailto:${footer?.contactEmail || org?.contactEmail || "hello@thegatheringandco.online"}`} className="mt-3 inline-flex items-center gap-2 text-[11.5px] text-white/55 hover:text-white">
+              <Mail className="size-3" /> {footer?.contactEmail || org?.contactEmail || "hello@thegatheringandco.online"}
             </a>
             {footer?.contactPhone ? <p className="mt-2 text-[10.5px] text-white/40">{footer.contactPhone}</p> : null}
             <p className="mt-4 text-[10px] text-white/30">© {new Date().getFullYear()} {companyName}</p>
