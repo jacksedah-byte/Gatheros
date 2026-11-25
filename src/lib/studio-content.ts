@@ -114,7 +114,7 @@ export const DEFAULT_ORG: StudioOrgSettings = {
   organisationName: "The Gathering & Co.",
   tagline: BRAND_TAGLINE,
   hashtag: BRAND_HASHTAG,
-  contactEmail: "info@thegatheringandco.online",
+  contactEmail: "hello@thegatheringandco.online",
   contactPhone: "",
   instagram: "",
   linkedin: "",

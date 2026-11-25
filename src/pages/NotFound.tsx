@@ -78,10 +78,10 @@ export default function NotFound() {
           </span>
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a
-              href="mailto:info@thegatheringandco.online"
+              href="mailto:hello@thegatheringandco.online"
               className="transition-colors hover:text-white"
             >
-              info@thegatheringandco.online
+              hello@thegatheringandco.online
             </a>
             <a
               href="mailto:admin@thegatheringandco.online"

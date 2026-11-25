@@ -522,10 +522,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <a
-                href="mailto:info@thegatheringandco.online"
+                href="mailto:hello@thegatheringandco.online"
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-[#0B211A]"
               >
-                <Mail className="size-3" /> info@thegatheringandco.online
+                <Mail className="size-3" /> hello@thegatheringandco.online
               </a>
               <a
                 href="mailto:admin@thegatheringandco.online"

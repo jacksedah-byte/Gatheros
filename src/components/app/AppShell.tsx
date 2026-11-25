@@ -1611,13 +1611,13 @@ export function AppShell() {
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <a
-                href={`mailto:${appearance?.footer?.contactEmail ?? appearance?.org?.contactEmail ?? "info@thegatheringandco.online"}`}
+                href={`mailto:${appearance?.footer?.contactEmail ?? appearance?.org?.contactEmail ?? "hello@thegatheringandco.online"}`}
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
               >
                 <Mail className="size-3" />{" "}
                 {appearance?.footer?.contactEmail ??
                   appearance?.org?.contactEmail ??
-                  "info@thegatheringandco.online"}
+                  "hello@thegatheringandco.online"}
               </a>
               {appearance?.footer?.contactPhone && (
                 <span>{appearance.footer.contactPhone}</span>
