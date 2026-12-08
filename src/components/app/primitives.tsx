@@ -67,7 +67,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="animate-page-in flex flex-col gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end md:justify-between">
+    <div data-tour="page-header" className="animate-page-in flex flex-col gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         <h1 className="font-display text-[30px] leading-[1.08] font-semibold tracking-[-0.03em] text-foreground md:text-[38px]">
           {title}
@@ -79,7 +79,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div data-tour="page-actions" className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
     </div>
   );
