@@ -1154,10 +1154,10 @@ function ContentPanel({
           </Field>
         </Panel>
 
-        <Panel title="Welcome tour" description="The first sign-in tour. Every step can be skipped and replayed from the profile menu." actions={<Button size="sm" className="h-8 text-[11px]" onClick={() => void save("studio_welcome", welcomeDraft, "Welcome tour")}><Save className="mr-1.5 size-3.5" /> Save</Button>}>
+        <Panel title="Welcome tour" description="The guided tour that starts on a person's first sign-in and points out each part of the screen. The title and introduction open it. Any steps below that you change are added near the end as notes from the team. Everyone can replay tours from the Help menu." actions={<Button size="sm" className="h-8 text-[11px]" onClick={() => void save("studio_welcome", welcomeDraft, "Welcome tour")}><Save className="mr-1.5 size-3.5" /> Save</Button>}>
           <Field label="Title"><Input value={welcomeDraft.title} onChange={(event) => setWelcomeDraft({ ...welcomeDraft, title: event.target.value })} /></Field>
           <Field label="Introduction"><Textarea rows={2} value={welcomeDraft.body} onChange={(event) => setWelcomeDraft({ ...welcomeDraft, body: event.target.value })} /></Field>
-          <Field label="Steps (title | body, one per line)"><Textarea rows={7} value={welcomeDraft.steps.map((step) => `${step.title} | ${step.body}`).join("\n")} onChange={(event) => setWelcomeDraft({ ...welcomeDraft, steps: parseItems(event.target.value).map((item) => ({ title: item.title, body: item.body ?? "" })) })} /></Field>
+          <Field label="Notes from the team (title | text, one per line)"><Textarea rows={7} value={welcomeDraft.steps.map((step) => `${step.title} | ${step.body}`).join("\n")} onChange={(event) => setWelcomeDraft({ ...welcomeDraft, steps: parseItems(event.target.value).map((item) => ({ title: item.title, body: item.body ?? "" })) })} /></Field>
         </Panel>
       </div>
 

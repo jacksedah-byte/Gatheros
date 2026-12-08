@@ -41,6 +41,7 @@ import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { dateTime, initials, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { HelpMenu, TourProvider, useTours } from "@/components/app/tour/tour-provider";
 import { useMutation, useQuery } from "convex/react";
 import {
   Activity,
@@ -452,6 +453,7 @@ function NavItemRow({
     <NavLink
       to={item.to}
       onClick={onNavigate}
+      data-tour={`nav-${item.module}`}
       className={() =>
         cn(
           "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-all duration-200",
@@ -631,6 +633,7 @@ function SidebarNav({
         )}
 
         <nav
+          data-tour="nav"
           className={cn(
             "scrollbar-thin flex-1 overflow-y-auto py-4",
             collapsed ? "px-2" : "px-3",
@@ -1000,6 +1003,7 @@ function PageHelpButton() {
         onClick={() => setOpen(true)}
         aria-label="What is this page?"
         title="What is this page?"
+        data-tour="page-help"
       >
         <HelpCircle className="size-4" />
       </Button>
@@ -1022,96 +1026,10 @@ function PageHelpButton() {
   );
 }
 
-function WelcomeTour({
-  open,
-  onClose,
-  data,
-  roleLabel,
-}: {
-  open: boolean;
-  onClose: () => void;
-  data?: {
-    title?: string;
-    body?: string;
-    steps?: Array<{ title: string; body: string }>;
-  };
-  roleLabel?: string;
-}) {
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    if (open) setStep(0);
-  }, [open]);
-  const steps = data?.steps?.length
-    ? data.steps
-    : [
-        { title: "Start at home", body: "Your dashboard brings together the work that needs you today." },
-        { title: "Find your modules", body: "The navigation only shows what your role can use." },
-        { title: "Keep records current", body: "Update the event, project or person record where the work lives." },
-        { title: "Use the Knowledge Hub", body: "Read and sign the documents assigned to you." },
-        { title: "Ask for help", body: "Use “What is this page?” in the top bar on every module." },
-        { title: "Make it yours", body: "Add your calendar feed and choose your notification preferences." },
-      ];
-  const current = steps[Math.min(step, steps.length - 1)];
-  return (
-    <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="overflow-hidden p-0 sm:max-w-xl">
-        <div className="relative overflow-hidden bg-[#172C42] px-6 py-7 text-white">
-          <div className="pointer-events-none absolute -top-16 right-[-10%] size-56 rounded-full bg-[#33CC7A]/10 blur-3xl" />
-          <p className="relative text-[9.5px] font-bold tracking-[0.16em] text-[#33CC7A] uppercase">
-            {roleLabel ? `Welcome · ${roleLabel}` : "Welcome to GatherOS"}
-          </p>
-          <DialogTitle className="font-display relative mt-2 text-2xl font-semibold tracking-tight">
-            {data?.title ?? "Welcome to GatherOS"}
-          </DialogTitle>
-          <DialogDescription className="relative mt-2 max-w-md text-[12px] leading-6 text-white/55">
-            {data?.body ?? "A short tour of where things are. You can skip it and replay it from your profile menu."}
-          </DialogDescription>
-        </div>
-        <div className="p-6">
-          <div className="flex items-center gap-2">
-            {steps.map((_, index) => (
-              <span
-                key={index}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  index === step ? "w-7 bg-[#33CC7A]" : "w-1.5 bg-border",
-                )}
-              />
-            ))}
-            <span className="ml-auto text-[10px] text-muted-foreground">
-              {step + 1} of {steps.length}
-            </span>
-          </div>
-          <p className="font-display mt-6 text-xl font-semibold tracking-tight">
-            {current.title}
-          </p>
-          <p className="mt-2 text-[12.5px] leading-6 text-muted-foreground">{current.body}</p>
-          <div className="mt-7 flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={onClose}>Skip tour</Button>
-            <div className="ml-auto flex gap-2">
-              <Button variant="outline" size="sm" disabled={step === 0} onClick={() => setStep((value) => Math.max(0, value - 1))}>Back</Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  if (step === steps.length - 1) onClose();
-                  else setStep((value) => Math.min(steps.length - 1, value + 1));
-                }}
-              >
-                {step === steps.length - 1 ? "Start working" : "Next"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function Topbar({
   onOpenNav,
   onOpenPalette,
   onOpenProfile,
-  onOpenTour,
   dark,
   setDark,
   allowDark,
@@ -1119,7 +1037,6 @@ function Topbar({
   onOpenNav: () => void;
   onOpenPalette: () => void;
   onOpenProfile: () => void;
-  onOpenTour: () => void;
   dark: boolean;
   setDark: (value: boolean) => void;
   allowDark: boolean;
@@ -1127,6 +1044,7 @@ function Topbar({
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const { start: startTour } = useTours();
   const { appName } = useBranding();
   const me = useQuery(api.overview.me);
   const access = useQuery(api.admin.myAccess);
@@ -1156,6 +1074,7 @@ function Topbar({
         className="md:hidden"
         onClick={onOpenNav}
         aria-label="Open navigation"
+        data-tour="menu"
       >
         <MenuIcon className="size-4" />
       </Button>
@@ -1193,6 +1112,7 @@ function Topbar({
         <button
           type="button"
           onClick={onOpenPalette}
+          data-tour="search"
           className="hidden h-9 items-center gap-2 rounded-xl border border-border/80 bg-card/70 px-3 text-[12px] text-muted-foreground shadow-[0_1px_2px_rgba(7,31,23,0.03)] transition-all hover:border-primary/20 hover:bg-card hover:text-foreground sm:flex sm:w-64"
         >
           <Search className="size-3.5" />
@@ -1211,6 +1131,7 @@ function Topbar({
           <Search className="size-4" />
         </Button>
         <PageHelpButton />
+        <HelpMenu />
         {allowDark && (
           <Button
             variant="ghost"
@@ -1227,6 +1148,7 @@ function Topbar({
           size="icon-sm"
           className="relative rounded-xl"
           onClick={() => setNotificationsOpen(true)}
+          data-tour="notifications"
           aria-label={
             unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
           }
@@ -1260,6 +1182,7 @@ function Topbar({
               type="button"
               className="ml-0.5 flex items-center gap-2 rounded-full outline-none ring-primary/25 ring-offset-2 ring-offset-background transition hover:ring-2"
               aria-label="Account menu"
+              data-tour="account"
             >
               <Avatar className="size-8 shadow-sm">
                 <AvatarFallback className="bg-[linear-gradient(135deg,#0B6B4F,#155F8D)] text-[10px] font-semibold text-white">
@@ -1286,7 +1209,7 @@ function Topbar({
             <DropdownMenuItem onClick={onOpenProfile}>
               <Users className="size-3.5" /> My profile
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onOpenTour}>
+            <DropdownMenuItem onClick={() => startTour("welcome")}>
               <HelpCircle className="size-3.5" /> Welcome tour
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -1378,14 +1301,12 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
   const [profileForm, setProfileForm] = useState({
     name: "",
     title: "",
     phone: "",
   });
   const initialized = useRef(false);
-  const tourChecked = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -1401,13 +1322,6 @@ export function AppShell() {
     localStorage.setItem("gatheros:nav-collapsed", collapsed ? "1" : "0");
   }, [collapsed]);
 
-  useEffect(() => {
-    if (tourChecked.current || !access?.userId || !welcome) return;
-    tourChecked.current = true;
-    if (localStorage.getItem(`gatheros:tour:v2:${access.userId}`)) return;
-    const timer = window.setTimeout(() => setTourOpen(true), 650);
-    return () => window.clearTimeout(timer);
-  }, [access?.userId, welcome]);
 
   const openProfile = () => {
     setProfileForm({
@@ -1516,6 +1430,7 @@ export function AppShell() {
   }
 
   return (
+    <TourProvider userId={access?.userId ? String(access.userId) : undefined} access={accessMap} welcome={welcome}>
     <div className="surface-glow min-h-screen bg-background">
       <div
         className="no-print fixed inset-y-0 left-0 z-40 hidden md:block"
@@ -1556,12 +1471,11 @@ export function AppShell() {
           onOpenNav={() => setMobileNav(true)}
           onOpenPalette={() => setPaletteOpen(true)}
           onOpenProfile={openProfile}
-          onOpenTour={() => setTourOpen(true)}
           dark={dark}
           setDark={setDark}
           allowDark={appearance?.theme?.darkMode ?? true}
         />
-        <main className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
+        <main data-tour="main" className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
           <div
             key={location.pathname}
             className="animate-page-in mx-auto w-full max-w-[1500px]"
@@ -1748,18 +1662,8 @@ export function AppShell() {
         onOpenChange={setPaletteOpen}
         access={accessMap}
       />
-      <WelcomeTour
-        open={tourOpen}
-        onClose={() => {
-          setTourOpen(false);
-          if (access?.userId) {
-            localStorage.setItem(`gatheros:tour:v2:${access.userId}`, "seen");
-          }
-        }}
-        data={welcome}
-        roleLabel={access?.label}
-      />
     </div>
+    </TourProvider>
   );
 }
 
