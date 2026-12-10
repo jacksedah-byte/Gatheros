@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConnectionsPanel } from "@/components/connections/ConnectionsPanel";
 import { SystemsPanel } from "@/components/connections/SystemsPanel";
+import { UserChecklistDialog } from "@/components/admin/UserChecklistDialog";
 import {
   Dialog,
   DialogContent,
@@ -88,6 +89,7 @@ export default function Admin() {
 
   const [selectedApproval, setSelectedApproval] =
     useState<Doc<"approvals"> | null>(null);
+  const [checklistUser, setChecklistUser] = useState<string | null>(null);
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [decisionReason, setDecisionReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -592,6 +594,23 @@ export default function Admin() {
                       row.lastSeenAt
                         ? dateTime(row.lastSeenAt as number)
                         : "Not yet",
+                  },
+                  {
+                    key: "checklist",
+                    header: "Checklist",
+                    render: (row) => (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-[10.5px]"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setChecklistUser(row._id as string);
+                        }}
+                      >
+                        Open
+                      </Button>
+                    ),
                   },
                 ]}
               />
@@ -1219,6 +1238,11 @@ export default function Admin() {
               ]
             : []),
         ]}
+      />
+
+      <UserChecklistDialog
+        userId={checklistUser}
+        onClose={() => setChecklistUser(null)}
       />
 
       <Dialog

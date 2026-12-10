@@ -1,4 +1,5 @@
 import { BrandMark } from "@/components/BrandMark";
+import { Watermark } from "@/components/public/Watermark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -162,7 +163,8 @@ export default function Portal() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F9F6] text-[#0B211A]">
+    <div className="relative min-h-screen overflow-hidden bg-[#F4F9F6] text-[#0B211A]">
+      <Watermark placement="portal" />
       <header className="relative overflow-hidden bg-[#071B15] text-white">
         <div className="pointer-events-none absolute -top-24 left-1/3 size-80 rounded-full bg-[#0B6B4F]/30 blur-3xl" />
         <div className="pointer-events-none absolute -right-24 bottom-0 size-80 rounded-full bg-[#155F8D]/20 blur-3xl" />

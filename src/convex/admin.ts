@@ -265,6 +265,42 @@ async function readBranding(ctx: QueryCtx) {
       return null;
     }
   };
+  const studioAssetUrl = async (slot: string) => {
+    const row = await ctx.db
+      .query("studioAssets")
+      .withIndex("by_slot", (q) => q.eq("slot", slot))
+      .order("desc")
+      .first();
+    if (!row) return null;
+    try {
+      return await ctx.storage.getUrl(row.storageId);
+    } catch {
+      return null;
+    }
+  };
+  const [
+    primaryLogo,
+    circularLogo,
+    reversedLogo,
+    favicon32,
+    appleTouch,
+    icon192,
+    icon512,
+    maskable512,
+    emailHeader,
+    socialShare,
+  ] = await Promise.all([
+    studioAssetUrl("primary_logo"),
+    studioAssetUrl("circular_logo"),
+    studioAssetUrl("reversed_logo"),
+    studioAssetUrl("favicon_32"),
+    studioAssetUrl("apple_touch_180"),
+    studioAssetUrl("icon_192"),
+    studioAssetUrl("icon_512"),
+    studioAssetUrl("icon_maskable_512"),
+    studioAssetUrl("email_header"),
+    studioAssetUrl("social_share"),
+  ]);
   return {
     appName:
       typeof value.appName === "string" && value.appName.trim()
@@ -280,9 +316,19 @@ async function readBranding(ctx: QueryCtx) {
       typeof value.tagline === "string" && value.tagline.trim()
         ? value.tagline
         : "Enterprise operations & event management",
-    logoUrl: await assetUrl("logoStorageId"),
-    faviconUrl: await assetUrl("faviconStorageId"),
-    iconUrl: await assetUrl("iconStorageId"),
+    logoUrl: primaryLogo ?? (await assetUrl("logoStorageId")),
+    faviconUrl: favicon32 ?? (await assetUrl("faviconStorageId")),
+    iconUrl: icon512 ?? (await assetUrl("iconStorageId")),
+    primaryLogoUrl: primaryLogo,
+    circularLogoUrl: circularLogo,
+    reversedLogoUrl: reversedLogo,
+    favicon32Url: favicon32,
+    appleTouchUrl: appleTouch,
+    icon192Url: icon192,
+    icon512Url: icon512,
+    maskable512Url: maskable512,
+    emailHeaderUrl: emailHeader,
+    socialShareUrl: socialShare,
     updatedAt: typeof row?.updatedAt === "number" ? row.updatedAt : null,
   };
 }

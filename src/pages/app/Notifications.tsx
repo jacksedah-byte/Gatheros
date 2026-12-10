@@ -470,10 +470,20 @@ export default function Notifications() {
                   }}
                 />
               </div>
+              <div className="flex items-center gap-3 border-t border-border/60 py-2.5">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-secondary/60 text-muted-foreground"><Bell className="size-3.5" /></span>
+                <div className="min-w-0 flex-1"><p className="text-xs font-medium">In-app notifications</p><p className="text-[10.5px] text-muted-foreground">The bell, notification centre and home page</p></div>
+                <Switch checked={preferences?.inApp ?? true} disabled={!preferences} onCheckedChange={async (checked) => { if (!preferences) return; try { await updatePreferences({ email: preferences.email, sms: preferences.sms, whatsapp: preferences.whatsapp, highPriorityOnly: preferences.highPriorityOnly, inApp: checked, dailyDigest: preferences.dailyDigest ?? false }); toast.success("In-app preference updated"); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not update preference"); } }} />
+              </div>
+              <div className="flex items-center gap-3 border-t border-border/60 py-2.5">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-secondary/60 text-muted-foreground"><Mail className="size-3.5" /></span>
+                <div className="min-w-0 flex-1"><p className="text-xs font-medium">Daily digest</p><p className="text-[10.5px] text-muted-foreground">A single summary email instead of individual alerts</p></div>
+                <Switch checked={preferences?.dailyDigest ?? false} disabled={!preferences} onCheckedChange={async (checked) => { if (!preferences) return; try { await updatePreferences({ email: preferences.email, sms: preferences.sms, whatsapp: preferences.whatsapp, highPriorityOnly: preferences.highPriorityOnly, inApp: preferences.inApp ?? true, dailyDigest: checked }); toast.success("Digest preference updated"); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not update preference"); } }} />
+              </div>
             </div>
             <p className="mt-3 text-[10.5px] leading-4 text-muted-foreground">
-              In-app notifications are always on. External delivery is queued
-              and processed by the communications service.
+              External delivery is queued and processed by the communications service.
+              The digest is prepared from the notices you can already see.
             </p>
           </Panel>
 

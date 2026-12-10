@@ -6,6 +6,7 @@ import {
   StatusPill,
   SummaryStrip,
 } from "@/components/app/primitives";
+import { Watermark } from "@/components/public/Watermark";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { date, dateTime, KES, num, pct } from "@/lib/format";
@@ -144,7 +145,8 @@ export default function Reports() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="relative space-y-5 overflow-hidden">
+      <Watermark placement="reports" />
       <PageHeader
         eyebrow="Module 21 · Reporting & Analytics"
         title="Performance reporting"

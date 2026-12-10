@@ -13,9 +13,32 @@ function setIcon(rel: string, href: string, type?: string) {
   else link.removeAttribute("type");
 }
 
-/** Applies saved workspace branding to the browser chrome on every route. */
+function setMeta(property: string, content: string, kind: "name" | "property" = "property") {
+  let meta = document.querySelector<HTMLMetaElement>(`meta[${kind}="${property}"]`);
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute(kind, property);
+    document.head.appendChild(meta);
+  }
+  meta.content = content;
+}
+
+/** Applies saved workspace and Studio branding to the browser chrome. */
 export function BrandingSync() {
-  const { appName, companyName, logoUrl, faviconUrl, iconUrl } = useBranding();
+  const branding = useBranding();
+  const {
+    appName,
+    companyName,
+    logoUrl,
+    faviconUrl,
+    iconUrl,
+    favicon32Url,
+    appleTouchUrl,
+    icon192Url,
+    icon512Url,
+    maskable512Url,
+    socialShareUrl,
+  } = branding;
 
   useEffect(() => {
     try {
@@ -31,26 +54,62 @@ export function BrandingSync() {
       // Branding still applies to this session if storage is unavailable.
     }
     document.title = `${appName} · ${companyName}`;
-    const favicon = faviconUrl ?? "/favicon-32.png";
-    const appIcon = iconUrl ?? "/apple-touch-icon.png";
-    const type = favicon.endsWith(".svg")
-      ? "image/svg+xml"
-      : favicon.endsWith(".png")
-        ? "image/png"
-        : favicon.endsWith(".webp")
-          ? "image/webp"
-          : undefined;
-    setIcon("icon", favicon, type);
-    setIcon("apple-touch-icon", appIcon);
-    const theme = document.querySelector<HTMLMetaElement>(
-      'meta[name="theme-color"]',
-    );
-    if (theme) theme.content = "#071b15";
+    const favicon = favicon32Url ?? faviconUrl ?? "/favicon-32.png";
+    const appleIcon = appleTouchUrl ?? "/apple-touch-icon.png";
+    const smallIcon = icon192Url ?? icon512Url ?? iconUrl ?? "/icon-192.png";
+    const largeIcon = icon512Url ?? iconUrl ?? "/icon-512.png";
+    const maskable = maskable512Url ?? "/icon-maskable-512.png";
+    setIcon("icon", favicon, favicon.endsWith(".svg") ? "image/svg+xml" : "image/png");
+    setIcon("apple-touch-icon", appleIcon);
+    setMeta("application-name", appName, "name");
+    setMeta("apple-mobile-web-app-title", appName, "name");
+    setMeta("og:title", `${appName} · ${companyName}`);
+    setMeta("og:site_name", companyName);
+    if (socialShareUrl) {
+      setMeta("og:image", socialShareUrl);
+      setMeta("twitter:image", socialShareUrl, "name");
+      setMeta("twitter:card", "summary_large_image", "name");
+    }
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (theme) theme.content = "#172C42";
     const applicationName = document.querySelector<HTMLMetaElement>(
       'meta[name="application-name"]',
     );
     if (applicationName) applicationName.content = appName;
-  }, [appName, companyName, logoUrl, faviconUrl, iconUrl]);
+
+    const manifest = {
+      name: `${appName} · ${companyName}`,
+      short_name: appName,
+      description: branding.tagline,
+      start_url: "/dashboard",
+      display: "standalone",
+      background_color: "#FAF6F0",
+      theme_color: "#172C42",
+      icons: [
+        { src: smallIcon, sizes: "192x192", purpose: "any" },
+        { src: largeIcon, sizes: "512x512", purpose: "any" },
+        { src: maskable, sizes: "512x512", purpose: "maskable" },
+      ],
+    };
+    const manifestUrl = URL.createObjectURL(
+      new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }),
+    );
+    setIcon("manifest", manifestUrl);
+    return () => URL.revokeObjectURL(manifestUrl);
+  }, [
+    appName,
+    companyName,
+    logoUrl,
+    faviconUrl,
+    iconUrl,
+    favicon32Url,
+    appleTouchUrl,
+    icon192Url,
+    icon512Url,
+    maskable512Url,
+    socialShareUrl,
+    branding.tagline,
+  ]);
 
   return null;
 }

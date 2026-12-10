@@ -41,6 +41,7 @@ import { api } from "@/convex/_generated/api";
 import { useAuth } from "@/hooks/use-auth";
 import { dateTime, initials, titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { HelpMenu, TourProvider, useTours } from "@/components/app/tour/tour-provider";
 import { useMutation, useQuery } from "convex/react";
 import {
   Activity,
@@ -60,7 +61,9 @@ import {
   FolderKanban,
   Gauge,
   Globe2,
+  HandHeart,
   Handshake,
+  HelpCircle,
   LayoutDashboard,
   Library,
   Link2,
@@ -71,6 +74,7 @@ import {
   Mic2,
   Moon,
   Package,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -224,6 +228,12 @@ export const NAV_GROUPS: NavGroup[] = [
         module: "people",
       },
       {
+        label: "Volunteer & crew",
+        to: "/volunteers",
+        icon: HandHeart,
+        module: "events",
+      },
+      {
         label: "Assets & Inventory",
         to: "/assets",
         icon: Package,
@@ -280,6 +290,17 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: "Studio",
+    items: [
+      {
+        label: "Studio",
+        to: "/app/studio",
+        icon: Palette,
+        module: "studio",
+      },
+    ],
+  },
+  {
     label: "Intelligence",
     items: [
       {
@@ -330,6 +351,8 @@ const MODULE_BY_PATH: Record<string, string> = {
   marketing: "marketing",
   portals: "portals",
   people: "people",
+  volunteers: "events",
+  pages: "knowledge",
   assets: "assets",
   contracts: "contracts",
   risk: "risk",
@@ -344,6 +367,8 @@ const MODULE_BY_PATH: Record<string, string> = {
   operations: "admin",
   admin: "admin",
   approvals: "approvals",
+  studio: "studio",
+  app: "studio",
 };
 
 const QUICK_ACTIONS = [
@@ -436,11 +461,12 @@ function NavItemRow({
     <NavLink
       to={item.to}
       onClick={onNavigate}
+      data-tour={`nav-${item.module}`}
       className={() =>
         cn(
           "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-all duration-200",
           active
-            ? "bg-gradient-to-r from-[#1A6049] via-[#144C39] to-[#103F2F] text-white shadow-[0_6px_18px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.07)]"
+            ? "bg-[var(--sidebar-accent)] text-[var(--sidebar-accent-foreground)] shadow-[0_6px_18px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.07)]"
             : "text-sidebar-foreground/65 hover:translate-x-0.5 hover:bg-white/[0.055] hover:text-sidebar-foreground",
         )
       }
@@ -473,20 +499,60 @@ function NavItemRow({
 function SidebarNav({
   collapsed,
   access,
+  role,
   onNavigate,
   onToggleCollapse,
 }: {
   collapsed: boolean;
   access?: Record<string, { read: boolean; write: boolean }>;
+  role?: string;
   onNavigate?: () => void;
   onToggleCollapse?: () => void;
 }) {
   const navigate = useNavigate();
   const { appName, companyName } = useBranding();
   const notifications = useQuery(api.overview.notifications);
+  const navigation = useQuery(api.studio.navigation);
+  const internalPages = useQuery(api.studio.internalPages);
+  const navGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items
+      .filter(
+        (item) =>
+          !navigation?.hidden?.includes(item.to) &&
+          !(role && navigation?.roleHidden?.[role]?.includes(item.to)),
+      )
+      .map((item) => ({
+        ...item,
+        label: navigation?.labels?.[item.to] ?? item.label,
+      }))
+      .sort((a, b) => {
+        const order = navigation?.order ?? [];
+        const aIndex = order.indexOf(a.to);
+        const bIndex = order.indexOf(b.to);
+        if (aIndex === -1 && bIndex === -1) return 0;
+        if (aIndex === -1) return 1;
+        if (bIndex === -1) return -1;
+        return aIndex - bIndex;
+      }),
+  }));
   const unread = (notifications ?? []).filter(
     (notification) => !notification.readAt,
   ).length;
+  const guideGroup: NavGroup = {
+    label: "Guides",
+    items: (internalPages ?? [])
+      .filter((page) => page.showInNav)
+      .map((page) => ({
+        label: page.title,
+        to: `/pages/${page.slug}`,
+        icon: Library,
+        module: "knowledge",
+      })),
+  };
+  const visibleGroups = guideGroup.items.length
+    ? [...navGroups, guideGroup]
+    : navGroups;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     try {
       const stored = localStorage.getItem("gatheros:nav-groups");
@@ -504,7 +570,13 @@ function SidebarNav({
   const isAllowed = (module: string) => !access || access[module]?.read;
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden border-r border-white/[0.04] bg-[linear-gradient(180deg,#071B15_0%,#071B15_48%,#09271E_100%)] text-sidebar-foreground shadow-[10px_0_40px_-28px_rgba(3,23,16,0.7)]">
+    <div
+      className="relative flex h-full flex-col overflow-hidden border-r border-white/[0.04] bg-[var(--sidebar)] text-sidebar-foreground shadow-[10px_0_40px_-28px_rgba(3,23,16,0.7)]"
+      style={{
+        background:
+          "linear-gradient(180deg, var(--sidebar) 0%, var(--sidebar) 48%, color-mix(in srgb, var(--sidebar) 88%, var(--sidebar-primary)) 100%)",
+      }}
+    >
       <div className="pointer-events-none absolute -top-24 left-1/2 h-56 w-64 -translate-x-1/2 rounded-full bg-[#2A8768]/20 blur-3xl" />
       <div className="pointer-events-none absolute right-[-25%] bottom-[8%] size-56 rounded-full bg-[#1F5F8B]/10 blur-3xl" />
       <div className="relative z-10 flex h-full flex-col">
@@ -569,12 +641,13 @@ function SidebarNav({
         )}
 
         <nav
+          data-tour="nav"
           className={cn(
             "scrollbar-thin flex-1 overflow-y-auto py-4",
             collapsed ? "px-2" : "px-3",
           )}
         >
-          {NAV_GROUPS.map((group) => {
+          {visibleGroups.map((group) => {
             const items = group.items.filter((item) => isAllowed(item.module));
             if (!items.length) return null;
             const open = openGroups[group.label] !== false;
@@ -919,22 +992,67 @@ function NotificationCentre({
   );
 }
 
+function PageHelpButton() {
+  const location = useLocation();
+  const help = useQuery(api.studio.helpTexts);
+  const [open, setOpen] = useState(false);
+  const root = location.pathname.startsWith("/app/studio")
+    ? "studio"
+    : (location.pathname.split("/").filter(Boolean)[0] ?? "dashboard");
+  const item = ALL_NAV.find((entry) => entry.to.replace("?tab=approvals", "") === `/${root}`);
+  const text = help?.[root] ??
+    "This page is part of the GatherOS workspace. Use the navigation to move between the records your role can access.";
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-xl"
+        onClick={() => setOpen(true)}
+        aria-label="What is this page?"
+        title="What is this page?"
+        data-tour="page-help"
+      >
+        <HelpCircle className="size-4" />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>What is this page?</DialogTitle>
+            <DialogDescription>
+              {item?.label ?? titleCase(root)} · GatherOS guide
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-[13px] leading-6 text-muted-foreground">{text}</p>
+          <p className="rounded-xl border border-border/70 bg-secondary/35 p-3 text-[11px] leading-5 text-muted-foreground">
+            This text is managed by the Super Administrator in Studio. If something
+            is missing or out of date, ask them to update it.
+          </p>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function Topbar({
   onOpenNav,
   onOpenPalette,
   onOpenProfile,
   dark,
   setDark,
+  allowDark,
 }: {
   onOpenNav: () => void;
   onOpenPalette: () => void;
   onOpenProfile: () => void;
   dark: boolean;
   setDark: (value: boolean) => void;
+  allowDark: boolean;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const { start: startTour } = useTours();
   const { appName } = useBranding();
   const me = useQuery(api.overview.me);
   const access = useQuery(api.admin.myAccess);
@@ -964,6 +1082,7 @@ function Topbar({
         className="md:hidden"
         onClick={onOpenNav}
         aria-label="Open navigation"
+        data-tour="menu"
       >
         <MenuIcon className="size-4" />
       </Button>
@@ -1001,6 +1120,7 @@ function Topbar({
         <button
           type="button"
           onClick={onOpenPalette}
+          data-tour="search"
           className="hidden h-9 items-center gap-2 rounded-xl border border-border/80 bg-card/70 px-3 text-[12px] text-muted-foreground shadow-[0_1px_2px_rgba(7,31,23,0.03)] transition-all hover:border-primary/20 hover:bg-card hover:text-foreground sm:flex sm:w-64"
         >
           <Search className="size-3.5" />
@@ -1018,20 +1138,25 @@ function Topbar({
         >
           <Search className="size-4" />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setDark(!dark)}
-          aria-label="Toggle theme"
-          className="rounded-xl"
-        >
-          {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-        </Button>
+        <PageHelpButton />
+        <HelpMenu />
+        {allowDark && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setDark(!dark)}
+            aria-label="Toggle theme"
+            className="rounded-xl"
+          >
+            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
           className="relative rounded-xl"
           onClick={() => setNotificationsOpen(true)}
+          data-tour="notifications"
           aria-label={
             unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
           }
@@ -1065,6 +1190,7 @@ function Topbar({
               type="button"
               className="ml-0.5 flex items-center gap-2 rounded-full outline-none ring-primary/25 ring-offset-2 ring-offset-background transition hover:ring-2"
               aria-label="Account menu"
+              data-tour="account"
             >
               <Avatar className="size-8 shadow-sm">
                 <AvatarFallback className="bg-[linear-gradient(135deg,#0B6B4F,#155F8D)] text-[10px] font-semibold text-white">
@@ -1090,6 +1216,9 @@ function Topbar({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onOpenProfile}>
               <Users className="size-3.5" /> My profile
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => startTour("welcome")}>
+              <HelpCircle className="size-3.5" /> Welcome tour
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {access?.modules.admin.read ? (
@@ -1166,7 +1295,9 @@ function AwaitingAccess({ email }: { email: string | null }) {
 
 export function AppShell() {
   const ensureProfile = useMutation(api.workflows.ensureProfile);
+  const appearance = useQuery(api.studio.publicAppearance);
   const access = useQuery(api.admin.myAccess);
+  const welcome = useQuery(api.studio.welcomeTour);
   const profile = useQuery(api.admin.myProfile);
   const updateProfile = useMutation(api.admin.updateProfile);
   const reportClientError = useMutation(api.operations.reportClientError);
@@ -1198,6 +1329,7 @@ export function AppShell() {
   useEffect(() => {
     localStorage.setItem("gatheros:nav-collapsed", collapsed ? "1" : "0");
   }, [collapsed]);
+
 
   const openProfile = () => {
     setProfileForm({
@@ -1269,6 +1401,10 @@ export function AppShell() {
           string,
           { read: boolean; write: boolean }
         >),
+        studio: {
+          read: access.role === "super_admin",
+          write: access.role === "super_admin",
+        },
         approvals: {
           read: Boolean(access.canApprove),
           write: Boolean(access.canApprove),
@@ -1302,6 +1438,7 @@ export function AppShell() {
   }
 
   return (
+    <TourProvider userId={access?.userId ? String(access.userId) : undefined} access={accessMap} welcome={welcome}>
     <div className="surface-glow min-h-screen bg-background">
       <div
         className="no-print fixed inset-y-0 left-0 z-40 hidden md:block"
@@ -1310,6 +1447,7 @@ export function AppShell() {
         <SidebarNav
           collapsed={collapsed}
           access={accessMap}
+          role={access?.role}
           onToggleCollapse={() => setCollapsed(!collapsed)}
         />
       </div>
@@ -1325,6 +1463,7 @@ export function AppShell() {
           <SidebarNav
             collapsed={false}
             access={accessMap}
+            role={access?.role}
             onNavigate={() => setMobileNav(false)}
           />
         </SheetContent>
@@ -1342,8 +1481,9 @@ export function AppShell() {
           onOpenProfile={openProfile}
           dark={dark}
           setDark={setDark}
+          allowDark={appearance?.theme?.darkMode ?? true}
         />
-        <main className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
+        <main data-tour="main" className="flex-1 px-4 py-6 md:px-7 md:py-8 lg:px-9">
           <div
             key={location.pathname}
             className="animate-page-in mx-auto w-full max-w-[1500px]"
@@ -1387,22 +1527,26 @@ export function AppShell() {
         <footer className="no-print border-t border-border/60 px-4 py-3.5 text-[11.5px] text-muted-foreground md:px-7">
           <div className="mx-auto flex max-w-[1500px] flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <span>
-              © {new Date().getFullYear()} The Gathering &amp; Co. All rights
-              reserved.
+              © {new Date().getFullYear()}{" "}
+              {appearance?.org?.organisationName ?? "The Gathering & Co."} All
+              rights reserved.
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <a
-                href="mailto:info@thegatheringandco.online"
+                href={`mailto:${appearance?.footer?.contactEmail ?? appearance?.org?.contactEmail ?? "hello@thegatheringandco.online"}`}
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
               >
-                <Mail className="size-3" /> info@thegatheringandco.online
+                <Mail className="size-3" />{" "}
+                {appearance?.footer?.contactEmail ??
+                  appearance?.org?.contactEmail ??
+                  "hello@thegatheringandco.online"}
               </a>
-              <a
-                href="mailto:admin@thegatheringandco.online"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-              >
-                <Mail className="size-3" /> admin@thegatheringandco.online
-              </a>
+              {appearance?.footer?.contactPhone && (
+                <span>{appearance.footer.contactPhone}</span>
+              )}
+              {appearance?.footer?.address && (
+                <span>{appearance.footer.address}</span>
+              )}
             </span>
           </div>
         </footer>
@@ -1527,6 +1671,7 @@ export function AppShell() {
         access={accessMap}
       />
     </div>
+    </TourProvider>
   );
 }
 

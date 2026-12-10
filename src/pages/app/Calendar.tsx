@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AUDIENCE_LABEL, DAY, type Audience, type CalItem } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Loader2, Lock, Plus, Trash2, Users } from "lucide-react";
+import { AlertTriangle, CalendarDays, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Copy, ExternalLink, Loader2, Lock, Plus, RefreshCcw, Trash2, Users } from "lucide-react";
 
 type View = "month" | "week" | "agenda" | "team";
 type Scope = { kind: "me" } | { kind: "person"; email: string } | { kind: "department"; name: string } | { kind: "all" };
@@ -41,6 +41,10 @@ export default function CalendarPage() {
   const [sources, setSources] = useState({ hub: true, os: true });
   const [open, setOpen] = useState<CalItem | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const feed = useQuery(api.calendarFeed.myFeed);
+  const createFeed = useMutation(api.calendarFeed.createFeed);
+  const revokeFeed = useMutation(api.calendarFeed.revokeFeed);
   const directory = useQuery(api.teamCalendar.directory);
   const tier = directory?.me.tier ?? "member";
 
@@ -146,6 +150,7 @@ export default function CalendarPage() {
               <button key={v} type="button" onClick={() => setView(v)} className={cn("cursor-pointer px-3 py-2 text-[0.7rem] font-semibold capitalize", view === v ? "bg-primary text-primary-foreground" : "bg-card text-primary hover:bg-muted/60")}>{v === "team" ? "Team day" : v}</button>
             ))}
           </div>
+          <Button variant="outline" onClick={() => setFeedOpen(true)} className="h-9 gap-1 rounded-none text-[0.72rem]"><CalendarPlus className="size-3.5" /> Subscribe</Button>
           <Button onClick={() => setAdding(cursor + 9 * 3600_000)} className="h-9 cursor-pointer rounded-none bg-primary text-primary-foreground hover:bg-primary/90"><Plus className="mr-1 size-4" /> Add</Button>
         </div>
       </div>
@@ -203,6 +208,18 @@ export default function CalendarPage() {
 
       {shown && <ItemDialog item={shown} onClose={closeItem} />}
       {adding !== null && directory && <AddDialog at={adding} departments={directory.departments} people={directory.people} canAssign={tier !== "member"} onClose={() => setAdding(null)} />}
+      {feedOpen && (
+        <FeedDialog
+          url={feed?.url ?? null}
+          onGenerate={async () => {
+            try { await createFeed(); toast.success("Private feed created"); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create the feed"); }
+          }}
+          onRevoke={async () => {
+            try { await revokeFeed(); toast.success("Feed revoked"); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not revoke the feed"); }
+          }}
+          onClose={() => setFeedOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -297,6 +314,34 @@ function ItemDialog({ item, onClose }: { item: CalItem; onClose: () => void }) {
             </>
           )}
         </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FeedDialog({ url, onGenerate, onRevoke, onClose }: { url: string | null; onGenerate: () => Promise<void>; onRevoke: () => Promise<void>; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg rounded-none">
+        <DialogTitle className="text-[1.05rem]">Subscribe to your calendar</DialogTitle>
+        <DialogDescription className="text-[0.74rem] leading-5">
+          A private read-only link for Google Calendar, Apple Calendar or Outlook. It includes only entries you own or are assigned to. Anyone with the link can read those entries, so treat it like a password.
+        </DialogDescription>
+        {url ? (
+          <div className="space-y-3">
+            <div className="flex gap-2"><Input readOnly value={url} className="h-9 rounded-none font-mono text-[10px]" /><Button size="sm" variant="outline" className="h-9 rounded-none" onClick={() => { void navigator.clipboard.writeText(url); toast.success("Feed link copied"); }}><Copy className="size-3.5" /></Button></div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="rounded-none gap-1.5" onClick={() => void onGenerate()}><RefreshCcw className="size-3.5" /> Replace link</Button>
+              <Button size="sm" variant="outline" className="rounded-none text-red-700" onClick={() => void onRevoke()}>Revoke</Button>
+            </div>
+            <p className="rounded-xl border border-border bg-secondary/30 p-3 text-[10.5px] leading-5 text-muted-foreground">In Google Calendar choose “Other calendars”, then “From URL”. In Apple Calendar choose File → New Calendar Subscription.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted-foreground">No active feed yet. Generate one private link for your calendars.</p>
+            <Button size="sm" className="rounded-none gap-1.5" onClick={() => void onGenerate()}><CalendarPlus className="size-3.5" /> Generate feed link</Button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

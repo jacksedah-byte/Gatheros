@@ -4,6 +4,7 @@ import {
   StatusPill,
   SummaryStrip,
 } from "@/components/app/primitives";
+import { RoleHomePanel } from "@/components/app/RoleHomePanel";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -194,6 +195,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <RoleHomePanel />
       <section className="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#061A14] p-6 text-white shadow-[0_35px_100px_-55px_rgba(5,40,28,0.9)] md:p-8">
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           <div className="absolute inset-0 grid-veil opacity-55" />

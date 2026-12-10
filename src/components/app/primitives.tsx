@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
+import { Watermark } from "@/components/public/Watermark";
 import {
   date,
   dateTime,
@@ -66,7 +67,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="animate-page-in flex flex-col gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end md:justify-between">
+    <div data-tour="page-header" className="animate-page-in flex flex-col gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         <h1 className="font-display text-[30px] leading-[1.08] font-semibold tracking-[-0.03em] text-foreground md:text-[38px]">
           {title}
@@ -78,7 +79,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div data-tour="page-actions" className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
     </div>
   );
@@ -274,15 +275,16 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-gradient-to-b from-card to-secondary/25 px-6 py-14 text-center">
-      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl border border-border/70 bg-card shadow-sm">
+    <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-border bg-gradient-to-b from-card to-secondary/25 px-6 py-14 text-center">
+      <Watermark placement="empty_states" />
+      <div className="relative z-10 mb-4 flex size-11 items-center justify-center rounded-2xl border border-border/70 bg-card shadow-sm">
         <span className="size-2 rounded-full bg-primary/50" />
       </div>
-      <p className="font-display text-sm font-semibold">{title}</p>
-      <p className="mt-1 max-w-md text-xs leading-5 text-muted-foreground">
+      <p className="relative z-10 font-display text-sm font-semibold">{title}</p>
+      <p className="relative z-10 mt-1 max-w-md text-xs leading-5 text-muted-foreground">
         {description}
       </p>
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="relative z-10 mt-4">{action}</div>}
     </div>
   );
 }

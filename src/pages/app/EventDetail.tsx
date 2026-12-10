@@ -308,6 +308,19 @@ export default function EventDetail() {
     { key: "objectives", label: "Objectives", type: "textarea" },
     { key: "stakeholders", label: "Stakeholders", type: "textarea" },
     { key: "branding", label: "Branding notes", type: "textarea" },
+    {
+      key: "remindersEnabled",
+      label: "Send event reminders",
+      type: "checkbox",
+      defaultValue: true,
+      help: "Emails registrants and assigned crew through the existing outbox.",
+    },
+    {
+      key: "reminderOffsets",
+      label: "Reminder hours before event",
+      placeholder: "168, 24, 2",
+      help: "Comma-separated hours: 7 days, 1 day and 2 hours by default.",
+    },
   ];
 
   const taskFields: FormField[] = [

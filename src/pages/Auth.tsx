@@ -1,4 +1,5 @@
 import { BrandMark } from "@/components/BrandMark";
+import { Watermark } from "@/components/public/Watermark";
 import { useBranding } from "@/hooks/use-branding";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -137,6 +138,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
 
   return (
     <div className="relative grid min-h-screen overflow-hidden bg-[#F4F9F6] text-[#0B211A] lg:grid-cols-[1.06fr_0.94fr]">
+      <Watermark placement="sign_in" />
       <aside className="relative hidden overflow-hidden bg-[#061A14] text-white lg:flex lg:flex-col lg:justify-between">
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           <div className="absolute inset-0 grid-veil" />
@@ -520,10 +522,10 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <a
-                href="mailto:info@thegatheringandco.online"
+                href="mailto:hello@thegatheringandco.online"
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-[#0B211A]"
               >
-                <Mail className="size-3" /> info@thegatheringandco.online
+                <Mail className="size-3" /> hello@thegatheringandco.online
               </a>
               <a
                 href="mailto:admin@thegatheringandco.online"
