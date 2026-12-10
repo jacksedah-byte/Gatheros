@@ -84,6 +84,9 @@ export default defineConfig({
     // Bind to all interfaces so the browser runtime's server-ready event fires.
     host: true,
     port: 5173,
+    // The preview runs behind a proxy host name. Vite blocks unknown hosts
+    // with 403 "Blocked request", so accept them all (dev server only).
+    allowedHosts: true,
     hmr: {
       overlay: false,
     },

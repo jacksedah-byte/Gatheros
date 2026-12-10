@@ -55,6 +55,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDot,
+  Compass,
   FileSignature,
   FolderKanban,
   Gauge,
@@ -108,6 +109,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Overview",
         to: "/dashboard",
         icon: LayoutDashboard,
+        module: "overview",
+      },
+      {
+        label: "Step guides",
+        to: "/guides",
+        icon: Compass,
         module: "overview",
       },
       {
@@ -307,6 +314,7 @@ const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 const MODULE_BY_PATH: Record<string, string> = {
   dashboard: "overview",
+  guides: "overview",
   calendar: "calendar",
   crm: "crm",
   "business-development": "bd",

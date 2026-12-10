@@ -56,6 +56,7 @@ const Intelligence = lazy(() => import("./pages/app/Intelligence.tsx"));
 const Portal = lazy(() => import("./pages/Portal.tsx"));
 const SignDocument = lazy(() => import("./pages/SignDocument.tsx"));
 const Notifications = lazy(() => import("./pages/app/Notifications.tsx"));
+const Guides = lazy(() => import("./pages/app/Guides.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 // Simple loading fallback for route transitions
@@ -210,6 +211,7 @@ createRoot(document.getElementById("root")!).render(
                 }
               >
                 <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/guides" element={<Guides />} />
                 <Route path="/calendar" element={<Calendar />} />
                 <Route path="/crm" element={<CRM />} />
                 <Route

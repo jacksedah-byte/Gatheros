@@ -9,6 +9,7 @@ import {
 } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import { ConnectionsPanel } from "@/components/connections/ConnectionsPanel";
+import { SystemsPanel } from "@/components/connections/SystemsPanel";
 import {
   Dialog,
   DialogContent,
@@ -360,6 +361,7 @@ export default function Admin() {
         </TabsList>
 
         <TabsContent value="connections" className="mt-3 space-y-3">
+          <SystemsPanel />
           <ConnectionsPanel />
         </TabsContent>
 
