@@ -8,7 +8,9 @@ import {
   SummaryStrip,
 } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
+import { SafePanel } from "@/components/app/SafePanel";
 import { ConnectionsPanel } from "@/components/connections/ConnectionsPanel";
+import { IntegrationsPanel } from "@/components/connections/IntegrationsPanel";
 import { SystemsPanel } from "@/components/connections/SystemsPanel";
 import { UserChecklistDialog } from "@/components/admin/UserChecklistDialog";
 import {
@@ -51,6 +53,8 @@ const ADMIN_TABS = [
   "audit",
   "automations",
   "settings",
+  "integrations",
+  "connections",
 ] as const;
 
 export default function Admin() {
@@ -355,6 +359,11 @@ export default function Admin() {
               Settings
             </TabsTrigger>
           )}
+          {!approvalsOnly && access?.admin && (
+            <TabsTrigger value="integrations" className="text-xs">
+              Integrations
+            </TabsTrigger>
+          )}
           {!approvalsOnly && (
             <TabsTrigger value="connections" className="text-xs">
               Connections
@@ -362,9 +371,21 @@ export default function Admin() {
           )}
         </TabsList>
 
+        {!approvalsOnly && access?.admin && (
+          <TabsContent value="integrations" className="mt-3 space-y-3">
+            <SafePanel label="Integrations">
+              <IntegrationsPanel />
+            </SafePanel>
+          </TabsContent>
+        )}
+
         <TabsContent value="connections" className="mt-3 space-y-3">
-          <SystemsPanel />
-          <ConnectionsPanel />
+          <SafePanel label="Connected platforms">
+            <SystemsPanel />
+          </SafePanel>
+          <SafePanel label="Connections">
+            <ConnectionsPanel />
+          </SafePanel>
         </TabsContent>
 
         <TabsContent value="approvals" className="mt-3 space-y-3">
