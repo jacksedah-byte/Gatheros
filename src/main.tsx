@@ -160,7 +160,11 @@ class RootErrorBoundary extends React.Component<
   }
 }
 
-const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
+
+const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
+
+const missingDatabase = !convex;
 
 function RouteSyncer() {
   const location = useLocation();
@@ -192,12 +196,30 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 }
 
 createRoot(document.getElementById("root")!).render(
+  missingDatabase ? (
+    <div
+      style={{
+        fontFamily: "Montserrat, system-ui, sans-serif",
+        padding: "3rem 1.5rem",
+        maxWidth: "34rem",
+        margin: "0 auto",
+        color: "#071b15",
+        lineHeight: 1.6,
+      }}
+    >
+      <h1 style={{ fontSize: "1.25rem" }}>GatherOS cannot start</h1>
+      <p style={{ fontSize: "0.9rem" }}>
+        This build has no database address. Set the <code>VITE_CONVEX_URL</code>{" "}
+        build variable to the Convex deployment URL, then publish again.
+      </p>
+    </div>
+  ) : (
   <StrictMode>
     <RootErrorBoundary>
       <ToolbarErrorBoundary>
         <VlyToolbar />
       </ToolbarErrorBoundary>
-      <ConvexAuthProvider client={convex}>
+      <ConvexAuthProvider client={convex as ConvexReactClient}>
         <BrandingSync />
         <StudioThemeSync />
         <BrowserRouter>
@@ -275,5 +297,6 @@ createRoot(document.getElementById("root")!).render(
         <Toaster />
       </ConvexAuthProvider>
     </RootErrorBoundary>
-  </StrictMode>,
+  </StrictMode>
+  ),
 );
