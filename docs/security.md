@@ -11,6 +11,10 @@ Sign-in uses a six-digit code sent to an email address
 nothing more, so a new account starts with the `pending` role, which opens no
 module and no shared data.
 
+- The addresses named in `src/convex/lib/admins.ts` always sign in as super
+  administrators, and no access request is needed for them
+  (`access.checkEmail`, `workflows.ensureProfile`). Today these are
+  `admin@thegatheringandco.online` and `jack@thegatheringandco.online`.
 - The first verified email account on an empty workspace becomes the super
   administrator (`workflows.ensureProfile`).
 - Every later account lands on the "Waiting for access" screen. Super

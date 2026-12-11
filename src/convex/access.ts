@@ -7,6 +7,7 @@ import {
   requireAdmin,
   requireMfa,
 } from "./lib/access";
+import { isFounderAdminEmail } from "./lib/admins";
 import { logAudit, notify } from "./lib/audit";
 import { consumeRateLimit } from "./lib/rateLimit";
 import {
@@ -115,6 +116,9 @@ export const checkEmail = internalQuery({
     const request = await findRequestByEmail(ctx, email);
 
     if (user?.disabled) return { allowed: false, status: "disabled" };
+    // The founder addresses are named in lib/admins.ts, so they never wait for
+    // an approval that only they could give.
+    if (isFounderAdminEmail(email)) return { allowed: true, status: "admin" };
     if (user?.gatherRole && user.gatherRole !== "pending") {
       return { allowed: true, status: "active" };
     }
@@ -180,6 +184,7 @@ export const requestAccess = mutation({
         "This account is disabled. Contact a super administrator.",
       );
     }
+    if (isFounderAdminEmail(email)) return { status: "active" as const };
 
     const existing = await findRequestByEmail(ctx, email);
     if (existing?.status === "approved") {

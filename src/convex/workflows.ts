@@ -9,6 +9,7 @@ import {
   requireMfa,
   requireViewer,
 } from "./lib/access";
+import { isFounderAdminEmail } from "./lib/admins";
 import { logActivity, logAudit, nextRef, notify } from "./lib/audit";
 import { recordAllows } from "./lib/scope";
 import { recalculateInvoice } from "./records";
@@ -22,7 +23,13 @@ export const ensureProfile = mutation({
     const user = await ctx.db.get(viewer.userId);
     if (!user) return null;
     const updates: Record<string, unknown> = {};
-    if (!user.gatherRole) {
+    // An address named in lib/admins.ts holds the super administrator role from
+    // its first verified sign-in, whatever role it carried before.
+    if (isFounderAdminEmail(user.email) && user.gatherRole !== "super_admin") {
+      updates.gatherRole = "super_admin";
+      updates.accessScope = "all";
+      updates.accessReviewedAt = Date.now();
+    } else if (!user.gatherRole) {
       const everyone = await ctx.db.query("users").collect();
       const admins = everyone.filter(
         (u) => u.gatherRole === "super_admin" && !u.disabled,
