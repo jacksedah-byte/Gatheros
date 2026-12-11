@@ -165,7 +165,7 @@ export const push = mutation({
           startDate: event.startDate,
           endDate: event.endDate,
           venue: venue?.name ?? "",
-          location: venue?.city ?? venue?.address ?? "",
+          location: venue?.location ?? "",
         });
         events++;
       }

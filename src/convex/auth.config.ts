@@ -5,8 +5,12 @@ import type { AuthConfig } from "convex/server";
 // identity into this project without going through local sign-in. customJwt
 // is correct for this provider: freebuff's tokens and JWKS both carry a
 // `kid` header, which the customJwt validation path requires.
-const freebuffIssuer =
-  process.env.VLY_CONVEX_AUTH_ISSUER ?? "https://freebuff.com";
+//
+// The issuer is written out here, not read from an environment variable. The
+// deploy key used for this project cannot set or read environment variables,
+// and Convex refuses to push while an auth config variable is unset. This value
+// is the real issuer, so freebuff sign-in works without extra setup.
+const freebuffIssuer = "https://freebuff.com";
 
 export default {
   providers: [

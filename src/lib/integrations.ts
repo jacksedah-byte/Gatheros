@@ -50,7 +50,6 @@ export const INTEGRATIONS: Integration[] = [
     vars: [
       "SITE_URL",
       "AUTH_ACCESS_KEY",
-      "VLY_CONVEX_AUTH_ISSUER",
       "VLY_INTEGRATION_KEY",
       "VLY_INTEGRATION_BASE_URL",
     ],
@@ -58,7 +57,7 @@ export const INTEGRATIONS: Integration[] = [
       "Open the deployment, then Settings, then Environment Variables.",
       "Add SITE_URL with the public address of the site, for example https://gatheros.freebuff.site.",
       "Add AUTH_ACCESS_KEY with a long random value. The access check uses it.",
-      "Copy the values from the old deployment: VLY_CONVEX_AUTH_ISSUER, VLY_INTEGRATION_KEY and VLY_INTEGRATION_BASE_URL.",
+      "Copy the values from the old deployment: VLY_INTEGRATION_KEY and VLY_INTEGRATION_BASE_URL.",
       "Deploy again so the new values are read.",
     ],
     missing:
