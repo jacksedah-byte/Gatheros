@@ -74,6 +74,9 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setDeniedEmail(null);
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "");
+    // The provider library needs an absolute redirect. Send the address of this
+    // app so it never has to read SITE_URL on the server.
+    formData.set("redirectTo", `${window.location.origin}${redirect}`);
     try {
       await signIn("email-otp", formData);
       setStep({ email });

@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { Email } from "@convex-dev/auth/providers/Email";
 import axios from "axios";
 import { RandomReader, generateRandomString } from "@oslojs/crypto/random";
@@ -59,30 +60,30 @@ async function assertEmailMaySignIn(ctx: SignInContext, email: string) {
   try {
     result = await ctx.runQuery(internal.access.checkEmail, { email });
   } catch {
-    throw new Error(
+    throw new ConvexError(
       "Access verification is temporarily unavailable. Try again in a moment.",
     );
   }
   if (result.allowed) return;
   if (result.status === "pending") {
-    throw new Error(
+    throw new ConvexError(
       "Your access request is waiting for a super administrator to approve it.",
     );
   }
   if (result.status === "rejected") {
-    throw new Error(
+    throw new ConvexError(
       "Access for this email was declined. Contact a super administrator if you believe this is a mistake.",
     );
   }
   if (result.status === "disabled") {
-    throw new Error(
+    throw new ConvexError(
       "This account has been disabled. Contact a super administrator.",
     );
   }
   if (result.status === "invalid") {
-    throw new Error("Enter a valid email address.");
+    throw new ConvexError("Enter a valid email address.");
   }
-  throw new Error(
+  throw new ConvexError(
     "This email has not been approved for workspace access. Request access, then wait for a super administrator to approve you.",
   );
 }
@@ -109,7 +110,7 @@ async function sendWithResend(email: string, token: string) {
     message?: string;
   };
   if (!response.ok) {
-    throw new Error(
+    throw new ConvexError(
       `Could not send the sign-in code (HTTP ${response.status})${payload.message ? `: ${payload.message}` : ""}`,
     );
   }
@@ -143,7 +144,7 @@ function freebuffEmailOtpUrl(): string {
 function freebuffEmailOtpHeaders(): Record<string, string> {
   const key = process.env.VLY_INTEGRATION_KEY;
   if (!key) {
-    throw new Error(
+    throw new ConvexError(
       "No email sender is configured. Set RESEND_API_KEY and COMM_FROM_EMAIL, or VLY_INTEGRATION_KEY, on this Convex deployment.",
     );
   }
