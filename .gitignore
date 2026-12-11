@@ -5,3 +5,7 @@ src/convex/_generated
 backups/
 *.zip.gpg
 /freebuff-sites-build/
+
+# Auth signing keys for the Convex dashboard only - never commit
+convex-jwt-private-key.pem
+convex-jwks.json

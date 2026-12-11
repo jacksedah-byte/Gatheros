@@ -130,9 +130,19 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
       const formData = new FormData(event.currentTarget);
       await signIn("email-otp", formData);
       navigate(redirect, { replace: true });
-    } catch {
+    } catch (err) {
+      // Only say "invalid code" when the code really was the problem. Any
+      // other failure is a server fault and must not blame the code.
+      const reason = err instanceof Error ? err.message : "";
+      const codeProblem =
+        !reason ||
+        /could not verify code|invalid|expired|matching `?email|too many/i.test(
+          reason,
+        );
       setError(
-        "That verification code is not valid. Check the code and try again.",
+        codeProblem
+          ? "That verification code is not valid or has expired. Request a new code and try again."
+          : `Sign-in could not finish: ${reason}`,
       );
       setOtp("");
       setIsLoading(false);
