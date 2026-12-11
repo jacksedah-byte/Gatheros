@@ -45,29 +45,24 @@ export const INTEGRATIONS: Integration[] = [
     id: "signin",
     label: "Sign-in and access gate",
     purpose:
-      "Sends the login code and checks that the address is approved before a code goes out.",
+      "Checks that the address is approved before a code goes out, and names the founder addresses that always hold the administrator role.",
     setup: { label: "Open the deployment settings", url: "https://dashboard.convex.dev" },
-    vars: [
-      "SITE_URL",
-      "AUTH_ACCESS_KEY",
-      "VLY_INTEGRATION_KEY",
-      "VLY_INTEGRATION_BASE_URL",
-    ],
+    vars: ["SITE_URL", "AUTH_ACCESS_KEY", "VLY_INTEGRATION_KEY"],
     steps: [
       "Open the deployment, then Settings, then Environment Variables.",
-      "Add SITE_URL with the public address of the site, for example https://gatheros.freebuff.site.",
-      "Add AUTH_ACCESS_KEY with a long random value. The access check uses it.",
-      "Copy the values from the old deployment: VLY_INTEGRATION_KEY and VLY_INTEGRATION_BASE_URL.",
+      "Add SITE_URL with the public address of the site, for example https://agile-gazelle-900.convex.site.",
+      "The access check now reads the database directly, so it needs no key. AUTH_ACCESS_KEY is only used by the older HTTP check.",
+      "The founder addresses live in src/convex/lib/admins.ts. Add or remove an address there, then deploy.",
       "Deploy again so the new values are read.",
     ],
     missing:
-      "The sign-in screen says that access verification is not configured, and no code arrives.",
+      "Sign-in is refused for every address, because no sender can deliver a code.",
   },
   {
     id: "resend",
     label: "Resend (email)",
     purpose:
-      "Sends the email that GatherOS writes: confirmations, reminders, invoices and documents.",
+      "Sends the sign-in code, plus the email that GatherOS writes: confirmations, reminders, invoices and documents.",
     setup: { label: "Open the Resend API keys page", url: "https://resend.com/api-keys" },
     vars: ["RESEND_API_KEY", "COMM_FROM_EMAIL"],
     steps: [
@@ -76,6 +71,7 @@ export const INTEGRATIONS: Integration[] = [
       "Open API Keys, create a key with sending rights, and copy it.",
       "In Convex, open Environment Variables and add RESEND_API_KEY with the copied value.",
       "Add COMM_FROM_EMAIL with the sender, for example The Gathering & Co. <hello@yourdomain.com>. The domain must match the one you verified.",
+      "With those two values set, sign-in codes go out through Resend. VLY_INTEGRATION_KEY is then not needed.",
       "Deploy again, then send one message to yourself to prove it arrives.",
     ],
     missing:

@@ -1,6 +1,25 @@
 import { Email } from "@convex-dev/auth/providers/Email";
 import axios from "axios";
 import { RandomReader, generateRandomString } from "@oslojs/crypto/random";
+import { internal } from "../_generated/api";
+
+// Sign-in codes go out through Resend when RESEND_API_KEY and COMM_FROM_EMAIL
+// are set. The Freebuff integrations gateway stays as a fallback for
+// deployments that hold VLY_INTEGRATION_KEY instead.
+type AccessResult = { allowed: boolean; status?: string };
+
+type SignInContext = {
+  runQuery: (
+    fn: unknown,
+    args: { email: string },
+  ) => Promise<AccessResult>;
+};
+
+type SendArgs = {
+  identifier: string;
+  token: string;
+  expires: Date;
+};
 
 export const emailOtp = Email({
   id: "email-otp",
@@ -15,55 +34,35 @@ export const emailOtp = Email({
     const alphabet = "0123456789";
     return generateRandomString(random, alphabet, 6);
   },
-  async sendVerificationRequest({ identifier: email, token }) {
-    await assertEmailMaySignIn(email);
-    try {
-      await axios.post(
-        freebuffEmailOtpUrl(),
-        { to: email, otp: token },
-        { headers: freebuffEmailOtpHeaders() },
-      );
-    } catch (error) {
-      throw freebuffEmailOtpError(error);
-    }
-  },
+  // @convex-dev/auth hands the action context to the sender as a second
+  // argument even though the published type shows only one. The context lets
+  // us read the access list in this deployment directly, with no shared key.
+  sendVerificationRequest: sendSignInCode as never,
 });
 
-// No code is sent until the address is an active account or a super
-// administrator has approved an access request. This runs before the email
-// gateway is called, so an unapproved address never receives a login code.
-async function assertEmailMaySignIn(email: string) {
-  const site = process.env.CONVEX_SITE_URL?.replace(/\/+$/, "");
-  const key = process.env.AUTH_ACCESS_KEY ?? process.env.VLY_INTEGRATION_KEY;
-  if (!site || !key) {
-    throw new Error(
-      "Access verification is not configured on this deployment, so sign-in codes cannot be sent.",
-    );
+async function sendSignInCode(params: SendArgs, ctx: SignInContext) {
+  const email = params.identifier.trim().toLowerCase();
+  await assertEmailMaySignIn(ctx, email);
+
+  if (process.env.RESEND_API_KEY && process.env.COMM_FROM_EMAIL) {
+    await sendWithResend(email, params.token);
+    return;
   }
-  let response: Response;
+  await sendWithGateway(email, params.token);
+}
+
+// No code is sent until the address is an active account, a founder address or
+// an approved request. This runs before any sender is called, so an
+// unapproved address never receives a login code.
+async function assertEmailMaySignIn(ctx: SignInContext, email: string) {
+  let result: AccessResult;
   try {
-    response = await fetch(`${site}/auth/access-check`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-auth-gate": key,
-      },
-      body: JSON.stringify({ email }),
-    });
+    result = await ctx.runQuery(internal.access.checkEmail, { email });
   } catch {
     throw new Error(
       "Access verification is temporarily unavailable. Try again in a moment.",
     );
   }
-  if (!response.ok) {
-    throw new Error(
-      "Access verification is temporarily unavailable. Try again in a moment.",
-    );
-  }
-  const result = (await response.json()) as {
-    allowed?: boolean;
-    status?: string;
-  };
   if (result.allowed) return;
   if (result.status === "pending") {
     throw new Error(
@@ -80,15 +79,61 @@ async function assertEmailMaySignIn(email: string) {
       "This account has been disabled. Contact a super administrator.",
     );
   }
+  if (result.status === "invalid") {
+    throw new Error("Enter a valid email address.");
+  }
   throw new Error(
     "This email has not been approved for workspace access. Request access, then wait for a super administrator to approve you.",
   );
 }
 
-// Sign-in codes are sent by the Freebuff integrations gateway, which knows
-// this project by its own key: VLY_INTEGRATION_KEY, a Convex environment
-// variable set when the project was created. The email's wording is fixed by
-// the gateway.
+async function sendWithResend(email: string, token: string) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.COMM_FROM_EMAIL;
+  if (!apiKey || !from) return;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: `${token} is your GatherOS sign-in code`,
+      text: `Your GatherOS sign-in code is ${token}. It expires in 15 minutes. If you did not ask for it, ignore this email.`,
+      html: codeHtml(token),
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    message?: string;
+  };
+  if (!response.ok) {
+    throw new Error(
+      `Could not send the sign-in code (HTTP ${response.status})${payload.message ? `: ${payload.message}` : ""}`,
+    );
+  }
+}
+
+function codeHtml(token: string) {
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#EFE7DC;font-family:Montserrat,Arial,sans-serif;color:#1F3954"><div style="max-width:520px;margin:0 auto;background:#FAF6F0"><div style="background:#172C42;padding:20px 24px;color:#F7F3ED;font-size:13px;letter-spacing:0.08em;text-transform:uppercase">The Gathering &amp; Co.</div><div style="padding:28px 24px"><p style="margin:0 0 12px;font-size:14px">Use this code to sign in to GatherOS.</p><p style="margin:0 0 16px;font-size:32px;letter-spacing:0.22em;font-weight:600">${token}</p><p style="margin:0;font-size:12px;color:#6B7785">The code expires in 15 minutes. If you did not ask for it, ignore this email.</p></div><div style="border-top:1px solid #E2D8CB;padding:14px 24px;font-size:11px;color:#6B7785">Sent by GatherOS · The Gathering &amp; Co.</div></div></body></html>`;
+}
+
+// Fallback sender. The Freebuff integrations gateway knows this project by
+// VLY_INTEGRATION_KEY, a Convex environment variable set when the project was
+// created. The email's wording is fixed by the gateway.
+async function sendWithGateway(email: string, token: string) {
+  try {
+    await axios.post(
+      freebuffEmailOtpUrl(),
+      { to: email, otp: token },
+      { headers: freebuffEmailOtpHeaders() },
+    );
+  } catch (error) {
+    throw freebuffEmailOtpError(error);
+  }
+}
+
 function freebuffEmailOtpUrl(): string {
   const base =
     process.env.VLY_INTEGRATION_BASE_URL || "https://integrations.vly.ai";
@@ -99,7 +144,7 @@ function freebuffEmailOtpHeaders(): Record<string, string> {
   const key = process.env.VLY_INTEGRATION_KEY;
   if (!key) {
     throw new Error(
-      "VLY_INTEGRATION_KEY is not set on this Convex deployment, so email sign-in cannot send codes.",
+      "No email sender is configured. Set RESEND_API_KEY and COMM_FROM_EMAIL, or VLY_INTEGRATION_KEY, on this Convex deployment.",
     );
   }
   return { Authorization: `Bearer ${key}` };
