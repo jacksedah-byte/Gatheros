@@ -32,7 +32,16 @@ crons.interval(
 );
 
 // Messages to the Knowledge Hub and the website that are due for another try.
-crons.interval("deliver to connected systems", { minutes: 5 }, internal.tgc.retryDue, {});
+// Close accounts when their leave date has passed.
+crons.daily(
+  "close leavers",
+  { hourUTC: 3, minuteUTC: 15 },
+  internal.admin.deactivateLeavers,
+  {},
+);
+
+crons.interval(
+  "deliver to connected systems", { minutes: 5 }, internal.tgc.retryDue, {});
 
 // Registrant and crew reminders at the intervals recorded on each event.
 crons.interval("event reminders", { minutes: 30 }, internal.reminders.sendEventReminders, {});

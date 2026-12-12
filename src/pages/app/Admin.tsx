@@ -48,6 +48,24 @@ import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
+const ROLE_TEMPLATES = [
+  { name: "Super administrator", role: "super_admin", accessScope: "all" },
+  { name: "Operations manager", role: "ops_manager", accessScope: "all" },
+  { name: "Finance manager", role: "finance_manager", accessScope: "all" },
+  { name: "Project manager", role: "project_manager", accessScope: "assigned" },
+  { name: "Event producer", role: "event_producer", accessScope: "assigned" },
+  { name: "Marketing manager", role: "marketing_manager", accessScope: "all" },
+  { name: "Creative team", role: "creative", accessScope: "assigned" },
+  { name: "HR / administration", role: "hr_admin", accessScope: "all" },
+  {
+    name: "Procurement officer",
+    role: "procurement_officer",
+    accessScope: "all",
+  },
+  { name: "Freelancer", role: "freelancer", accessScope: "assigned" },
+  { name: "Reviewer (read only)", role: "reviewer", accessScope: "all" },
+];
+
 const ADMIN_TABS = [
   "approvals",
   "users",
@@ -85,6 +103,14 @@ export default function Admin() {
 
   const decide = useMutation(api.workflows.decideApproval);
   const setRole = useMutation(api.admin.setUserRole);
+  const inviteAccess = useMutation(api.access.inviteAccess);
+  const bulkInvite = useMutation(api.access.bulkInvite);
+  const accessPolicy = useQuery(
+    api.access.accessPolicy,
+    access?.admin ? {} : "skip",
+  );
+  const saveAccessPolicy = useMutation(api.access.setAccessPolicy);
+  const savePlacement = useMutation(api.admin.setUserPlacement);
   const toggleAutomation = useMutation(api.admin.toggleAutomation);
   const runAutomations = useMutation(api.workflows.runAutomations);
   const updateSetting = useMutation(api.admin.updateSetting);
@@ -95,6 +121,28 @@ export default function Admin() {
   const [selectedApproval, setSelectedApproval] =
     useState<Doc<"approvals"> | null>(null);
   const [checklistUser, setChecklistUser] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteForm, setInviteForm] = useState({
+    email: "",
+    name: "",
+    emails: "",
+    role: "collaborator",
+    accessScope: "assigned",
+    departmentId: "",
+    note: "",
+    expiresInDays: "30",
+    bulk: false,
+    domains: "",
+  });
+  const [placement, setPlacement] = useState<{
+    userId: string;
+    name: string;
+    managerId: string;
+    buddyId: string;
+    startDate: string;
+    leaveDate: string;
+  } | null>(null);
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [decisionReason, setDecisionReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -549,9 +597,19 @@ export default function Admin() {
                   variant="outline"
                   className="h-7 gap-1.5 text-[11.5px]"
                 >
-                  <Link to="/cms?tab=access">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInviteForm((current) => ({
+                        ...current,
+                        domains: (accessPolicy?.allowedDomains ?? []).join(", "),
+                      }));
+                      setInviteOpen(true);
+                    }}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-md border border-input px-2.5 text-[11.5px] font-medium transition-colors hover:bg-secondary"
+                  >
                     <MailPlus className="size-3.5" /> Invite someone
-                  </Link>
+                  </button>
                 </Button>
               </div>
               <DataTable
@@ -645,6 +703,31 @@ export default function Admin() {
                       row.lastSeenAt
                         ? dateTime(row.lastSeenAt as number)
                         : "Not yet",
+                  },
+                  {
+                    key: "placement",
+                    header: "Placement",
+                    hideOnMobile: true,
+                    render: (row) => (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-[10.5px]"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setPlacement({
+                            userId: row._id as string,
+                            name: row.name as string,
+                            managerId: "",
+                            buddyId: "",
+                            startDate: "",
+                            leaveDate: "",
+                          });
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    ),
                   },
                   {
                     key: "checklist",
@@ -1369,6 +1452,438 @@ export default function Admin() {
                 : decision === "approved"
                   ? "Approve"
                   : "Reject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Invite someone</DialogTitle>
+            <DialogDescription>
+              Approve an official email address, choose the role and scope, and
+              send the invite. The person signs in with a one-time code.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex gap-1.5 text-[11.5px]">
+              <button
+                type="button"
+                onClick={() => setInviteForm({ ...inviteForm, bulk: false })}
+                className={`h-7 rounded-md border px-2.5 ${
+                  !inviteForm.bulk
+                    ? "border-primary bg-primary/10 font-medium"
+                    : "border-input"
+                }`}
+              >
+                One person
+              </button>
+              <button
+                type="button"
+                onClick={() => setInviteForm({ ...inviteForm, bulk: true })}
+                className={`h-7 rounded-md border px-2.5 ${
+                  inviteForm.bulk
+                    ? "border-primary bg-primary/10 font-medium"
+                    : "border-input"
+                }`}
+              >
+                Many at once
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Role template</Label>
+              <select
+                value=""
+                onChange={(event) => {
+                  const template = ROLE_TEMPLATES.find(
+                    (row) => row.name === event.target.value,
+                  );
+                  if (template) {
+                    setInviteForm({
+                      ...inviteForm,
+                      role: template.role,
+                      accessScope: template.accessScope,
+                    });
+                  }
+                }}
+                className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                aria-label="Role template"
+              >
+                <option value="">Choose a ready-made role</option>
+                {ROLE_TEMPLATES.map((template) => (
+                  <option key={template.name} value={template.name}>
+                    {template.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {inviteForm.bulk ? (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Email addresses</Label>
+                <Textarea
+                  rows={4}
+                  value={inviteForm.emails}
+                  onChange={(event) =>
+                    setInviteForm({ ...inviteForm, emails: event.target.value })
+                  }
+                  placeholder="one@thegatheringandco.online, two@thegatheringandco.online"
+                  className="text-sm"
+                />
+                <p className="text-[10.5px] text-muted-foreground">
+                  Separate addresses with a comma, space or new line. Up to 50
+                  at a time.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Official email</Label>
+                  <Input
+                    type="email"
+                    value={inviteForm.email}
+                    onChange={(event) =>
+                      setInviteForm({ ...inviteForm, email: event.target.value })
+                    }
+                    placeholder="person@thegatheringandco.online"
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Full name (optional)</Label>
+                  <Input
+                    value={inviteForm.name}
+                    onChange={(event) =>
+                      setInviteForm({ ...inviteForm, name: event.target.value })
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Role</Label>
+                <select
+                  value={inviteForm.role}
+                  onChange={(event) =>
+                    setInviteForm({ ...inviteForm, role: event.target.value })
+                  }
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                >
+                  {ROLES.filter((role) => role.value !== "pending").map(
+                    (role) => (
+                      <option key={role.value} value={role.value}>
+                        {role.label}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Record scope</Label>
+                <select
+                  value={inviteForm.accessScope}
+                  onChange={(event) =>
+                    setInviteForm({
+                      ...inviteForm,
+                      accessScope: event.target.value,
+                    })
+                  }
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                >
+                  <option value="assigned">Assigned records</option>
+                  <option value="own">Own records</option>
+                  <option value="department">Department</option>
+                  <option value="all">Whole workspace</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Department (optional)</Label>
+                <select
+                  value={inviteForm.departmentId}
+                  onChange={(event) =>
+                    setInviteForm({
+                      ...inviteForm,
+                      departmentId: event.target.value,
+                    })
+                  }
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                >
+                  <option value="">Unassigned</option>
+                  {(departments ?? []).map((department) => (
+                    <option key={department._id} value={department._id}>
+                      {department.code} · {department.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Invite expires in (days)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={inviteForm.expiresInDays}
+                  onChange={(event) =>
+                    setInviteForm({
+                      ...inviteForm,
+                      expiresInDays: event.target.value,
+                    })
+                  }
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Note (optional)</Label>
+              <Textarea
+                rows={2}
+                value={inviteForm.note}
+                onChange={(event) =>
+                  setInviteForm({ ...inviteForm, note: event.target.value })
+                }
+                className="text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-border bg-muted/20 p-2.5">
+              <Label className="text-xs">Allowed email domains</Label>
+              <Input
+                value={inviteForm.domains}
+                onChange={(event) =>
+                  setInviteForm({ ...inviteForm, domains: event.target.value })
+                }
+                placeholder="thegatheringandco.online"
+                className="h-8 text-sm"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10.5px] text-muted-foreground">
+                  Leave empty to allow any domain.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 text-[10.5px]"
+                  onClick={async () => {
+                    try {
+                      await saveAccessPolicy({
+                        allowedDomains: inviteForm.domains
+                          .split(",")
+                          .map((row) => row.trim())
+                          .filter(Boolean),
+                      });
+                      toast.success("Invitation domains saved");
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not save the domain list",
+                      );
+                    }
+                  }}
+                >
+                  Save domains
+                </Button>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setInviteOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                inviteBusy ||
+                (inviteForm.bulk
+                  ? !inviteForm.emails.trim()
+                  : !inviteForm.email.trim())
+              }
+              onClick={async () => {
+                setInviteBusy(true);
+                try {
+                  const expiresInDays = Number(inviteForm.expiresInDays) || 30;
+                  if (inviteForm.bulk) {
+                    const result = await bulkInvite({
+                      emails: inviteForm.emails,
+                      role: inviteForm.role,
+                      accessScope: inviteForm.accessScope,
+                      departmentId: inviteForm.departmentId || undefined,
+                      note: inviteForm.note || undefined,
+                      expiresInDays,
+                    });
+                    toast.success(
+                      `${result.invited} invite${result.invited === 1 ? "" : "s"} sent${
+                        result.failed.length
+                          ? `, ${result.failed.length} skipped`
+                          : ""
+                      }`,
+                    );
+                  } else {
+                    await inviteAccess({
+                      email: inviteForm.email,
+                      name: inviteForm.name || undefined,
+                      role: inviteForm.role,
+                      accessScope: inviteForm.accessScope,
+                      departmentId: inviteForm.departmentId || undefined,
+                      note: inviteForm.note || undefined,
+                      expiresInDays,
+                    });
+                    toast.success("Invite sent");
+                  }
+                  setInviteOpen(false);
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : "Could not invite",
+                  );
+                } finally {
+                  setInviteBusy(false);
+                }
+              }}
+            >
+              {inviteBusy ? "Sending…" : "Send invite"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(placement)}
+        onOpenChange={(open) => !open && setPlacement(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Placement and dates</DialogTitle>
+            <DialogDescription>
+              {placement?.name}. The manager and buddy appear on the profile.
+              The leave date closes the account automatically.
+            </DialogDescription>
+          </DialogHeader>
+          {placement && (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Line manager</Label>
+                  <select
+                    value={placement.managerId}
+                    onChange={(event) =>
+                      setPlacement({
+                        ...placement,
+                        managerId: event.target.value,
+                      })
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    <option value="">Unassigned</option>
+                    {(users ?? [])
+                      .filter(
+                        (row) =>
+                          row._id !== placement.userId &&
+                          row.role !== "pending",
+                      )
+                      .map((row) => (
+                        <option key={row._id} value={row._id}>
+                          {row.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Onboarding buddy</Label>
+                  <select
+                    value={placement.buddyId}
+                    onChange={(event) =>
+                      setPlacement({
+                        ...placement,
+                        buddyId: event.target.value,
+                      })
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    <option value="">Unassigned</option>
+                    {(users ?? [])
+                      .filter(
+                        (row) =>
+                          row._id !== placement.userId &&
+                          row.role !== "pending",
+                      )
+                      .map((row) => (
+                        <option key={row._id} value={row._id}>
+                          {row.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Start date</Label>
+                  <Input
+                    type="date"
+                    value={placement.startDate}
+                    onChange={(event) =>
+                      setPlacement({
+                        ...placement,
+                        startDate: event.target.value,
+                      })
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Leave date</Label>
+                  <Input
+                    type="date"
+                    value={placement.leaveDate}
+                    onChange={(event) =>
+                      setPlacement({
+                        ...placement,
+                        leaveDate: event.target.value,
+                      })
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+              <p className="text-[10.5px] leading-4 text-muted-foreground">
+                On the leave date the account is closed by the daily job. A
+                super administrator can reopen it.
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPlacement(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={async () => {
+                if (!placement) return;
+                try {
+                  await savePlacement({
+                    userId: placement.userId as never,
+                    managerId: (placement.managerId || null) as never,
+                    buddyId: (placement.buddyId || null) as never,
+                    startDate: placement.startDate
+                      ? new Date(placement.startDate).getTime()
+                      : null,
+                    leaveDate: placement.leaveDate
+                      ? new Date(placement.leaveDate).getTime()
+                      : null,
+                  });
+                  toast.success("Placement saved");
+                  setPlacement(null);
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error
+                      ? err.message
+                      : "Could not save placement",
+                  );
+                }
+              }}
+            >
+              Save placement
             </Button>
           </DialogFooter>
         </DialogContent>

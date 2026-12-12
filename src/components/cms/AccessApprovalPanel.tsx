@@ -79,6 +79,8 @@ export function AccessApprovalPanel({
   const inviteAccess = useMutation(api.access.inviteAccess);
   const approveAccess = useMutation(api.access.approveAccess);
   const rejectAccess = useMutation(api.access.rejectAccess);
+  const resendInvite = useMutation(api.access.resendInvite);
+  const revokeInvite = useMutation(api.access.revokeInvite);
 
   const [dialog, setDialog] = useState<DialogState>(null);
   const [busy, setBusy] = useState(false);
@@ -275,7 +277,18 @@ export function AccessApprovalPanel({
               key: "requestedAt",
               header: "Requested",
               hideOnMobile: true,
-              render: (row) => dateTime(row.requestedAt as number),
+              render: (row) => (
+                <div>
+                  <p>{dateTime(row.requestedAt as number)}</p>
+                  {row.status === "approved" && row.expiresAt ? (
+                    <p className="text-[10px] text-muted-foreground">
+                      {row.expiresAt < Date.now()
+                        ? "Invite expired"
+                        : `Expires ${dateTime(row.expiresAt)}`}
+                    </p>
+                  ) : null}
+                </div>
+              ),
             },
             {
               key: "action",
@@ -308,6 +321,49 @@ export function AccessApprovalPanel({
                       }}
                     >
                       Decline
+                    </Button>
+                  </div>
+                ) : row.status === "approved" ? (
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 text-[11px]"
+                      disabled={!canManage}
+                      onClick={async () => {
+                        try {
+                          await resendInvite({ requestId: row._id as never });
+                          toast.success("Invite email sent again");
+                        } catch (error) {
+                          toast.error(
+                            error instanceof Error
+                              ? error.message
+                              : "Could not resend the invite",
+                          );
+                        }
+                      }}
+                    >
+                      Resend
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 text-[11px] text-red-700"
+                      disabled={!canManage}
+                      onClick={async () => {
+                        try {
+                          await revokeInvite({ requestId: row._id as never });
+                          toast.success("Invitation withdrawn");
+                        } catch (error) {
+                          toast.error(
+                            error instanceof Error
+                              ? error.message
+                              : "Could not withdraw the invite",
+                          );
+                        }
+                      }}
+                    >
+                      Withdraw
                     </Button>
                   </div>
                 ) : (

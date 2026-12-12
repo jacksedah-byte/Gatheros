@@ -1,6 +1,11 @@
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import {
   can,
   capabilities,
@@ -736,5 +741,76 @@ export const documentUrl = query({
     }
     if (!doc.storageId) return null;
     return await ctx.storage.getUrl(doc.storageId);
+  },
+});
+
+/** Set the line manager, buddy and employment dates for an account. */
+export const setUserPlacement = mutation({
+  args: {
+    userId: v.id("users"),
+    managerId: v.optional(v.union(v.id("users"), v.null())),
+    buddyId: v.optional(v.union(v.id("users"), v.null())),
+    startDate: v.optional(v.union(v.number(), v.null())),
+    leaveDate: v.optional(v.union(v.number(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new ConvexError("User not found.");
+    if (args.managerId === args.userId || args.buddyId === args.userId) {
+      throw new ConvexError("A person cannot be their own manager or buddy.");
+    }
+    await ctx.db.patch(args.userId, {
+      managerId: args.managerId ?? undefined,
+      buddyId: args.buddyId ?? undefined,
+      startDate: args.startDate ?? undefined,
+      leaveDate: args.leaveDate ?? undefined,
+    });
+    await logAudit(ctx, {
+      action: "user_placement_updated",
+      entity: "users",
+      entityId: args.userId,
+      summary: `Placement details for ${target.name ?? target.email ?? "user"} updated by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+/** Close accounts whose leave date has passed. Runs from the daily cron. */
+export const deactivateLeavers = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const users = await ctx.db.query("users").collect();
+    let closed = 0;
+    for (const user of users) {
+      if (!user.leaveDate || user.leaveDate > now || user.disabled) continue;
+      if (user.gatherRole === "super_admin") continue;
+      await ctx.db.patch(user._id, {
+        disabled: "Leave date reached",
+        gatherRole: "pending",
+        accessScope: "own",
+      });
+      await notify(ctx, {
+        userId: user._id as string,
+        type: "access_ended",
+        title: "Your GatherOS access has ended",
+        body: "Your leave date has passed, so the account is now closed. Contact a super administrator if this is a mistake.",
+        link: "/auth",
+        priority: "high",
+      });
+      await logAudit(ctx, {
+        action: "account_closed_on_leave_date",
+        entity: "users",
+        entityId: user._id,
+        summary: `${user.name ?? user.email ?? "User"} closed automatically on the leave date.`,
+        name: "System",
+      });
+      closed += 1;
+    }
+    return { closed };
   },
 });

@@ -44,6 +44,23 @@ export async function logAudit(
   });
 }
 
+function insideQuietHours(user: { quietFrom?: string; quietTo?: string }) {
+  if (!user.quietFrom || !user.quietTo) return false;
+  const minutes = (value: string) => {
+    const [hour, minute] = value.split(":").map(Number);
+    if (Number.isNaN(hour) || Number.isNaN(minute)) return null;
+    return hour * 60 + minute;
+  };
+  const from = minutes(user.quietFrom);
+  const to = minutes(user.quietTo);
+  if (from === null || to === null || from === to) return false;
+  const now = new Date();
+  const current = now.getHours() * 60 + now.getMinutes();
+  return from < to
+    ? current >= from && current < to
+    : current >= from || current < to;
+}
+
 async function queueEmail(
   ctx: MutationCtx,
   userId: string | undefined,
@@ -57,8 +74,13 @@ async function queueEmail(
   const user = (await ctx.db.get(userId as never)) as {
     email?: string;
     name?: string;
+    quietFrom?: string;
+    quietTo?: string;
   } | null;
   if (!user) return;
+  // Quiet hours hold back email, except for critical alerts. The in-app
+  // notification is still created, so nothing is lost.
+  if (priority !== "critical" && insideQuietHours(user)) return;
   const preference = await ctx.db
     .query("communicationPreferences")
     .withIndex("by_user", (q) => q.eq("userId", userId as never))

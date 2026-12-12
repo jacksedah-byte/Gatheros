@@ -43,6 +43,7 @@ const Sponsors = lazy(() => import("./pages/app/Sponsors.tsx"));
 const Guests = lazy(() => import("./pages/app/Guests.tsx"));
 const Marketing = lazy(() => import("./pages/app/Marketing.tsx"));
 const People = lazy(() => import("./pages/app/People.tsx"));
+const Directory = lazy(() => import("./pages/app/Directory.tsx"));
 const Volunteers = lazy(() => import("./pages/app/Volunteers.tsx"));
 const InternalPage = lazy(() => import("./pages/app/InternalPage.tsx"));
 const Assets = lazy(() => import("./pages/app/Assets.tsx"));
@@ -267,6 +268,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/guests" element={<Guests />} />
                 <Route path="/marketing" element={<Marketing />} />
                 <Route path="/people" element={<People />} />
+                <Route path="/directory" element={<Directory />} />
                 <Route path="/volunteers" element={<Volunteers />} />
                 <Route path="/pages/:slug" element={<InternalPage />} />
                 <Route path="/assets" element={<Assets />} />

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   CommandDialog,
   CommandEmpty,
@@ -228,6 +229,12 @@ export const NAV_GROUPS: NavGroup[] = [
         module: "people",
       },
       {
+        label: "Team directory",
+        to: "/directory",
+        icon: Compass,
+        module: "people",
+      },
+      {
         label: "Volunteer & crew",
         to: "/volunteers",
         icon: HandHeart,
@@ -336,6 +343,7 @@ const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 const MODULE_BY_PATH: Record<string, string> = {
   dashboard: "overview",
   guides: "overview",
+  directory: "people",
   calendar: "calendar",
   crm: "crm",
   "business-development": "bd",
@@ -1307,7 +1315,12 @@ export function AppShell() {
   const access = useQuery(api.admin.myAccess);
   const welcome = useQuery(api.studio.welcomeTour);
   const profile = useQuery(api.admin.myProfile);
-  const updateProfile = useMutation(api.admin.updateProfile);
+  const detail = useQuery(api.profile.mine);
+  const saveDetails = useMutation(api.profile.updateDetails);
+  const savePreferences = useMutation(api.profile.updatePreferences);
+  const createCoverUploadUrl = useMutation(api.profile.createCoverUploadUrl);
+  const setCover = useMutation(api.profile.setCover);
+  const removeCover = useMutation(api.profile.removeCover);
   const createAvatarUploadUrl = useMutation(api.admin.createAvatarUploadUrl);
   const setAvatar = useMutation(api.admin.setAvatar);
   const removeAvatar = useMutation(api.admin.removeAvatar);
@@ -1321,11 +1334,32 @@ export function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [avatarSaving, setAvatarSaving] = useState(false);
+  const [coverSaving, setCoverSaving] = useState(false);
   const avatarInput = useRef<HTMLInputElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
   const [profileForm, setProfileForm] = useState({
     name: "",
+    preferredName: "",
+    pronouns: "",
+    bio: "",
     title: "",
     phone: "",
+    location: "",
+    timezone: "",
+    workHours: "",
+    skills: "",
+    languages: "",
+    links: "",
+    signature: "",
+  });
+  const [prefForm, setPrefForm] = useState({
+    landingPath: "/dashboard",
+    theme: "system",
+    language: "en",
+    dateFormat: "dmy",
+    quietFrom: "",
+    quietTo: "",
+    signInAlerts: true,
   });
   const initialized = useRef(false);
   const location = useLocation();
@@ -1342,6 +1376,17 @@ export function AppShell() {
   useEffect(() => {
     localStorage.setItem("gatheros:nav-collapsed", collapsed ? "1" : "0");
   }, [collapsed]);
+
+  // Open the start page each person chose, once per page load.
+  const landingApplied = useRef(false);
+  useEffect(() => {
+    if (landingApplied.current || !detail) return;
+    landingApplied.current = true;
+    const target = detail.preferences.landingPath;
+    if (target && target !== "/dashboard" && location.pathname === "/dashboard") {
+      navigate(target, { replace: true });
+    }
+  }, [detail, location.pathname, navigate]);
 
 
   const uploadAvatar = async (file: File | null | undefined) => {
@@ -1377,11 +1422,63 @@ export function AppShell() {
     }
   };
 
+  const uploadCover = async (file: File | null | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Choose an image file for the cover.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("The cover image must be 8 MB or smaller.");
+      return;
+    }
+    setCoverSaving(true);
+    try {
+      const postUrl = await createCoverUploadUrl({});
+      const response = await fetch(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!response.ok) throw new Error("The cover upload failed. Try again.");
+      const body = (await response.json()) as { storageId?: string };
+      if (!body.storageId)
+        throw new Error("The upload did not return a stored image.");
+      await setCover({ storageId: body.storageId as never });
+      toast.success("Cover image updated");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not upload the cover",
+      );
+    } finally {
+      setCoverSaving(false);
+    }
+  };
+
   const openProfile = () => {
     setProfileForm({
-      name: profile?.name ?? access?.name ?? "",
-      title: profile?.title ?? "",
-      phone: profile?.phone ?? "",
+      name: detail?.name ?? profile?.name ?? access?.name ?? "",
+      preferredName: detail?.preferredName ?? "",
+      pronouns: detail?.pronouns ?? "",
+      bio: detail?.bio ?? "",
+      title: detail?.title ?? profile?.title ?? "",
+      phone: detail?.phone ?? profile?.phone ?? "",
+      location: detail?.location ?? "",
+      timezone: detail?.timezone ?? "",
+      workHours: detail?.workHours ?? "",
+      skills: (detail?.skills ?? []).join(", "),
+      languages: (detail?.languages ?? []).join(", "),
+      links: detail?.links ?? "",
+      signature: detail?.signature ?? "",
+    });
+    setPrefForm({
+      landingPath: detail?.preferences.landingPath ?? "/dashboard",
+      theme: detail?.preferences.theme ?? "system",
+      language: detail?.preferences.language ?? "en",
+      dateFormat: detail?.preferences.dateFormat ?? "dmy",
+      quietFrom: detail?.preferences.quietFrom ?? "",
+      quietTo: detail?.preferences.quietTo ?? "",
+      signInAlerts: detail?.preferences.signInAlerts ?? true,
     });
     setProfileOpen(true);
   };
@@ -1599,7 +1696,7 @@ export function AppShell() {
       </div>
 
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display">My profile</DialogTitle>
             <DialogDescription>
@@ -1614,11 +1711,37 @@ export function AppShell() {
               if (!profileForm.name.trim()) return;
               setProfileSaving(true);
               try {
-                await updateProfile({
+                await saveDetails({
                   name: profileForm.name,
+                  preferredName: profileForm.preferredName || undefined,
+                  pronouns: profileForm.pronouns || undefined,
+                  bio: profileForm.bio || undefined,
                   title: profileForm.title || undefined,
                   phone: profileForm.phone || undefined,
+                  location: profileForm.location || undefined,
+                  timezone: profileForm.timezone || undefined,
+                  workHours: profileForm.workHours || undefined,
+                  skills: profileForm.skills
+                    ? profileForm.skills.split(",")
+                    : undefined,
+                  languages: profileForm.languages
+                    ? profileForm.languages.split(",")
+                    : undefined,
+                  links: profileForm.links || undefined,
+                  signature: profileForm.signature || undefined,
                 });
+                await savePreferences({
+                  landingPath: prefForm.landingPath,
+                  theme: prefForm.theme,
+                  language: prefForm.language,
+                  dateFormat: prefForm.dateFormat,
+                  quietFrom: prefForm.quietFrom || undefined,
+                  quietTo: prefForm.quietTo || undefined,
+                  signInAlerts: prefForm.signInAlerts,
+                });
+                if (prefForm.theme !== "system") {
+                  setDark(prefForm.theme === "dark");
+                }
                 toast.success("Profile updated");
                 setProfileOpen(false);
               } catch (err) {
@@ -1699,6 +1822,46 @@ export function AppShell() {
                   JPG, PNG, WebP or GIF up to 5 MB. Your photo appears on
                   approvals, activity and the team directory.
                 </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    ref={coverInput}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(event) => {
+                      void uploadCover(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[11px]"
+                    disabled={coverSaving}
+                    onClick={() => coverInput.current?.click()}
+                  >
+                    {coverSaving
+                      ? "Uploading cover…"
+                      : detail?.coverUrl
+                        ? "Change cover image"
+                        : "Add cover image"}
+                  </Button>
+                  {detail?.coverUrl && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[11px] text-red-700"
+                      onClick={async () => {
+                        await removeCover({});
+                        toast.success("Cover image removed");
+                      }}
+                    >
+                      Remove cover
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
             <div className="space-y-1.5">
@@ -1751,15 +1914,258 @@ export function AppShell() {
                 ? ` Your role: ${profile.departmentRole}.`
                 : ""}
             </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Phone</Label>
+                <Input
+                  value={profileForm.phone}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, phone: event.target.value })
+                  }
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Preferred name</Label>
+                <Input
+                  value={profileForm.preferredName}
+                  onChange={(event) =>
+                    setProfileForm({
+                      ...profileForm,
+                      preferredName: event.target.value,
+                    })
+                  }
+                  placeholder="How people address you"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Pronouns</Label>
+                <Input
+                  value={profileForm.pronouns}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, pronouns: event.target.value })
+                  }
+                  placeholder="She / her"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Work location</Label>
+                <Input
+                  value={profileForm.location}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, location: event.target.value })
+                  }
+                  placeholder="Nairobi office"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Time zone</Label>
+                <Input
+                  value={profileForm.timezone}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, timezone: event.target.value })
+                  }
+                  placeholder="Africa/Nairobi"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Working hours</Label>
+                <Input
+                  value={profileForm.workHours}
+                  onChange={(event) =>
+                    setProfileForm({
+                      ...profileForm,
+                      workHours: event.target.value,
+                    })
+                  }
+                  placeholder="08:30–17:30"
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Phone</Label>
-              <Input
-                value={profileForm.phone}
+              <Label className="text-xs">Short bio</Label>
+              <Textarea
+                rows={2}
+                value={profileForm.bio}
                 onChange={(event) =>
-                  setProfileForm({ ...profileForm, phone: event.target.value })
+                  setProfileForm({ ...profileForm, bio: event.target.value })
                 }
-                className="h-9 text-sm"
+                placeholder="What you do at The Gathering & Co."
+                className="text-sm"
               />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Skills (comma separated)</Label>
+                <Input
+                  value={profileForm.skills}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, skills: event.target.value })
+                  }
+                  placeholder="Production, Logistics"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Languages (comma separated)</Label>
+                <Input
+                  value={profileForm.languages}
+                  onChange={(event) =>
+                    setProfileForm({
+                      ...profileForm,
+                      languages: event.target.value,
+                    })
+                  }
+                  placeholder="English, Swahili"
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Links</Label>
+                <Input
+                  value={profileForm.links}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, links: event.target.value })
+                  }
+                  placeholder="LinkedIn or portfolio link"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Email signature</Label>
+                <Input
+                  value={profileForm.signature}
+                  onChange={(event) =>
+                    setProfileForm({
+                      ...profileForm,
+                      signature: event.target.value,
+                    })
+                  }
+                  placeholder="Name, title, phone"
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+              <p className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                Personal settings
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Start page</Label>
+                  <select
+                    value={prefForm.landingPath}
+                    onChange={(event) =>
+                      setPrefForm({
+                        ...prefForm,
+                        landingPath: event.target.value,
+                      })
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    <option value="/dashboard">Dashboard</option>
+                    <option value="/calendar">Calendar</option>
+                    <option value="/projects">Projects</option>
+                    <option value="/events">Events</option>
+                    <option value="/finance">Finance</option>
+                    <option value="/people">People</option>
+                    <option value="/directory">Team directory</option>
+                    <option value="/notifications">Notifications</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Theme</Label>
+                  <select
+                    value={prefForm.theme}
+                    onChange={(event) =>
+                      setPrefForm({ ...prefForm, theme: event.target.value })
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    <option value="system">Follow my device</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Language</Label>
+                  <select
+                    value={prefForm.language}
+                    onChange={(event) =>
+                      setPrefForm({ ...prefForm, language: event.target.value })
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    <option value="en">English</option>
+                    <option value="sw">Kiswahili</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Date format</Label>
+                  <select
+                    value={prefForm.dateFormat}
+                    onChange={(event) =>
+                      setPrefForm({
+                        ...prefForm,
+                        dateFormat: event.target.value,
+                      })
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    <option value="dmy">Day / Month / Year</option>
+                    <option value="mdy">Month / Day / Year</option>
+                    <option value="ymd">Year / Month / Day</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Quiet hours start</Label>
+                  <Input
+                    type="time"
+                    value={prefForm.quietFrom}
+                    onChange={(event) =>
+                      setPrefForm({ ...prefForm, quietFrom: event.target.value })
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Quiet hours end</Label>
+                  <Input
+                    type="time"
+                    value={prefForm.quietTo}
+                    onChange={(event) =>
+                      setPrefForm({ ...prefForm, quietTo: event.target.value })
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+              <label className="flex items-start gap-2 text-[11.5px] leading-4 text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={prefForm.signInAlerts}
+                  onChange={(event) =>
+                    setPrefForm({
+                      ...prefForm,
+                      signInAlerts: event.target.checked,
+                    })
+                  }
+                  className="mt-0.5"
+                />
+                Email me about account and access changes.
+              </label>
+              <p className="text-[10.5px] leading-4 text-muted-foreground">
+                Email from notifications waits during quiet hours. Critical
+                alerts still send.
+              </p>
             </div>
             <DialogFooter>
               <Button

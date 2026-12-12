@@ -80,6 +80,32 @@ const schema = defineSchema(
       disabled: optionalText,
       accessScope: v.optional(accessScopeValidator),
       accessReviewedAt: optionalNumber,
+
+      // ── Profile identity ────────────────────────────────────────────────
+      preferredName: optionalText,
+      pronouns: optionalText,
+      bio: optionalText,
+      timezone: optionalText,
+      location: optionalText,
+      workHours: optionalText,
+      skills: v.optional(v.array(v.string())),
+      languages: v.optional(v.array(v.string())),
+      links: optionalText,
+      signature: optionalText,
+      coverStorageId: v.optional(v.id("_storage")),
+      managerId: optionalId,
+      buddyId: optionalId,
+      startDate: optionalNumber,
+      leaveDate: optionalNumber,
+
+      // ── Personal settings ───────────────────────────────────────────────
+      landingPath: optionalText,
+      theme: optionalText, // light | dark | system
+      language: optionalText, // en | sw
+      dateFormat: optionalText, // dmy | mdy | ymd
+      quietFrom: optionalText, // HH:MM
+      quietTo: optionalText, // HH:MM
+      signInAlerts: v.optional(v.boolean()),
     }).index("email", ["email"]),
 
     // Pre-login access gate. A request is created when someone asks for access
@@ -98,6 +124,9 @@ const schema = defineSchema(
       reviewedBy: optionalId,
       reviewedAt: optionalNumber,
       lastNotifiedAt: optionalNumber,
+      expiresAt: optionalNumber,
+      revokedAt: optionalNumber,
+      revokedBy: optionalId,
     })
       .index("by_email", ["email"])
       .index("by_status", ["status"]),

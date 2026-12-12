@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { api } from "./_generated/api";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
 import {
@@ -18,6 +19,36 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY = 86_400_000;
+const DEFAULT_INVITE_DAYS = 30;
+
+/** Domains an administrator allows for new invitations, when the list is set. */
+async function allowedDomains(ctx: QueryCtx | MutationCtx) {
+  const policy = await ctx.db
+    .query("settings")
+    .withIndex("by_key", (q) => q.eq("key", "access_policy"))
+    .first();
+  const value = (policy?.value ?? {}) as { allowedDomains?: unknown };
+  if (!Array.isArray(value.allowedDomains)) return [];
+  return value.allowedDomains
+    .map((domain) => String(domain).trim().toLowerCase())
+    .filter(Boolean);
+}
+
+async function requireAllowedDomain(ctx: MutationCtx, email: string) {
+  const domains = await allowedDomains(ctx);
+  if (!domains.length) return;
+  const domain = email.split("@")[1] ?? "";
+  if (!domains.includes(domain)) {
+    throw new ConvexError(
+      `This workspace only invites addresses at ${domains.join(", ")}.`,
+    );
+  }
+}
+
+function inviteExpiry(days: number | undefined) {
+  const span = Math.min(Math.max(days ?? DEFAULT_INVITE_DAYS, 1), 365);
+  return Date.now() + span * DAY;
+}
 
 export const ACCESS_REQUEST_STATUSES = [
   "pending",
@@ -123,7 +154,15 @@ export const checkEmail = internalQuery({
       return { allowed: true, status: "active" };
     }
     if (request?.status === "approved") {
+      // An invite that was never used can expire. The person then needs a new
+      // invite before another sign-in code is issued.
+      if (request.expiresAt && request.expiresAt < Date.now()) {
+        return { allowed: false, status: "expired" };
+      }
       return { allowed: true, status: "approved" };
+    }
+    if (request?.status === "revoked") {
+      return { allowed: false, status: "revoked" };
     }
     if (request?.status === "rejected") {
       return { allowed: false, status: "rejected" };
@@ -271,12 +310,14 @@ export const inviteAccess = mutation({
     accessScope: v.string(),
     departmentId: v.optional(v.string()),
     note: v.optional(v.string()),
+    expiresInDays: v.optional(v.number()),
     sendEmail: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const viewer = await requireAdmin(ctx);
     await requireMfa(ctx, viewer);
     const email = requireEmail(args.email);
+    await requireAllowedDomain(ctx, email);
     const role = requireRole(args.role);
     const accessScope = requireScope(args.accessScope);
     const departmentId = await validateDepartment(ctx, args.departmentId);
@@ -307,6 +348,9 @@ export const inviteAccess = mutation({
       reviewedBy: viewer.userId,
       reviewedAt: now,
       lastNotifiedAt: now,
+      expiresAt: inviteExpiry(args.expiresInDays),
+      revokedAt: undefined,
+      revokedBy: undefined,
     } as const;
     if (existing) await ctx.db.patch(existing._id, values);
     else await ctx.db.insert("accessRequests", values);
@@ -452,6 +496,196 @@ export const rejectAccess = mutation({
       entity: "accessRequests",
       entityId: request._id,
       summary: `${request.email} access request declined by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+/** Domains the workspace allows on new invitations. Empty means any domain. */
+export const accessPolicy = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAccess(ctx, "admin", "read");
+    return { allowedDomains: await allowedDomains(ctx) };
+  },
+});
+
+export const setAccessPolicy = mutation({
+  args: { allowedDomains: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    const domains = args.allowedDomains
+      .map((domain) => domain.trim().toLowerCase().replace(/^@/, ""))
+      .filter(Boolean)
+      .slice(0, 20);
+    const invalid = domains.find(
+      (domain) => !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain),
+    );
+    if (invalid) {
+      throw new ConvexError(`"${invalid}" is not a valid email domain.`);
+    }
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", "access_policy"))
+      .first();
+    const value = {
+      ...((existing?.value ?? {}) as Record<string, unknown>),
+      allowedDomains: domains,
+    };
+    if (existing) {
+      await ctx.db.patch(existing._id, { value, updatedAt: Date.now() });
+    } else {
+      await ctx.db.insert("settings", {
+        key: "access_policy",
+        value,
+        updatedAt: Date.now(),
+      });
+    }
+    await logAudit(ctx, {
+      action: "access_policy_updated",
+      entity: "settings",
+      entityId: "access_policy",
+      summary: domains.length
+        ? `Invitation domains set to ${domains.join(", ")} by ${viewer.name}.`
+        : `Invitation domain limit cleared by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return domains;
+  },
+});
+
+/** Invite many addresses at once from a pasted list. */
+export const bulkInvite = mutation({
+  args: {
+    emails: v.string(),
+    role: v.string(),
+    accessScope: v.string(),
+    departmentId: v.optional(v.string()),
+    note: v.optional(v.string()),
+    expiresInDays: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    const rows = args.emails
+      .split(/[\s,;]+/)
+      .map((row) => row.trim().toLowerCase())
+      .filter(Boolean);
+    const unique = [...new Set(rows)].slice(0, 50);
+    if (!unique.length) {
+      throw new ConvexError("Paste at least one email address.");
+    }
+    const failed: { email: string; error: string }[] = [];
+    let invited = 0;
+    for (const email of unique) {
+      try {
+        await ctx.runMutation(api.access.inviteAccess, {
+          email,
+          role: args.role,
+          accessScope: args.accessScope,
+          departmentId: args.departmentId,
+          note: args.note,
+          expiresInDays: args.expiresInDays,
+        });
+        invited += 1;
+      } catch (error) {
+        failed.push({
+          email,
+          error:
+            error instanceof Error ? error.message : "Could not invite this address.",
+        });
+      }
+    }
+    return { invited, failed };
+  },
+});
+
+/** Queue the invite email again for an approved address. */
+export const resendInvite = mutation({
+  args: { requestId: v.id("accessRequests") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    const request = await ctx.db.get(args.requestId);
+    if (!request) throw new ConvexError("Invite not found.");
+    if (request.status !== "approved") {
+      throw new ConvexError("Only an approved invite can be sent again.");
+    }
+    const siteUrl = (
+      process.env.SITE_URL ?? "https://thegatheringandco.online"
+    ).replace(/\/$/, "");
+    const user = await findUserByEmail(ctx, request.email);
+    const roleLabel = request.role
+      ? capabilities(request.role as GatherRole).label
+      : "team member";
+    await ctx.db.insert("outboxMessages", {
+      channel: "email",
+      to: request.email,
+      subject: "You are invited to GatherOS",
+      body: [
+        `Hello${request.name ? ` ${request.name}` : ""},`,
+        `${viewer.name} sent your GatherOS invitation again.`,
+        `Your access is approved as ${roleLabel}.`,
+        `Sign in at ${siteUrl}/auth with this email address. GatherOS will email you a one-time sign-in code.`,
+        "If you were not expecting this invitation, ignore this email.",
+      ].join("\n\n"),
+      status: "queued",
+      userId: user?._id as never,
+      templateKey: "access_invite",
+      attempts: 0,
+      createdAt: Date.now(),
+      createdBy: viewer.userId as never,
+    });
+    await ctx.db.patch(args.requestId, {
+      lastNotifiedAt: Date.now(),
+      expiresAt: request.expiresAt ?? inviteExpiry(undefined),
+    });
+    await logAudit(ctx, {
+      action: "access_invite_resent",
+      entity: "accessRequests",
+      entityId: args.requestId,
+      summary: `Invite email sent again to ${request.email} by ${viewer.name}.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
+  },
+});
+
+/** Close an invite so the address can no longer sign in with it. */
+export const revokeInvite = mutation({
+  args: { requestId: v.id("accessRequests") },
+  handler: async (ctx, args) => {
+    const viewer = await requireAdmin(ctx);
+    await requireMfa(ctx, viewer);
+    const request = await ctx.db.get(args.requestId);
+    if (!request) throw new ConvexError("Invite not found.");
+    if (request.status === "revoked") return true;
+    await ctx.db.patch(args.requestId, {
+      status: "revoked",
+      revokedAt: Date.now(),
+      revokedBy: viewer.userId,
+    });
+    const user = await findUserByEmail(ctx, request.email);
+    if (user) {
+      await notify(ctx, {
+        userId: user._id as never,
+        type: "access_revoked",
+        title: "Your workspace invitation was withdrawn",
+        body: "A super administrator withdrew the invitation. Contact them if you believe this is a mistake.",
+        link: "/auth",
+        priority: "high",
+      });
+    }
+    await logAudit(ctx, {
+      action: "access_revoked",
+      entity: "accessRequests",
+      entityId: args.requestId,
+      summary: `Invitation for ${request.email} withdrawn by ${viewer.name}.`,
       userId: viewer.userId,
       name: viewer.name,
     });
