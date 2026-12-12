@@ -2,7 +2,7 @@ import { PageHeader, Panel, StatusPill } from "@/components/app/primitives";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
-import { useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import {
   ArrowUpRight,
   BrainCircuit,
@@ -28,25 +28,42 @@ type Answer = {
   answer: string;
   references: { label: string; href: string }[];
   note: string;
+  model?: string | null;
 };
 
 export default function Assistant() {
   const [input, setInput] = useState("");
   const [question, setQuestion] = useState("");
-  const result = useQuery(
-    api.overview.assistant,
-    question ? { question } : "skip",
-  ) as Answer | undefined;
-  const [history, setHistory] = useState<
-    { question: string; answer?: Answer }[]
-  >([]);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const runAsk = useAction(api.ai.ask);
+  const model = useQuery(api.ai.status);
 
-  const ask = (text: string) => {
+  const ask = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || pending) return;
     setQuestion(trimmed);
-    setHistory((prev) => [{ question: trimmed }, ...prev].slice(0, 6));
+    setAnswer(null);
+    setError(null);
+    setPending(true);
+    setHistory((prev) =>
+      [trimmed, ...prev.filter((item) => item !== trimmed)].slice(0, 6),
+    );
     setInput("");
+    try {
+      const result = await runAsk({ question: trimmed });
+      setAnswer(result as Answer);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "The assistant could not answer. Try again.",
+      );
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -55,7 +72,16 @@ export default function Assistant() {
         eyebrow="Module 23 · GatherOS Intelligence"
         title="Operations assistant"
         description="Ask about projects, cash, events, sponsors and properties. Answers come from the records your role can open, with links back to the source."
-        actions={<StatusPill value="restricted" label="Record-grounded mode" />}
+        actions={
+          <StatusPill
+            value={model?.configured ? "active" : "restricted"}
+            label={
+              model?.configured
+                ? `Record-grounded · ${model.model}`
+                : "Record-grounded mode"
+            }
+          />
+        }
       />
 
       <div className="grid gap-4 lg:grid-cols-12">
@@ -97,35 +123,46 @@ export default function Assistant() {
                 <CornerDownLeft className="size-3" /> Enter to ask · Shift+Enter
                 for a new line
               </span>
-              <Button
+                              <Button
                 size="sm"
                 className="gap-1.5 bg-[#2F7D5F] text-[#F4FBF7] hover:bg-[#3A8F6D]"
-                onClick={() => ask(input)}
-                disabled={!input.trim()}
+                onClick={() => void ask(input)}
+                disabled={!input.trim() || pending}
               >
-                <Search className="size-3.5" /> Ask GatherOS
+                <Search className="size-3.5" />{" "}
+                {pending ? "Thinking…" : "Ask GatherOS"}
               </Button>
             </div>
           </Panel>
 
           {question && (
             <Panel title="Answer" description={question}>
-              {!result ? (
+              {error ? (
+                <div className="space-y-2 border border-destructive/40 bg-destructive/5 p-3">
+                  <p className="text-[12.5px] leading-5">{error}</p>
+                  <p className="text-[11px] leading-4 text-muted-foreground">
+                    The records still work without the model. Ask again, or use
+                    the rule answers while the key is fixed.
+                  </p>
+                </div>
+              ) : !answer ? (
                 <p className="text-xs text-muted-foreground">
-                  Reading current records…
+                  {pending
+                    ? "Reading current records and writing the answer…"
+                    : "Reading current records…"}
                 </p>
               ) : (
                 <div className="space-y-4">
                   <div className="whitespace-pre-line text-[13px] leading-6">
-                    {result.answer}
+                    {answer.answer}
                   </div>
-                  {result.references.length > 0 && (
+                  {answer.references.length > 0 && (
                     <div>
                       <p className="label-eyebrow mb-1.5 text-muted-foreground">
                         Source records
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {result.references.map((ref) => (
+                        {answer.references.map((ref) => (
                           <Link
                             key={`${ref.href}-${ref.label}`}
                             to={ref.href}
@@ -139,7 +176,7 @@ export default function Assistant() {
                   )}
                   <p className="flex items-start gap-1.5 border-t border-border pt-2 text-[11.5px] leading-4 text-muted-foreground">
                     <ShieldCheck className="mt-0.5 size-3 shrink-0" />{" "}
-                    {result.note}
+                    {answer.note}
                   </p>
                 </div>
               )}
@@ -155,7 +192,7 @@ export default function Assistant() {
                 <button
                   key={suggestion}
                   type="button"
-                  onClick={() => ask(suggestion)}
+                  onClick={() => void ask(suggestion)}
                   className="flex items-start justify-between gap-2 border border-border p-2.5 text-left text-[11px] leading-5 transition-colors hover:border-[#1F5F8B]/40 hover:bg-[#1F5F8B]/4"
                 >
                   {suggestion}
@@ -168,17 +205,14 @@ export default function Assistant() {
           {history.length > 0 && (
             <Panel title="Recent questions in this session" bodyClassName="p-0">
               <div className="divide-y divide-border">
-                {history.map((entry, index) => (
+                {history.map((entry) => (
                   <button
-                    key={`${entry.question}-${index}`}
+                    key={entry}
                     type="button"
-                    onClick={() => {
-                      setQuestion(entry.question);
-                      setInput("");
-                    }}
+                    onClick={() => void ask(entry)}
                     className="block w-full px-3 py-2 text-left text-[11px] hover:bg-muted/30"
                   >
-                    {entry.question}
+                    {entry}
                   </button>
                 ))}
               </div>
@@ -187,6 +221,50 @@ export default function Assistant() {
         </div>
 
         <div className="space-y-4 lg:col-span-4">
+          <Panel title="AI model">
+            {!model ? (
+              <p className="text-[11px] leading-5 text-muted-foreground">
+                Checking the model connection…
+              </p>
+            ) : model.configured ? (
+              <div className="space-y-1.5 text-[11px] leading-5 text-muted-foreground">
+                <p className="text-foreground">
+                  Connected: <strong>{model.models[0]}</strong>
+                </p>
+                <p>
+                  Answers come from your records and are written by the free
+                  Google Gemini tier. Limit: {model.questionsPerHour} questions
+                  per person per hour.
+                </p>
+                <p>
+                  Free-tier questions may be used by Google to improve its
+                  products. Do not paste client secrets into the box.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 text-[11px] leading-5 text-muted-foreground">
+                <p className="text-foreground">
+                  No model key yet. Answers use the rules engine only.
+                </p>
+                <ol className="list-decimal space-y-1 pl-4">
+                  <li>
+                    Open <span className="text-foreground">aistudio.google.com/apikey</span>{" "}
+                    and make a free API key.
+                  </li>
+                  <li>
+                    Open the Convex dashboard, then Settings, then Environment
+                    Variables.
+                  </li>
+                  <li>
+                    Add <span className="text-foreground">GEMINI_API_KEY</span>{" "}
+                    with the key as its value, then save.
+                  </li>
+                </ol>
+                <p>Reload this page. This panel turns green when the key is set.</p>
+              </div>
+            )}
+          </Panel>
+
           <Panel title="How answers are produced">
             <div className="space-y-3 text-[11px] leading-5 text-muted-foreground">
               <div className="flex gap-2">
@@ -208,9 +286,9 @@ export default function Assistant() {
               <div className="flex gap-2">
                 <Sparkles className="mt-0.5 size-4 shrink-0 text-[#1F5F8B]" />
                 <p>
-                  No external LLM or data processor receives your records.
-                  Connecting a model provider would be a deliberate
-                  configuration change with a data-processing review.
+                  The model sees only the summary your role can already open. It
+                  does not read the database itself. Without a key, the rules
+                  answer is returned unchanged.
                 </p>
               </div>
             </div>
