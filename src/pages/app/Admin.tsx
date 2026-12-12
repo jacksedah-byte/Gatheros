@@ -151,6 +151,7 @@ export default function Admin() {
   >(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const brandFormRef = useRef<HTMLFormElement>(null);
+  const domainsFormRef = useRef<HTMLFormElement>(null);
   const companyFormRef = useRef<HTMLFormElement>(null);
   const thresholdFormRef = useRef<HTMLFormElement>(null);
   const logoInput = useRef<HTMLInputElement>(null);
@@ -162,6 +163,20 @@ export default function Admin() {
   const thresholdSetting = settings?.find(
     (row) => row.key === "approval_thresholds",
   )?.value as Record<string, unknown> | undefined;
+
+  const departmentOptions: Array<{ _id: string; label: string }> = Array.isArray(
+    departments,
+  )
+    ? []
+    : (departments?.departments ?? []).map((department) => ({
+        _id: String(department._id),
+        label: `${department.code} · ${department.name}`,
+      }));
+
+  const signInUrl =
+    typeof window === "undefined"
+      ? "/auth?returnTo=/dashboard"
+      : `${window.location.origin}/auth?returnTo=/dashboard`;
 
   const requester = (id: unknown) =>
     directory?.find((d) => d._id === String(id ?? ""))?.name ?? "Team member";
@@ -265,6 +280,31 @@ export default function Admin() {
       purchaseOrder: Number(data.get("purchaseOrder") ?? 0),
       invoice: Number(data.get("invoice") ?? 0),
     });
+  };
+
+  const saveDomains = async () => {
+    const form = domainsFormRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    const domains = String(data.get("domains") ?? "")
+      .split(/[\s,]+/)
+      .map((entry) => entry.trim().toLowerCase().replace(/^@/, ""))
+      .filter(Boolean);
+    setSettingsSaving(true);
+    try {
+      await saveAccessPolicy({ allowedDomains: domains });
+      toast.success(
+        domains.length
+          ? "Invitation domains saved"
+          : "Invitation domain limit cleared",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not save the domains",
+      );
+    } finally {
+      setSettingsSaving(false);
+    }
   };
 
   const saveSettings = async (key: string, value: unknown) => {
@@ -405,7 +445,7 @@ export default function Admin() {
           )}
           {!approvalsOnly && (
             <TabsTrigger value="settings" className="text-xs">
-              Settings
+              Workspace settings
             </TabsTrigger>
           )}
           {!approvalsOnly && access?.admin && (
@@ -958,10 +998,23 @@ export default function Admin() {
 
         <TabsContent value="settings" className="mt-3 space-y-4">
           {!access.admin && (
-            <p className="border border-border bg-muted/30 px-3 py-2 text-[11.5px] text-muted-foreground">
-              Workspace settings are read-only for your role. Only a super
-              administrator can change company policy, approval thresholds or
-              stored configuration.
+            <div className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-[11.5px] leading-5 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+              <p className="font-semibold">
+                You can view these settings but not change them.
+              </p>
+              <p className="mt-0.5">
+                Your role ({titleCase(access.role)}) reads workspace settings.
+                Only a super administrator can change the company profile,
+                branding, approval thresholds and stored configuration. Ask a
+                super administrator to make the change, or to give your role the
+                administrator right.
+              </p>
+            </div>
+          )}
+
+          {settings === undefined && publicBranding === undefined && (
+            <p className="text-xs text-muted-foreground">
+              Loading workspace settings…
             </p>
           )}
 
@@ -1318,6 +1371,85 @@ export default function Admin() {
           )}
 
           <Panel
+            title="Sign-in and invitations"
+            description="The address people use to open GatherOS, and which email domains the workspace accepts for an invite."
+          >
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">GatherOS sign-in link</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    readOnly
+                    value={signInUrl}
+                    className="h-9 flex-1 font-mono text-[11.5px]"
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(signInUrl);
+                        toast.success("Sign-in link copied");
+                      } catch {
+                        toast.error("Select the link and copy it.");
+                      }
+                    }}
+                  >
+                    Copy
+                  </Button>
+                  <Button asChild size="sm" variant="ghost" className="h-9">
+                    <a href={signInUrl} target="_blank" rel="noreferrer">
+                      Open <ArrowUpRight className="size-3" />
+                    </a>
+                  </Button>
+                </div>
+                <p className="text-[11px] leading-4 text-muted-foreground">
+                  Put this link on the public website as “Team sign in” so staff
+                  reach the workspace in one click. Everyone signs in with a
+                  one-time code sent to their official email address.
+                </p>
+              </div>
+
+              {access.admin && (
+                <form
+                  ref={domainsFormRef}
+                  className="space-y-1.5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void saveDomains();
+                  }}
+                >
+                  <Label className="text-xs">
+                    Accepted invite email domains
+                  </Label>
+                  <Input
+                    name="domains"
+                    defaultValue={(accessPolicy?.allowedDomains ?? []).join(
+                      ", ",
+                    )}
+                    placeholder="thegatheringandco.online"
+                    className="h-9 text-sm"
+                  />
+                  <p className="text-[11px] leading-4 text-muted-foreground">
+                    Leave this empty to allow any email address. When you add
+                    one or more domains, an invite is only queued for an
+                    address on those domains.
+                  </p>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={settingsSaving}
+                  >
+                    {settingsSaving ? "Saving…" : "Save domains"}
+                  </Button>
+                </form>
+              )}
+            </div>
+          </Panel>
+
+          <Panel
             title="Stored configuration"
             description="Every workspace setting currently persisted."
             bodyClassName="p-0"
@@ -1614,9 +1746,9 @@ export default function Admin() {
                   className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
                 >
                   <option value="">Unassigned</option>
-                  {(departments ?? []).map((department) => (
+                  {departmentOptions.map((department) => (
                     <option key={department._id} value={department._id}>
-                      {department.code} · {department.name}
+                      {department.label}
                     </option>
                   ))}
                 </select>

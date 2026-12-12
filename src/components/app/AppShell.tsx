@@ -1237,7 +1237,7 @@ function Topbar({
               <HelpCircle className="size-3.5" /> Welcome tour
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {access?.modules.admin.read ? (
+            {access?.admin ? (
               <>
                 <DropdownMenuItem
                   onClick={() => navigate("/admin?tab=settings")}
@@ -1248,6 +1248,10 @@ function Topbar({
                   <ShieldAlert className="size-3.5" /> Roles & permissions
                 </DropdownMenuItem>
               </>
+            ) : access?.modules.admin.read ? (
+              <DropdownMenuItem onClick={() => navigate("/admin")}>
+                <ShieldAlert className="size-3.5" /> Administration
+              </DropdownMenuItem>
             ) : access?.canApprove ? (
               <DropdownMenuItem
                 onClick={() => navigate("/admin?tab=approvals")}
