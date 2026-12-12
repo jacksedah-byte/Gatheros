@@ -23,8 +23,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/convex/_generated/api";
 import { date, num, titleCase } from "@/lib/format";
 import { opt } from "@/lib/options";
+import { HUB_URL } from "@/lib/systems";
 import { useMutation, useQuery } from "convex/react";
-import { BookOpen, FileText, FolderOpen, Lock, Upload } from "lucide-react";
+import { BookOpen, ExternalLink, FileText, FolderOpen, Lock, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -47,6 +48,8 @@ export default function Knowledge() {
   const documents = useQuery(api.records.list, { entity: "documents" });
   const sops = useQuery(api.records.list, { entity: "sops" });
   const access = useQuery(api.admin.myAccess);
+  const systems = useQuery(api.systems.list);
+  const hubUrl = systems?.peers.find((p) => p.name === "hub")?.url ?? HUB_URL;
   const canWrite = Boolean(access?.modules.knowledge.write);
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -180,11 +183,18 @@ export default function Knowledge() {
         title="Institutional knowledge"
         description="Controlled documents, versions and SOPs. Each upload creates a new version and an audit entry; confidential files are checked against your role."
         actions={
-          canWrite ? (
-            <Button size="sm" className="gap-1.5" onClick={() => setOpen(true)}>
-              <Upload className="size-3.5" /> Upload document
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button variant="outline" size="sm" className="gap-1.5" asChild>
+              <a href={hubUrl} target="_blank" rel="noreferrer">
+                <ExternalLink className="size-3.5" /> Open the Hub
+              </a>
             </Button>
-          ) : undefined
+            {canWrite && (
+              <Button size="sm" className="gap-1.5" onClick={() => setOpen(true)}>
+                <Upload className="size-3.5" /> Upload document
+              </Button>
+            )}
+          </div>
         }
       />
 

@@ -29,6 +29,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { dateTime, initials, KES, num, titleCase } from "@/lib/format";
 import { ROLES } from "@/lib/options";
+import { HUB_URL } from "@/lib/systems";
 import { useMutation, useQuery } from "convex/react";
 import {
   ArrowUpRight,
@@ -117,6 +118,10 @@ export default function Admin() {
   const updateBranding = useMutation(api.admin.updateBranding);
   const generateBrandUploadUrl = useMutation(api.admin.generateBrandUploadUrl);
   const setBrandAsset = useMutation(api.admin.setBrandAsset);
+  const systems = useQuery(api.systems.list);
+  const registerSystem = useMutation(api.systems.register);
+  const hubUrl = systems?.peers.find((p) => p.name === "hub")?.url ?? HUB_URL;
+  const hubFormRef = useRef<HTMLFormElement>(null);
 
   const [selectedApproval, setSelectedApproval] =
     useState<Doc<"approvals"> | null>(null);
@@ -280,6 +285,27 @@ export default function Admin() {
       purchaseOrder: Number(data.get("purchaseOrder") ?? 0),
       invoice: Number(data.get("invoice") ?? 0),
     });
+  };
+
+  const saveHubLink = async () => {
+    const form = hubFormRef.current;
+    if (!form) return;
+    const url = String(new FormData(form).get("hubUrl") ?? "").trim();
+    if (!url) {
+      toast.error("Type the Hub's address first.");
+      return;
+    }
+    setSettingsSaving(true);
+    try {
+      await registerSystem({ name: "hub", url });
+      toast.success("Hub link saved. GatherOS will send records to this address.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not save the Hub link",
+      );
+    } finally {
+      setSettingsSaving(false);
+    }
   };
 
   const saveDomains = async () => {
@@ -1369,6 +1395,44 @@ export default function Admin() {
               </Panel>
             </div>
           )}
+
+          <Panel
+            title="Knowledge Hub link"
+            description="The Hub address GatherOS opens, and the address it sends people, documents and signatures to."
+          >
+            <form
+              ref={hubFormRef}
+              className="space-y-1.5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveHubLink();
+              }}
+            >
+              <Label className="text-xs">Hub address</Label>
+              <Input
+                name="hubUrl"
+                defaultValue={hubUrl}
+                placeholder={HUB_URL}
+                className="h-9 text-sm font-mono text-[12px]"
+              />
+              <p className="text-[11px] leading-4 text-muted-foreground">
+                Type the full address, for example {HUB_URL}. Press Save to
+                keep it. The Knowledge &amp; Documents page then opens the Hub
+                from its “Open the Hub” button.
+              </p>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={settingsSaving || !access.admin}
+              >
+                {settingsSaving ? "Saving…" : "Save Hub link"}
+              </Button>
+              <p className="text-[11px] leading-4 text-muted-foreground">
+                Records move only when the Hub carries the same connection key.
+                Create or show the key under Administration → Connections.
+              </p>
+            </form>
+          </Panel>
 
           <Panel
             title="Sign-in and invitations"

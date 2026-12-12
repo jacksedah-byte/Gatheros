@@ -10,7 +10,14 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { getViewer } from "./lib/access";
-import { APPS, PLATFORMS, PLATFORM_NAME, CONNECTION_URL, platformLabel } from "../lib/systems";
+import {
+  APPS,
+  PLATFORMS,
+  PLATFORM_NAME,
+  CONNECTION_URL,
+  normalizeConnectionUrl,
+  platformLabel,
+} from "../lib/systems";
 import { emit } from "./tgc";
 
 const OWN_NAMES = ["hub", "website"] as const;
@@ -80,13 +87,15 @@ export const register = mutation({
   handler: async (ctx, a) => {
     await requireAdmin(ctx);
     const name = a.name.trim().toLowerCase();
-    const url = a.url.trim().replace(/\/+$/, "").replace(/\.convex\.cloud$/, ".convex.site");
+    const url = normalizeConnectionUrl(a.url);
     if (!PLATFORM_NAME.test(name)) {
       throw new Error("Use a short name in lower case letters, numbers or a dash, like academy.");
     }
     if (name === "os") throw new Error("That name belongs to GatherOS itself.");
     if (!CONNECTION_URL.test(url)) {
-      throw new Error("Use the platform's connection address, like https://name-123.convex.site");
+      throw new Error(
+        "Use the platform's address, like https://hub.thegatheringandco.online or https://name-123.convex.site",
+      );
     }
     const row = await mainRow(ctx);
     const peers = [...row.peers];

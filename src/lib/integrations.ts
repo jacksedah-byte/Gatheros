@@ -116,8 +116,9 @@ export const INTEGRATIONS: Integration[] = [
     vars: [],
     steps: [
       "On this deployment, open Connections and create the connection key. Copy it.",
-      "In the Knowledge Hub, open its connection settings, paste the GatherOS address and the key, then connect.",
-      "Come back here and press Connect and sync on the Knowledge Hub card.",
+      "Type the Hub's public address, https://hub.thegatheringandco.online, in the Knowledge Hub card, then press Connect and sync.",
+      "In the Knowledge Hub, open its connection settings, paste the GatherOS address and the same key, then connect.",
+      "Press Connect and sync again. The card shows the address and the last message.",
       "Check the documents panel on a department page. Its papers should now load from the Hub.",
     ],
     missing:

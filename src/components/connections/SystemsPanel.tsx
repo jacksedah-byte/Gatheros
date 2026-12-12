@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateTime } from "@/lib/format";
+import { HUB_URL } from "@/lib/systems";
 import { cn } from "@/lib/utils";
 import {
   ArrowRight,
@@ -13,6 +14,7 @@ import {
   CheckCircle2,
   CircleDashed,
   Copy,
+  ExternalLink,
   Globe2,
   KeyRound,
   Loader2,
@@ -296,7 +298,10 @@ function PlatformCard({
 }) {
   const connect = useAction(api.tgc.connect);
   const push = useMutation(api.systems.push);
-  const [url, setUrl] = useState(peer?.url ?? "");
+  const register = useMutation(api.systems.register);
+  const [url, setUrl] = useState(
+    peer?.url ?? (platform.id === "hub" ? HUB_URL : ""),
+  );
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -310,7 +315,17 @@ function PlatformCard({
       return;
     }
     setBusy(true);
-    connect({ url: address.trim(), key: withKey && key.trim() ? key.trim() : undefined })
+    const target = address.trim();
+    let saved = false;
+    // Save the address first, so it is kept even when the other system does not answer.
+    register({ name: platform.id, url: target })
+      .then(() => {
+        saved = true;
+        return connect({
+          url: target,
+          key: withKey && key.trim() ? key.trim() : undefined,
+        });
+      })
       .then(() => push({ name: platform.id }))
       .then((r) => {
         const parts = [`${r.queued} message${r.queued === 1 ? "" : "s"} queued`];
@@ -319,7 +334,13 @@ function PlatformCard({
         toast.success(`${platform.label} synced: ${parts.join(", ")}`);
         setKey("");
       })
-      .catch((e) => toast.error(errorText(e)))
+      .catch((e) =>
+        toast.error(
+          saved
+            ? `${errorText(e)} The address is saved, so links to it still work.`
+            : errorText(e),
+        ),
+      )
       .finally(() => setBusy(false));
   };
 
@@ -403,7 +424,11 @@ function PlatformCard({
           <Input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="Its connection address, e.g. https://name-123.convex.site"
+            placeholder={
+              platform.id === "hub"
+                ? HUB_URL
+                : "Its address, e.g. https://hub.thegatheringandco.online"
+            }
             className="h-8 rounded-none text-[11px]"
           />
         )}
@@ -440,10 +465,28 @@ function PlatformCard({
               <Trash2 className="size-3" /> Disconnect
             </Button>
           )}
+          {peer && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 text-[10.5px]"
+              asChild
+            >
+              <a href={peer.url} target="_blank" rel="noreferrer">
+                <ExternalLink className="size-3" /> Open
+              </a>
+            </Button>
+          )}
           <span className="text-[10px] text-muted-foreground">
-            {connected ? "Repeats the handshake and sends the records again." : "Uses the shared key."}
+            {connected
+              ? "Repeats the handshake and sends the records again."
+              : "Uses the shared key."}
           </span>
         </div>
+        <p className="text-[10px] leading-4 text-muted-foreground">
+          The address is saved even when the other system does not answer, so links to it keep
+          working. It answers once it carries the same connection key and code.
+        </p>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">

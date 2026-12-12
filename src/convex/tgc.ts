@@ -322,8 +322,11 @@ export const connect = action({
   handler: async (ctx, a): Promise<{ connected: string[] }> => {
     const userId = await getAuthUserId(ctx);
     if (!userId || !(await ctx.runQuery(internal.tgc.adminCheck, { userId: userId as Id<"users"> }))) throw new Error("Only administrators can manage connections.");
-    const url = a.url.trim().replace(/\/+$/, "").replace(/\.convex\.cloud$/, ".convex.site");
-    if (!/^https:\/\/[a-z0-9-]+\.convex\.site$/.test(url)) throw new Error("Use the connection address shown in the other system's settings, like https://name-123.convex.site");
+    // A deployment address or a public domain both work, with or without a path.
+    let raw = a.url.trim();
+    if (raw && !/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+    const url = raw.replace(/^http:\/\//i, "https://").replace(/\/+$/, "").replace(/\.convex\.cloud$/, ".convex.site");
+    if (!/^https:\/\/[a-z0-9][a-z0-9.-]*(:\d+)?(\/[a-z0-9._~/-]*)?$/i.test(url)) throw new Error("Use the other system's address, like https://hub.thegatheringandco.online or https://name-123.convex.site");
     if (a.key) {
       if (!/^tgc_[a-f0-9]{64}$/.test(a.key.trim())) throw new Error("That doesn't look like a connection key.");
       await ctx.runMutation(internal.tgc.setKey, { secret: a.key.trim() });

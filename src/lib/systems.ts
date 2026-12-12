@@ -218,6 +218,34 @@ export function platformLabel(id: string) {
   );
 }
 
-/** The address GatherOS expects: a deployment's HTTP actions, not its API. */
-export const CONNECTION_URL = /^https:\/\/[a-z0-9-]+\.convex\.site$/;
+/** The Knowledge Hub's public address. Used until an administrator saves another one. */
+export const HUB_URL = "https://hub.thegatheringandco.online";
+
+/**
+ * Cleans an address pasted by an administrator. Accepts a plain domain, a custom domain and
+ * an optional path, and turns the API address of a deployment into its HTTP actions address.
+ * Returns an empty string when the address cannot be read.
+ */
+export function normalizeConnectionUrl(input: string): string {
+  let text = input.trim();
+  if (!text) return "";
+  if (!/^https?:\/\//i.test(text)) text = `https://${text}`;
+  text = text.replace(/^http:\/\//i, "https://").replace(/\/+$/, "");
+  try {
+    const parsed = new URL(text);
+    const host = parsed.hostname
+      .toLowerCase()
+      .replace(/\.convex\.cloud$/, ".convex.site");
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.protocol}//${host}${path}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The address GatherOS sends to: HTTP actions, not the API. A deployment address or a public
+ * domain both work, with or without a path.
+ */
+export const CONNECTION_URL = /^https:\/\/[a-z0-9][a-z0-9.-]*(:\d+)?(\/[a-z0-9._~/-]*)?$/i;
 export const PLATFORM_NAME = /^[a-z][a-z0-9_-]{1,31}$/;
