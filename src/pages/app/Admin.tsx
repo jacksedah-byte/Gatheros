@@ -13,6 +13,7 @@ import { ConnectionsPanel } from "@/components/connections/ConnectionsPanel";
 import { IntegrationsPanel } from "@/components/connections/IntegrationsPanel";
 import { SystemsPanel } from "@/components/connections/SystemsPanel";
 import { UserChecklistDialog } from "@/components/admin/UserChecklistDialog";
+import { PeopleDatabase, type Person } from "@/components/admin/PeopleDatabase";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { dateTime, initials, KES, num, titleCase } from "@/lib/format";
+import { dateTime, KES, num, titleCase } from "@/lib/format";
 import { ROLES } from "@/lib/options";
 import { HUB_URL } from "@/lib/systems";
 import { useMutation, useQuery } from "convex/react";
@@ -456,7 +457,7 @@ export default function Admin() {
           </TabsTrigger>
           {!approvalsOnly && (
             <TabsTrigger value="users" className="text-xs">
-              Users & roles
+              People database
             </TabsTrigger>
           )}
           {!approvalsOnly && (
@@ -651,170 +652,38 @@ export default function Admin() {
 
         <TabsContent value="users" className="mt-3 space-y-3">
           {access.admin ? (
-            <div className="border border-border/80 bg-card panel-shadow overflow-hidden rounded-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2.5">
-                <p className="text-[11.5px] leading-4 text-muted-foreground">
-                  Invite someone with their official email address and choose
-                  their role. The invite email comes from the workspace sender.
-                </p>
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="h-7 gap-1.5 text-[11.5px]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInviteForm((current) => ({
-                        ...current,
-                        domains: (accessPolicy?.allowedDomains ?? []).join(", "),
-                      }));
-                      setInviteOpen(true);
-                    }}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-md border border-input px-2.5 text-[11.5px] font-medium transition-colors hover:bg-secondary"
-                  >
-                    <MailPlus className="size-3.5" /> Invite someone
-                  </button>
-                </Button>
-              </div>
-              <DataTable
-                rows={(users ?? []).map((u) => ({ ...u }))}
-                searchKeys={["name", "email", "role", "departmentName"]}
-                emptyTitle="No users"
-                emptyDescription="Users appear after they sign in to the workspace."
-                columns={[
-                  {
-                    key: "name",
-                    header: "User",
-                    render: (row) => (
-                      <div className="flex items-center gap-2">
-                        {row.imageUrl ? (
-                          <img
-                            src={row.imageUrl as string}
-                            alt={`${row.name as string} profile photo`}
-                            className="size-7 shrink-0 rounded-full object-cover"
-                          />
-                        ) : (
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-foreground">
-                            {initials(row.name as string)}
-                          </span>
-                        )}
-                        <div>
-                          <p className="font-medium">{row.name as string}</p>
-                          <p className="text-[11.5px] text-muted-foreground">
-                            {(row.email as string) ?? "No email"}
-                          </p>
-                        </div>
-                      </div>
-                    ),
-                  },
-                  {
-                    key: "role",
-                    header: "Role",
-                    render: (row) => (
-                      <select
-                        value={row.role as string}
-                        onChange={async (event) => {
-                          try {
-                            await setRole({
-                              userId: row._id as never,
-                              role: event.target.value,
-                            });
-                            toast.success("Role updated");
-                          } catch (err) {
-                            toast.error(
-                              err instanceof Error
-                                ? err.message
-                                : "Could not update role",
-                            );
-                          }
-                        }}
-                        className="h-7 rounded border border-input bg-transparent px-1 text-[11px]"
-                        aria-label={`Role for ${row.name}`}
-                      >
-                        {ROLES.map((role) => (
-                          <option key={role.value} value={role.value}>
-                            {role.label}
-                          </option>
-                        ))}
-                      </select>
-                    ),
-                  },
-                  {
-                    key: "departmentName",
-                    header: "Department",
-                    hideOnMobile: true,
-                    render: (row) =>
-                      row.departmentName ? (
-                        <div>
-                          <p className="text-[11.5px] font-medium">
-                            {row.departmentName as string}
-                          </p>
-                          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                            {titleCase(row.departmentRole as string)}
-                          </p>
-                        </div>
-                      ) : (
-                        <span className="text-[10.5px] text-muted-foreground">
-                          Unassigned
-                        </span>
-                      ),
-                  },
-                  {
-                    key: "lastSeenAt",
-                    header: "Last seen",
-                    hideOnMobile: true,
-                    render: (row) =>
-                      row.lastSeenAt
-                        ? dateTime(row.lastSeenAt as number)
-                        : "Not yet",
-                  },
-                  {
-                    key: "placement",
-                    header: "Placement",
-                    hideOnMobile: true,
-                    render: (row) => (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 px-2 text-[10.5px]"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setPlacement({
-                            userId: row._id as string,
-                            name: row.name as string,
-                            managerId: "",
-                            buddyId: "",
-                            startDate: "",
-                            leaveDate: "",
-                          });
-                        }}
-                      >
-                        Edit
-                      </Button>
-                    ),
-                  },
-                  {
-                    key: "checklist",
-                    header: "Checklist",
-                    render: (row) => (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 px-2 text-[10.5px]"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setChecklistUser(row._id as string);
-                        }}
-                      >
-                        Open
-                      </Button>
-                    ),
-                  },
-                ]}
-              />
-            </div>
+            <PeopleDatabase
+              people={users as Person[] | undefined}
+              onInvite={() => {
+                setInviteForm((current) => ({
+                  ...current,
+                  domains: (accessPolicy?.allowedDomains ?? []).join(", "),
+                }));
+                setInviteOpen(true);
+              }}
+              onRoleChange={async (person, role) => {
+                try {
+                  await setRole({ userId: person._id as never, role });
+                  toast.success(`${person.name} is now ${role}`);
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : "Could not update role",
+                  );
+                  throw err;
+                }
+              }}
+              onEditPlacement={(person) =>
+                setPlacement({
+                  userId: person._id,
+                  name: person.name,
+                  managerId: "",
+                  buddyId: "",
+                  startDate: "",
+                  leaveDate: "",
+                })
+              }
+              onOpenChecklist={(person) => setChecklistUser(person._id)}
+            />
           ) : (
             <Panel title="Team directory">
               <div className="divide-y divide-border">

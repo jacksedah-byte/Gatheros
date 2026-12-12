@@ -112,17 +112,23 @@ export const users = query({
       ctx.db.query("users").collect(),
       ctx.db.query("departments").collect(),
     ]);
+    const nameOf = new Map(
+      users.map((u) => [u._id as string, u.name ?? u.email ?? "Team member"]),
+    );
     return await Promise.all(users.map(async (u) => {
       const departmentId =
         (u as { departmentId?: string }).departmentId ?? null;
       return {
         _id: u._id,
         name: u.name ?? "Unnamed user",
+        preferredName: u.preferredName ?? null,
         email: u.email ?? null,
         imageUrl: u.imageStorageId
           ? await ctx.storage.getUrl(u.imageStorageId)
           : (u.image ?? null),
         role: (u as { gatherRole?: string }).gatherRole ?? "pending",
+        title: u.title ?? null,
+        phone: u.phone ?? null,
         departmentId,
         departmentName: departmentId
           ? (departments.find((d) => d._id === departmentId)?.name ?? null)
@@ -131,6 +137,13 @@ export const users = query({
           (u as { departmentRole?: string }).departmentRole ?? null,
         departmentTitle:
           (u as { departmentTitle?: string }).departmentTitle ?? null,
+        accessScope: (u as { accessScope?: string }).accessScope ?? null,
+        disabled: u.disabled ?? null,
+        startDate: u.startDate ?? null,
+        leaveDate: u.leaveDate ?? null,
+        managerName: u.managerId
+          ? (nameOf.get(u.managerId as string) ?? null)
+          : null,
         lastSeenAt: (u as { lastSeenAt?: number }).lastSeenAt ?? null,
         isAnonymous: u.isAnonymous ?? false,
       };
