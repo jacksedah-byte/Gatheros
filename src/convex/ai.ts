@@ -16,9 +16,10 @@ import { consumeRateLimit } from "./lib/rateLimit";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const MODEL_CANDIDATES = [
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
   "gemini-flash-latest",
   "gemini-2.5-flash",
-  "gemini-2.0-flash",
 ];
 const QUESTIONS_PER_HOUR = 30;
 const MAX_QUESTION = 800;
