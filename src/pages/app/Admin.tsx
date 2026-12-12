@@ -14,6 +14,12 @@ import { IntegrationsPanel } from "@/components/connections/IntegrationsPanel";
 import { SystemsPanel } from "@/components/connections/SystemsPanel";
 import { UserChecklistDialog } from "@/components/admin/UserChecklistDialog";
 import { PeopleDatabase, type Person } from "@/components/admin/PeopleDatabase";
+import { HubCard } from "@/components/admin/HubCard";
+import { InvitesTab, type InviteRow } from "@/components/admin/InvitesTab";
+import {
+  OrgRegister,
+  type Department as OrgDepartment,
+} from "@/components/admin/OrgRegister";
 import {
   Dialog,
   DialogContent,
@@ -38,13 +44,19 @@ import {
   Building2,
   CheckCircle2,
   Database,
+  Lock,
   MailPlus,
+  Network,
   Play,
+  Plug,
   RotateCcw,
+  ScrollText,
   Settings2,
   ShieldCheck,
   Upload,
+  UserPlus,
   Users,
+  Workflow,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -70,7 +82,9 @@ const ROLE_TEMPLATES = [
 
 const ADMIN_TABS = [
   "approvals",
+  "invites",
   "users",
+  "organization",
   "audit",
   "automations",
   "settings",
@@ -78,9 +92,16 @@ const ADMIN_TABS = [
   "connections",
 ] as const;
 
+/** One look for every entry in the administration navigation. */
+const ADMIN_TAB_CLASS =
+  "h-8 w-full justify-start gap-2 rounded-lg px-2 text-[11.5px] font-medium text-muted-foreground data-[state=active]:bg-[#155F8D]/10 data-[state=active]:text-[#12496B] data-[state=active]:shadow-none dark:data-[state=active]:text-[#A8CDEF]";
+
+const ADMIN_SECTION_CLASS =
+  "mt-1 px-2 pt-2 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/80";
+
 export default function Admin() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedTab = searchParams.get("tab") ?? "approvals";
+  const requestedTab = searchParams.get("tab") ?? "invites";
   const activeTab = (ADMIN_TABS as readonly string[]).includes(requestedTab)
     ? requestedTab
     : "approvals";
@@ -102,6 +123,10 @@ export default function Admin() {
   );
   const settings = useQuery(api.admin.settings);
   const publicBranding = useQuery(api.admin.publicBranding);
+  const accessRequests = useQuery(
+    api.access.listAccessRequests,
+    access?.admin ? {} : "skip",
+  );
 
   const decide = useMutation(api.workflows.decideApproval);
   const setRole = useMutation(api.admin.setUserRole);
@@ -382,6 +407,21 @@ export default function Admin() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {access.admin && (
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 text-[11.5px]"
+                onClick={() => {
+                  setInviteForm((current) => ({
+                    ...current,
+                    domains: (accessPolicy?.allowedDomains ?? []).join(", "),
+                  }));
+                  setInviteOpen(true);
+                }}
+              >
+                <UserPlus className="size-3.5" /> Invite someone
+              </Button>
+            )}
             <Link
               to="/controls"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[11.5px] font-semibold transition-colors hover:bg-secondary/50"
@@ -451,41 +491,65 @@ export default function Admin() {
           );
         }}
       >
-        <TabsList className="h-8 flex-wrap">
-          <TabsTrigger value="approvals" className="text-xs">
-            Approvals
+        <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <TabsList className="flex h-auto w-full flex-col items-stretch gap-0.5 rounded-2xl border border-border/80 bg-card p-2 panel-shadow lg:sticky lg:top-4">
+          {!approvalsOnly && (
+            <>
+              <p className={ADMIN_SECTION_CLASS}>Team &amp; access</p>
+              <TabsTrigger value="invites" className={ADMIN_TAB_CLASS}>
+                <MailPlus className="size-3.5 shrink-0" /> Invitations
+              </TabsTrigger>
+              <TabsTrigger value="users" className={ADMIN_TAB_CLASS}>
+                <Users className="size-3.5 shrink-0" /> People database
+              </TabsTrigger>
+              <TabsTrigger value="organization" className={ADMIN_TAB_CLASS}>
+                <Network className="size-3.5 shrink-0" /> Organization register
+              </TabsTrigger>
+            </>
+          )}
+          <p className={ADMIN_SECTION_CLASS}>Governance</p>
+          <TabsTrigger value="approvals" className={ADMIN_TAB_CLASS}>
+            <CheckCircle2 className="size-3.5 shrink-0" /> Approvals
           </TabsTrigger>
           {!approvalsOnly && (
-            <TabsTrigger value="users" className="text-xs">
-              People database
-            </TabsTrigger>
+            <>
+              <TabsTrigger value="audit" className={ADMIN_TAB_CLASS}>
+                <ScrollText className="size-3.5 shrink-0" /> Audit trail
+              </TabsTrigger>
+              <TabsTrigger value="automations" className={ADMIN_TAB_CLASS}>
+                <Workflow className="size-3.5 shrink-0" /> Automations
+              </TabsTrigger>
+            </>
           )}
-          {!approvalsOnly && (
-            <TabsTrigger value="audit" className="text-xs">
-              Audit trail
-            </TabsTrigger>
+          {!approvalsOnly && access.admin && (
+            <>
+              <p className={ADMIN_SECTION_CLASS}>
+                OS management · super administrator
+              </p>
+              <TabsTrigger value="connections" className={ADMIN_TAB_CLASS}>
+                <Plug className="size-3.5 shrink-0" /> Connections &amp; Hub
+              </TabsTrigger>
+              <TabsTrigger value="integrations" className={ADMIN_TAB_CLASS}>
+                <Settings2 className="size-3.5 shrink-0" /> Integrations
+              </TabsTrigger>
+              <TabsTrigger value="settings" className={ADMIN_TAB_CLASS}>
+                <Lock className="size-3.5 shrink-0" /> Workspace settings
+              </TabsTrigger>
+            </>
           )}
-          {!approvalsOnly && (
-            <TabsTrigger value="automations" className="text-xs">
-              Automations
-            </TabsTrigger>
-          )}
-          {!approvalsOnly && (
-            <TabsTrigger value="settings" className="text-xs">
-              Workspace settings
-            </TabsTrigger>
-          )}
-          {!approvalsOnly && access?.admin && (
-            <TabsTrigger value="integrations" className="text-xs">
-              Integrations
-            </TabsTrigger>
-          )}
-          {!approvalsOnly && (
-            <TabsTrigger value="connections" className="text-xs">
-              Connections
-            </TabsTrigger>
+          {!approvalsOnly && !access.admin && (
+            <>
+              <p className={ADMIN_SECTION_CLASS}>Workspace</p>
+              <TabsTrigger value="connections" className={ADMIN_TAB_CLASS}>
+                <Plug className="size-3.5 shrink-0" /> Connections
+              </TabsTrigger>
+              <TabsTrigger value="settings" className={ADMIN_TAB_CLASS}>
+                <Settings2 className="size-3.5 shrink-0" /> Workspace settings
+              </TabsTrigger>
+            </>
           )}
         </TabsList>
+        <div className="min-w-0 space-y-3">
 
         {!approvalsOnly && access?.admin && (
           <TabsContent value="integrations" className="mt-3 space-y-3">
@@ -496,12 +560,29 @@ export default function Admin() {
         )}
 
         <TabsContent value="connections" className="mt-3 space-y-3">
-          <SafePanel label="Connected platforms">
-            <SystemsPanel />
-          </SafePanel>
-          <SafePanel label="Connections">
-            <ConnectionsPanel />
-          </SafePanel>
+          {access.admin ? (
+            <>
+              <HubCard />
+              <SafePanel label="Connection key and message log">
+                <ConnectionsPanel />
+              </SafePanel>
+              <SafePanel label="Connected platforms">
+                <SystemsPanel />
+              </SafePanel>
+            </>
+          ) : (
+            <Panel
+              title="Connected systems"
+              description="Only a super administrator can attach or change a system."
+            >
+              <p className="text-[11.5px] leading-5 text-muted-foreground">
+                GatherOS works with the Knowledge Hub and the public website over one
+                signed connection. Ask a super administrator to open
+                Administration → Connections &amp; Hub to see the address, the key and
+                the messages.
+              </p>
+            </Panel>
+          )}
         </TabsContent>
 
         <TabsContent value="approvals" className="mt-3 space-y-3">
@@ -733,6 +814,50 @@ export default function Admin() {
               ))}
             </div>
           </Panel>
+        </TabsContent>
+
+        <TabsContent value="invites" className="mt-3 space-y-3">
+          {access.admin ? (
+            <InvitesTab
+              requests={accessRequests as InviteRow[] | undefined}
+              departments={departmentOptions}
+              onInvite={() => {
+                setInviteForm((current) => ({
+                  ...current,
+                  domains: (accessPolicy?.allowedDomains ?? []).join(", "),
+                }));
+                setInviteOpen(true);
+              }}
+            />
+          ) : (
+            <Panel title="Invitations">
+              <p className="text-[11.5px] leading-5 text-muted-foreground">
+                Only a super administrator can invite a person to the team.
+              </p>
+            </Panel>
+          )}
+        </TabsContent>
+
+        <TabsContent value="organization" className="mt-3 space-y-3">
+          <OrgRegister
+            people={users as Person[] | undefined}
+            departments={
+              Array.isArray(departments)
+                ? undefined
+                : (departments?.departments as OrgDepartment[] | undefined)
+            }
+            onRoleChange={async (person, role) => {
+              try {
+                await setRole({ userId: person._id as never, role });
+                toast.success(`${person.name} is now ${role}`);
+              } catch (err) {
+                toast.error(
+                  err instanceof Error ? err.message : "Could not update role",
+                );
+                throw err;
+              }
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="audit" className="mt-3 space-y-3">
@@ -1298,7 +1423,7 @@ export default function Admin() {
               </Button>
               <p className="text-[11px] leading-4 text-muted-foreground">
                 Records move only when the Hub carries the same connection key.
-                Create or show the key under Administration → Connections.
+                Create or show the key under Administration → Connections &amp; Hub.
               </p>
             </form>
           </Panel>
@@ -1406,6 +1531,8 @@ export default function Admin() {
             </div>
           </Panel>
         </TabsContent>
+        </div>
+        </div>
       </Tabs>
 
       <SummaryStrip

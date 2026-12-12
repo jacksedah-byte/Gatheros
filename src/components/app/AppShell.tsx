@@ -334,6 +334,12 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Settings2,
         module: "admin",
       },
+      {
+        label: "Connections & Hub",
+        to: "/admin?tab=connections",
+        icon: Link2,
+        module: "admin",
+      },
     ],
   },
 ];
@@ -464,7 +470,11 @@ function NavItemRow({
     location.pathname === itemPath &&
     (itemTab
       ? currentTab === itemTab
-      : !(itemPath === "/admin" && currentTab === "approvals"));
+      : !(
+          itemPath === "/admin" &&
+          currentTab !== null &&
+          currentTab !== "invites"
+        ));
   return (
     <NavLink
       to={item.to}
