@@ -61,6 +61,9 @@ const schema = defineSchema(
     users: defineTable({
       name: v.optional(v.string()),
       image: v.optional(v.string()),
+      // Profile photo. The file lives in Convex storage; `image` keeps the
+      // resolved URL so older screens still work.
+      imageStorageId: v.optional(v.id("_storage")),
       email: v.optional(v.string()),
       emailVerificationTime: v.optional(v.number()),
       isAnonymous: v.optional(v.boolean()),

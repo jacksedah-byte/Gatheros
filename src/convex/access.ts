@@ -271,6 +271,7 @@ export const inviteAccess = mutation({
     accessScope: v.string(),
     departmentId: v.optional(v.string()),
     note: v.optional(v.string()),
+    sendEmail: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const viewer = await requireAdmin(ctx);
@@ -328,6 +329,32 @@ export const inviteAccess = mutation({
       userId: viewer.userId,
       name: viewer.name,
     });
+
+    // The invite is only useful when the person receives it. The queued email
+    // leaves from the official workspace sender through the delivery queue.
+    if (args.sendEmail !== false) {
+      const siteUrl = (
+        process.env.SITE_URL ?? "https://thegatheringandco.online"
+      ).replace(/\/$/, "");
+      await ctx.db.insert("outboxMessages", {
+        channel: "email",
+        to: email,
+        subject: "You are invited to GatherOS",
+        body: [
+          `Hello${name ? ` ${name}` : ""},`,
+          `${viewer.name} invited you to GatherOS, the internal workspace of The Gathering & Co.`,
+          `Your access is approved as ${capabilities(role).label}.`,
+          `Sign in at ${siteUrl}/auth with this email address. GatherOS will email you a one-time sign-in code.`,
+          "If you were not expecting this invitation, ignore this email.",
+        ].join("\n\n"),
+        status: "queued",
+        userId: user?._id as never,
+        templateKey: "access_invite",
+        attempts: 0,
+        createdAt: now,
+        createdBy: viewer.userId as never,
+      });
+    }
     return true;
   },
 });

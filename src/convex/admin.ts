@@ -52,9 +52,13 @@ export const myProfile = query({
     const department = normalizedDepartmentId
       ? await ctx.db.get(normalizedDepartmentId)
       : null;
+    const imageUrl = user.imageStorageId
+      ? await ctx.storage.getUrl(user.imageStorageId)
+      : null;
     return {
       name: user.name ?? viewer.name,
       email: user.email ?? null,
+      imageUrl: imageUrl ?? user.image ?? null,
       title: user.title ?? null,
       department: department?.name ?? user.department ?? null,
       departmentRole:
@@ -103,13 +107,16 @@ export const users = query({
       ctx.db.query("users").collect(),
       ctx.db.query("departments").collect(),
     ]);
-    return users.map((u) => {
+    return await Promise.all(users.map(async (u) => {
       const departmentId =
         (u as { departmentId?: string }).departmentId ?? null;
       return {
         _id: u._id,
         name: u.name ?? "Unnamed user",
         email: u.email ?? null,
+        imageUrl: u.imageStorageId
+          ? await ctx.storage.getUrl(u.imageStorageId)
+          : (u.image ?? null),
         role: (u as { gatherRole?: string }).gatherRole ?? "pending",
         departmentId,
         departmentName: departmentId
@@ -122,7 +129,7 @@ export const users = query({
         lastSeenAt: (u as { lastSeenAt?: number }).lastSeenAt ?? null,
         isAnonymous: u.isAnonymous ?? false,
       };
-    });
+    }));
   },
 });
 
@@ -132,13 +139,18 @@ export const directory = query({
     const viewer = await requireViewer(ctx);
     const canSeeEmail = can(viewer.role, "admin", "read");
     const users = await ctx.db.query("users").collect();
-    return users.map((u) => ({
-      _id: u._id,
-      name: u.name ?? u.email?.split("@")[0] ?? "Team member",
-      // Assignee pickers only need names. Email addresses are personal data and
-      // are limited to roles that can administer the user directory.
-      email: canSeeEmail ? (u.email ?? null) : null,
-    }));
+    return await Promise.all(
+      users.map(async (u) => ({
+        _id: u._id,
+        name: u.name ?? u.email?.split("@")[0] ?? "Team member",
+        imageUrl: u.imageStorageId
+          ? await ctx.storage.getUrl(u.imageStorageId)
+          : (u.image ?? null),
+        // Assignee pickers only need names. Email addresses are personal data and
+        // are limited to roles that can administer the user directory.
+        email: canSeeEmail ? (u.email ?? null) : null,
+      })),
+    );
   },
 });
 
@@ -464,6 +476,92 @@ export const setBrandAsset = mutation({
       name: viewer.name,
     });
     return await readBranding(ctx);
+  },
+});
+
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+
+/** A short-lived upload URL for the signed-in user's profile photo. */
+export const createAvatarUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireViewer(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/** Store a profile photo for the signed-in user. */
+export const setAvatar = mutation({
+  args: { storageId: v.id("_storage") },
+  handler: async (ctx, args) => {
+    const viewer = await requireViewer(ctx);
+    const user = await ctx.db.get(viewer.userId);
+    if (!user) throw new ConvexError("Your account could not be found.");
+    const metadata = await ctx.db.system.get("_storage", args.storageId);
+    if (!metadata) {
+      throw new ConvexError("The uploaded photo could not be found. Try again.");
+    }
+    if (!metadata.contentType?.startsWith("image/")) {
+      await ctx.storage.delete(args.storageId);
+      throw new ConvexError("Profile photos must be JPG, PNG, WebP or GIF files.");
+    }
+    if (metadata.size > AVATAR_MAX_BYTES) {
+      await ctx.storage.delete(args.storageId);
+      throw new ConvexError("Profile photos must be 5 MB or smaller.");
+    }
+    const previous = (user as { imageStorageId?: string }).imageStorageId;
+    const url = await ctx.storage.getUrl(args.storageId);
+    await ctx.db.patch(viewer.userId, {
+      imageStorageId: args.storageId,
+      image: url ?? undefined,
+    });
+    if (previous && previous !== args.storageId) {
+      try {
+        await ctx.storage.delete(previous as never);
+      } catch {
+        // The older file may already be gone; the new photo is still valid.
+      }
+    }
+    await logAudit(ctx, {
+      action: "avatar_updated",
+      entity: "users",
+      entityId: viewer.userId,
+      summary: `${viewer.name} updated their profile photo.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return { imageUrl: url };
+  },
+});
+
+/** Remove the signed-in user's profile photo. */
+export const removeAvatar = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireViewer(ctx);
+    const user = await ctx.db.get(viewer.userId);
+    if (!user) throw new ConvexError("Your account could not be found.");
+    const previous = (user as { imageStorageId?: string }).imageStorageId;
+    await ctx.db.patch(viewer.userId, {
+      imageStorageId: undefined,
+      image: undefined,
+    });
+    if (previous) {
+      try {
+        await ctx.storage.delete(previous as never);
+      } catch {
+        // Already removed.
+      }
+    }
+    await logAudit(ctx, {
+      action: "avatar_removed",
+      entity: "users",
+      entityId: viewer.userId,
+      summary: `${viewer.name} removed their profile photo.`,
+      userId: viewer.userId,
+      name: viewer.name,
+    });
+    return true;
   },
 });
 

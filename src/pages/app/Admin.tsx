@@ -27,7 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { dateTime, KES, num, titleCase } from "@/lib/format";
+import { dateTime, initials, KES, num, titleCase } from "@/lib/format";
 import { ROLES } from "@/lib/options";
 import { useMutation, useQuery } from "convex/react";
 import {
@@ -36,6 +36,7 @@ import {
   Building2,
   CheckCircle2,
   Database,
+  MailPlus,
   Play,
   RotateCcw,
   Settings2,
@@ -537,6 +538,22 @@ export default function Admin() {
         <TabsContent value="users" className="mt-3 space-y-3">
           {access.admin ? (
             <div className="border border-border/80 bg-card panel-shadow overflow-hidden rounded-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2.5">
+                <p className="text-[11.5px] leading-4 text-muted-foreground">
+                  Invite someone with their official email address and choose
+                  their role. The invite email comes from the workspace sender.
+                </p>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5 text-[11.5px]"
+                >
+                  <Link to="/cms?tab=access">
+                    <MailPlus className="size-3.5" /> Invite someone
+                  </Link>
+                </Button>
+              </div>
               <DataTable
                 rows={(users ?? []).map((u) => ({ ...u }))}
                 searchKeys={["name", "email", "role", "departmentName"]}
@@ -547,11 +564,24 @@ export default function Admin() {
                     key: "name",
                     header: "User",
                     render: (row) => (
-                      <div>
-                        <p className="font-medium">{row.name as string}</p>
-                        <p className="text-[11.5px] text-muted-foreground">
-                          {(row.email as string) ?? "No email"}
-                        </p>
+                      <div className="flex items-center gap-2">
+                        {row.imageUrl ? (
+                          <img
+                            src={row.imageUrl as string}
+                            alt={`${row.name as string} profile photo`}
+                            className="size-7 shrink-0 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-foreground">
+                            {initials(row.name as string)}
+                          </span>
+                        )}
+                        <div>
+                          <p className="font-medium">{row.name as string}</p>
+                          <p className="text-[11.5px] text-muted-foreground">
+                            {(row.email as string) ?? "No email"}
+                          </p>
+                        </div>
                       </div>
                     ),
                   },

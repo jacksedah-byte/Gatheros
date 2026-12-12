@@ -144,7 +144,9 @@ export function AccessApprovalPanel({
           departmentId: form.departmentId || undefined,
           note: form.note || undefined,
         });
-        toast.success("Access approved. A sign-in code can now be sent.");
+        toast.success(
+          "Access approved and an invite email was queued for the person.",
+        );
       } else if (dialog.mode === "approve") {
         await approveAccess({
           requestId: dialog.request._id,
@@ -352,7 +354,7 @@ export function AccessApprovalPanel({
             </DialogTitle>
             <DialogDescription>
               {dialog?.mode === "invite"
-                ? "Pre-approve an email address and assign the role and scope it will receive when it first signs in."
+                ? "Pre-approve an email address, assign the role and scope it will receive, and send the invite email."
                 : dialog?.mode === "reject"
                   ? `Close the request from ${dialog.request.email} without granting workspace access.`
                   : `Assign the role and record scope for ${dialog?.request.email ?? "this request"}.`}

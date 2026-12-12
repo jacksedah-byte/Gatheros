@@ -1,7 +1,7 @@
 import { AppErrorBoundary } from "@/components/app/AppErrorBoundary";
 import { BrandMark } from "@/components/BrandMark";
 import { useBranding } from "@/hooks/use-branding";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1055,6 +1055,7 @@ function Topbar({
   const { start: startTour } = useTours();
   const { appName } = useBranding();
   const me = useQuery(api.overview.me);
+  const profile = useQuery(api.admin.myProfile);
   const access = useQuery(api.admin.myAccess);
   const notifications = useQuery(api.overview.notifications);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -1193,6 +1194,13 @@ function Topbar({
               data-tour="account"
             >
               <Avatar className="size-8 shadow-sm">
+                {profile?.imageUrl && (
+                  <AvatarImage
+                    src={profile.imageUrl}
+                    alt={user?.name ?? "Profile photo"}
+                    className="object-cover"
+                  />
+                )}
                 <AvatarFallback className="bg-[linear-gradient(135deg,#0B6B4F,#155F8D)] text-[10px] font-semibold text-white">
                   {initials(user?.name ?? user?.email)}
                 </AvatarFallback>
@@ -1300,6 +1308,9 @@ export function AppShell() {
   const welcome = useQuery(api.studio.welcomeTour);
   const profile = useQuery(api.admin.myProfile);
   const updateProfile = useMutation(api.admin.updateProfile);
+  const createAvatarUploadUrl = useMutation(api.admin.createAvatarUploadUrl);
+  const setAvatar = useMutation(api.admin.setAvatar);
+  const removeAvatar = useMutation(api.admin.removeAvatar);
   const reportClientError = useMutation(api.operations.reportClientError);
   const { dark, setDark } = useTheme();
   const [collapsed, setCollapsed] = useState(
@@ -1309,6 +1320,8 @@ export function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const avatarInput = useRef<HTMLInputElement>(null);
   const [profileForm, setProfileForm] = useState({
     name: "",
     title: "",
@@ -1330,6 +1343,39 @@ export function AppShell() {
     localStorage.setItem("gatheros:nav-collapsed", collapsed ? "1" : "0");
   }, [collapsed]);
 
+
+  const uploadAvatar = async (file: File | null | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Choose an image file (JPG, PNG, WebP or GIF).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Profile photos must be 5 MB or smaller.");
+      return;
+    }
+    setAvatarSaving(true);
+    try {
+      const postUrl = await createAvatarUploadUrl({});
+      const response = await fetch(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!response.ok) throw new Error("The photo upload failed. Try again.");
+      const body = (await response.json()) as { storageId?: string };
+      if (!body.storageId)
+        throw new Error("The upload did not return a stored photo.");
+      await setAvatar({ storageId: body.storageId as never });
+      toast.success("Profile photo updated");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not upload the photo",
+      );
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
 
   const openProfile = () => {
     setProfileForm({
@@ -1586,6 +1632,75 @@ export function AppShell() {
               }
             }}
           >
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 p-2.5">
+              <Avatar className="size-14 shadow-sm">
+                {profile?.imageUrl && (
+                  <AvatarImage
+                    src={profile.imageUrl}
+                    alt={profile.name ?? "Profile photo"}
+                    className="object-cover"
+                  />
+                )}
+                <AvatarFallback className="bg-[linear-gradient(135deg,#0B6B4F,#155F8D)] text-sm font-semibold text-white">
+                  {initials(profile?.name ?? profile?.email)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap gap-1.5">
+                  <input
+                    ref={avatarInput}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(event) => {
+                      void uploadAvatar(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11.5px]"
+                    disabled={avatarSaving}
+                    onClick={() => avatarInput.current?.click()}
+                  >
+                    {avatarSaving
+                      ? "Uploading…"
+                      : profile?.imageUrl
+                        ? "Change photo"
+                        : "Upload photo"}
+                  </Button>
+                  {profile?.imageUrl && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11.5px] text-red-700"
+                      disabled={avatarSaving}
+                      onClick={async () => {
+                        try {
+                          await removeAvatar({});
+                          toast.success("Profile photo removed");
+                        } catch (err) {
+                          toast.error(
+                            err instanceof Error
+                              ? err.message
+                              : "Could not remove the photo",
+                          );
+                        }
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[10.5px] leading-4 text-muted-foreground">
+                  JPG, PNG, WebP or GIF up to 5 MB. Your photo appears on
+                  approvals, activity and the team directory.
+                </p>
+              </div>
+            </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Full name</Label>
               <Input
