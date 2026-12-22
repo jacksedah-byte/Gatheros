@@ -1,6 +1,10 @@
 /**
- * What GatherOS tells the Knowledge Hub and the website when records change. Called from
- * records.create and records.update; delivery is through the outbox in tgc.ts.
+ * What GatherOS tells the other systems when records change. Called from records.create and
+ * records.update; delivery is through the outbox in tgc.ts.
+ *
+ * Knowledge Hub: people, deals, projects, suppliers. Website: confirmed events, case studies.
+ * Social Studio: every event (so coverage can be planned early). Social Studio and the Vault:
+ * people changes, when the People system is not the one connected (it reports leavers itself).
  */
 import type { MutationCtx } from "./_generated/server";
 import { emit } from "./tgc";
@@ -8,6 +12,21 @@ import { tierOfRole } from "./teamCalendar";
 
 type Row = Record<string, unknown>;
 const str = (x: unknown) => (typeof x === "string" ? x : "");
+
+/** Sends only to systems that are actually connected, so an unused system never fills the outbox. */
+async function emitToConnected(ctx: MutationCtx, names: string[], type: string, payload: unknown) {
+  const s = await ctx.db.query("tgcSettings").withIndex("by_key", (q) => q.eq("key", "main")).first();
+  const connected = new Set((s?.peers ?? []).map((p) => p.name));
+  const targets = names.filter((n) => connected.has(n));
+  if (targets.length) await emit(ctx, targets, type, payload);
+}
+
+function eventStatus(status: string) {
+  if (status === "cancelled") return "cancelled";
+  if (status === "live") return "live";
+  if (status === "completed" || status === "closed") return "done";
+  return "planned";
+}
 
 function base() {
   return (process.env.SITE_URL || "").replace(/\/+$/, "");
@@ -25,6 +44,11 @@ export async function afterRecordWrite(ctx: MutationCtx, table: string, id: stri
     const wasEnded = before ? str(before.status) === "ended" || str(before.status) === "inactive" : false;
     await emit(ctx, "hub", "person.upserted", { email, name: str(after.name), roleTitle: str(after.roleTitle), department: str(after.department), status: ended ? "left" : status || "active", tier: tierOfRole(user?.gatherRole as string | undefined) });
     if (ended && !wasEnded) await emit(ctx, "hub", "person.left", { email, name: str(after.name), department: str(after.department), leftOn: now });
+    const peersOfPeople = await ctx.db.query("tgcSettings").withIndex("by_key", (q) => q.eq("key", "main")).first();
+    if (!(peersOfPeople?.peers ?? []).some((p) => p.name === "people")) {
+      await emitToConnected(ctx, ["social", "vault"], "person.upserted", { email, name: str(after.name), roleTitle: str(after.roleTitle), status: ended ? "left" : status || "active" });
+      if (ended && !wasEnded) await emitToConnected(ctx, ["social", "vault"], "person.left", { email, name: str(after.name) });
+    }
     if (before && str(before.status) === "applicant" && !ended && status !== "applicant") await emit(ctx, "hub", "person.accepted", { email, name: str(after.name), roleTitle: str(after.roleTitle) });
     return;
   }
@@ -48,6 +72,21 @@ export async function afterRecordWrite(ctx: MutationCtx, table: string, id: stri
     return;
   }
   if (table === "events") {
+    const changed = !before || ["title", "startDate", "endDate", "status", "venueId", "description"].some((k) => before[k] !== after[k]);
+    if (changed) {
+      const place = typeof after.venueId === "string" ? ((await ctx.db.get(after.venueId as never)) as Row | null) : null;
+      const status = eventStatus(str(after.status));
+      await emitToConnected(ctx, ["social"], status === "cancelled" ? "event.cancelled" : before ? "event.updated" : "event.created", {
+        ref: id,
+        name: str(after.title),
+        startsOn: typeof after.startDate === "number" ? new Date(after.startDate).toISOString().slice(0, 16) : null,
+        endsOn: typeof after.endDate === "number" ? new Date(after.endDate).toISOString().slice(0, 16) : null,
+        venue: str(place?.name) || null,
+        summary: str(after.description) || null,
+        status,
+        url: link(`/events/${id}`),
+      });
+    }
     const publishable = ["confirmed", "published", "live", "open"].includes(str(after.status)) || ["promotion", "registration", "confirmed"].includes(str(after.stage));
     if (!publishable) return;
     const venue = typeof after.venueId === "string" ? ((await ctx.db.get(after.venueId as never)) as Row | null) : null;

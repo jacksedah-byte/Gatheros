@@ -1,12 +1,14 @@
 /**
- * What GatherOS does with messages from the Knowledge Hub and the website, and how it answers
- * their questions. Messages are signed and checked in tgc.ts before they reach here.
+ * What GatherOS does with messages from the company's other systems (Knowledge Hub, website,
+ * People, Social Studio, IP & Systems Vault, GATHER GROWTH), and how it answers their questions.
+ * Messages are signed and checked in tgc.ts before they reach here.
  */
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { notify } from "./lib/audit";
 import { remoteCalendar } from "./teamCalendar";
+import { systemLabel } from "./tgc";
 
 const str = (x: unknown) => (typeof x === "string" ? x.trim() : "");
 const lower = (x: unknown) => str(x).toLowerCase();
@@ -50,10 +52,75 @@ async function upsertPerson(ctx: MutationCtx, p: { email: string; name: string; 
 
 export const handle = internalMutation({
   args: { from: v.string(), type: v.string(), payload: v.any() },
-  handler: async (ctx, { type, payload }) => {
+  handler: async (ctx, { from, type, payload }) => {
     const p = (payload ?? {}) as Record<string, unknown>;
     const now = Date.now();
     switch (type) {
+      /* ---------- from every system: the ecosystem feed ---------- */
+      case "activity.logged": {
+        const title = str(p.title).slice(0, 300);
+        if (!title) return;
+        const severity = ["info", "notice", "warning"].includes(str(p.severity)) ? str(p.severity) : "info";
+        const url = /^https:\/\//.test(str(p.url)) ? str(p.url).slice(0, 500) : undefined;
+        await ctx.db.insert("ecosystemFeed", {
+          system: from,
+          kind: str(p.kind).slice(0, 60) || "activity",
+          title,
+          details: str(p.details).slice(0, 1000) || undefined,
+          ref: str(p.ref).slice(0, 120) || undefined,
+          actor: str(p.actor).slice(0, 120) || undefined,
+          severity,
+          url,
+          at: Number(p.at) || now,
+          receivedAt: now,
+        });
+        if (severity === "warning") await notify(ctx, { audienceRole: "super_admin", type: "system", title, body: str(p.details).slice(0, 240) || `Reported by ${systemLabel(from)}.`, link: "/admin?tab=connections", priority: "high" });
+        return;
+      }
+
+      /* ---------- from the People system ---------- */
+      case "person.upserted": {
+        if (from !== "people") return;
+        const email = lower(p.email);
+        if (!email) return;
+        const left = str(p.status) === "left";
+        await upsertPerson(ctx, { email, name: str(p.name) || email, roleTitle: str(p.roleTitle) || undefined, status: left ? "ended" : str(p.status) === "onboarding" ? "onboarding" : "active" });
+        return;
+      }
+      case "person.left": {
+        if (from !== "people") return;
+        const email = lower(p.email);
+        if (!email) return;
+        await upsertPerson(ctx, { email, name: str(p.name) || email, status: "ended", notes: `Marked as left in the People system on ${new Date(now).toISOString().slice(0, 10)}.` });
+        await notify(ctx, { audienceRole: "hr_admin", type: "people", title: `${str(p.name) || email} has left`, body: "Recorded from the People system. Access to Social Studio and the Vault is suspended automatically; reassign their work.", link: "/people" });
+        return;
+      }
+
+      /* ---------- from GATHER GROWTH (commercial pipeline) ---------- */
+      case "client.upserted":
+      case "deal.won": {
+        if (from === "hub" || from === "website") return;
+        const c = ((p.client && typeof p.client === "object" ? p.client : p) ?? {}) as Record<string, unknown>;
+        const name = (str(c.name) || str(c.organisation) || str(p.client)).slice(0, 200);
+        if (!name) return;
+        const orgs = await ctx.db.query("organisations").take(5000);
+        let org = orgs.find((o) => norm(o.name) === norm(name));
+        if (!org) {
+          const id = await ctx.db.insert("organisations", { ref: code("ORG"), name, industry: str(c.sector) || str(c.industry) || undefined, website: str(c.website) || undefined, email: lower(c.email) || undefined, type: type === "deal.won" ? "client" : "prospect", accountStatus: type === "deal.won" ? "active" : "prospect", notes: `Added from ${systemLabel(from)}.`, createdAt: now });
+          org = (await ctx.db.get(id))!;
+        } else if (type === "deal.won" && org.type !== "client") {
+          await ctx.db.patch(org._id, { type: "client", accountStatus: "active" });
+        }
+        if (type !== "deal.won") return;
+        const title = (str(p.title) || `${name} engagement`).slice(0, 200);
+        const projects = await ctx.db.query("projects").take(5000);
+        if (!projects.some((x) => norm(x.name) === norm(title) && x.organisationId === org!._id)) {
+          await ctx.db.insert("projects", { code: code("PRJ"), name: title, organisationId: org._id, description: str(p.summary) || undefined, budget: typeof p.value === "number" ? p.value : undefined, currency: str(p.currency) || "KES", priority: "medium", status: "planning", health: "on_track", createdAt: now, updatedAt: now });
+        }
+        await notify(ctx, { audienceRole: "super_admin", type: "lead", title: `Deal won: ${name}`, body: `From ${systemLabel(from)}. A project was opened in planning; assign a manager.`, link: "/projects", priority: "high" });
+        await notify(ctx, { audienceRole: "bd_manager", type: "lead", title: `Deal won: ${name}`, body: "The client and a planning project are now in GatherOS.", link: "/projects" });
+        return;
+      }
       /* ---------- from the Knowledge Hub ---------- */
       case "person.nda_signed": {
         const email = lower(p.email);
@@ -117,7 +184,7 @@ export const handle = internalMutation({
           phone: str(p.phone) || undefined,
           opportunityType: str(p.kind) || str(p.subject) || "Website enquiry",
           description: str(p.message) || undefined,
-          source: `Website${p.landingPath ? ` (${str(p.landingPath)})` : ""}`,
+          source: from === "growth" ? "GATHER GROWTH" : `Website${p.landingPath ? ` (${str(p.landingPath)})` : ""}`,
           receivedAt: now,
           priority: partnership ? "high" : "medium",
           qualification: "unqualified",
@@ -169,6 +236,12 @@ export const answer = internalQuery({
   handler: async (ctx, { type, payload }) => {
     const p = (payload ?? {}) as Record<string, unknown>;
     if (type === "calendar") return remoteCalendar(ctx, { viewer: p.viewer, scope: p.scope, from: Number(p.from), to: Number(p.to), departmentsByEmail: p.departmentsByEmail });
+    if (type === "events") {
+      // Upcoming events, for Social Studio and the website to plan around.
+      const now = Date.now();
+      const rows = await ctx.db.query("events").withIndex("by_start", (q) => q.gte("startDate", now - 86_400_000)).take(100);
+      return rows.filter((e) => e.status !== "cancelled").map((e) => ({ ref: e._id, code: e.code, name: e.title, startsOn: new Date(e.startDate).toISOString(), endsOn: new Date(e.endDate).toISOString(), status: e.status }));
+    }
     return null;
   },
 });

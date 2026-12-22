@@ -1634,6 +1634,21 @@ const schema = defineSchema(
     }),
 
     // ── Connection with the Knowledge Hub and the website (see tgc.ts) ─────────
+    // One line per notable action in any connected system (Social Studio, the Vault, GATHER GROWTH, People…).
+    ecosystemFeed: defineTable({
+      system: v.string(),
+      kind: v.string(),
+      title: v.string(),
+      details: optionalText,
+      ref: optionalText,
+      actor: optionalText,
+      severity: v.string(), // info | notice | warning
+      url: optionalText,
+      at: v.number(),
+      receivedAt: v.number(),
+    })
+      .index("by_received", ["receivedAt"])
+      .index("by_system", ["system", "receivedAt"]),
     tgcSettings: defineTable({
       key: v.string(),
       secret: v.optional(v.string()),
