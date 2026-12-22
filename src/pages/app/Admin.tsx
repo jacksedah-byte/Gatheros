@@ -12,6 +12,7 @@ import { SafePanel } from "@/components/app/SafePanel";
 import { ConnectionsPanel } from "@/components/connections/ConnectionsPanel";
 import { IntegrationsPanel } from "@/components/connections/IntegrationsPanel";
 import { SystemsPanel } from "@/components/connections/SystemsPanel";
+import { EcosystemFeedPanel } from "@/components/connections/EcosystemFeedPanel";
 import { UserChecklistDialog } from "@/components/admin/UserChecklistDialog";
 import {
   Dialog,
@@ -382,6 +383,9 @@ export default function Admin() {
         <TabsContent value="connections" className="mt-3 space-y-3">
           <SafePanel label="Connected platforms">
             <SystemsPanel />
+          </SafePanel>
+          <SafePanel label="Ecosystem activity">
+            <EcosystemFeedPanel />
           </SafePanel>
           <SafePanel label="Connections">
             <ConnectionsPanel />

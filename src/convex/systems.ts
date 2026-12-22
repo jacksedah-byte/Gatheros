@@ -2,7 +2,8 @@
  * The systems that work with GatherOS, and how records move between them.
  *
  * The connection itself lives in convex/tgc.ts: it signs every message, keeps an outbox and
- * retries. tgc.ts names the Knowledge Hub and the website. This file lets an administrator
+ * retries. Every system that runs the shared code (Hub, website, People, GATHER GROWTH, Social Studio, Vault)
+ * is known by name. This file lets an administrator
  * add another platform we own to the same list, so messages addressed to it are queued and
  * delivered with no code change, and send a full set of our records with `push`.
  */
@@ -13,7 +14,7 @@ import { getViewer } from "./lib/access";
 import { APPS, PLATFORMS, PLATFORM_NAME, CONNECTION_URL, platformLabel } from "../lib/systems";
 import { emit } from "./tgc";
 
-const OWN_NAMES = ["hub", "website"] as const;
+const OWN_NAMES = ["hub", "website", "people", "growth", "social", "vault"] as const;
 type OwnName = (typeof OWN_NAMES)[number];
 
 function selfUrl() {

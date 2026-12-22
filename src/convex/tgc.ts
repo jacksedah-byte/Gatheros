@@ -17,8 +17,26 @@ import { getViewer } from "./lib/access";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const SELF = "os" as const;
-export type SystemName = "hub" | "os" | "website";
-export const SYSTEM_LABEL: Record<SystemName, string> = { hub: "Knowledge Hub", os: "GatherOS", website: "Website" };
+/** Any system connected with the shared key has a short name, for example "os" or "website". */
+export type SystemName = string;
+export const SYSTEM_LABEL: Record<string, string> = {
+  hub: "Knowledge Hub",
+  os: "GatherOS",
+  website: "Website",
+  people: "People & Organisation",
+  growth: "GATHER GROWTH",
+  social: "Social Studio",
+  vault: "IP & Systems Vault",
+  brand: "Brand & Marketing OS",
+  finance: "Finance & Accounting",
+  crm: "Partnerships & CRM",
+  portal: "Client & partner portal",
+};
+/** The display name of a connected system; a new system is shown by its own name. */
+export function systemLabel(name: string) {
+  return SYSTEM_LABEL[name] ?? name.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+const PEER_NAME = /^[a-z][a-z0-9-]{1,23}$/;
 const MAX_SKEW = 10 * 60_000;
 const BACKOFF = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3600_000, 6 * 3600_000, 12 * 3600_000, 24 * 3600_000];
 
@@ -139,7 +157,7 @@ export const deliver = internalAction({
     const data = await ctx.runQuery(internal.tgc.outboxItem, { id });
     if (!data || data.msg.status === "sent") return;
     if (!data.secret || !data.peer) {
-      await ctx.runMutation(internal.tgc.markDelivery, { id, error: `Not connected to ${SYSTEM_LABEL[data.msg.to as SystemName] ?? data.msg.to} yet` });
+      await ctx.runMutation(internal.tgc.markDelivery, { id, error: `Not connected to ${systemLabel(data.msg.to)} yet` });
       return;
     }
     try {
@@ -168,7 +186,7 @@ async function verify(request: Request, secret: string | undefined) {
   const signature = request.headers.get("X-TGC-Signature") ?? "";
   const text = await request.text();
   if (!secret) return { ok: false as const, status: 503, error: "This system has no connection key yet." };
-  if (!["hub", "os", "website"].includes(from) || from === SELF) return { ok: false as const, status: 400, error: "Unknown sender." };
+  if (!PEER_NAME.test(from) || from === SELF) return { ok: false as const, status: 400, error: "Unknown sender." };
   if (!time || Math.abs(Date.now() - time) > MAX_SKEW) return { ok: false as const, status: 401, error: "Message too old." };
   if (!same(signature, await sign(secret, `${time}.${text}`))) return { ok: false as const, status: 401, error: "Bad signature." };
   return { ok: true as const, from: from as SystemName, body: JSON.parse(text || "{}") as Record<string, unknown> };
@@ -276,7 +294,7 @@ export const status = query({
       self: SELF,
       selfUrl: selfUrl(),
       hasKey: Boolean(s?.secret),
-      peers: (s?.peers ?? []).map((p) => ({ name: p.name, label: SYSTEM_LABEL[p.name as SystemName] ?? p.name, url: p.url, connectedAt: p.connectedAt ?? null, lastSeenAt: p.lastSeenAt ?? null })),
+      peers: (s?.peers ?? []).map((p) => ({ name: p.name, label: systemLabel(p.name), url: p.url, connectedAt: p.connectedAt ?? null, lastSeenAt: p.lastSeenAt ?? null })),
       waiting: waiting.length,
       failed: failing.length,
       outbox: recentOut.map((m) => ({ id: m._id, to: m.to, type: m.type, status: m.status, attempts: m.attempts, lastError: m.lastError ?? null, createdAt: m.createdAt, sentAt: m.sentAt ?? null })),
@@ -323,7 +341,8 @@ export const connect = action({
     const userId = await getAuthUserId(ctx);
     if (!userId || !(await ctx.runQuery(internal.tgc.adminCheck, { userId: userId as Id<"users"> }))) throw new Error("Only administrators can manage connections.");
     const url = a.url.trim().replace(/\/+$/, "").replace(/\.convex\.cloud$/, ".convex.site");
-    if (!/^https:\/\/[a-z0-9-]+\.convex\.site$/.test(url)) throw new Error("Use the connection address shown in the other system's settings, like https://name-123.convex.site");
+    // Any system on the network can be connected by its https address (Convex, Cloudflare, or any host).
+    if (!/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[a-z0-9._~\/-]*)?$/i.test(url)) throw new Error("Use the connection address shown in the other system's settings, starting with https://");
     if (a.key) {
       if (!/^tgc_[a-f0-9]{64}$/.test(a.key.trim())) throw new Error("That doesn't look like a connection key.");
       await ctx.runMutation(internal.tgc.setKey, { secret: a.key.trim() });
