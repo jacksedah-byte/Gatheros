@@ -17,6 +17,7 @@ import {
   useLocation,
 } from "react-router";
 import "./index.css";
+import { HOLIDAY_LOGO, holidayLogoOn } from "@/lib/holiday";
 
 // Lazy load route components for better code splitting
 const Landing = lazy(() => import("./pages/Landing.tsx"));
@@ -125,7 +126,7 @@ class RootErrorBoundary extends React.Component<
         <div className="surface-glow flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
           <div className="panel-shadow w-full max-w-lg rounded-3xl border border-border/80 bg-card p-7 text-center">
             <img
-              src="/logo.png"
+              src={holidayLogoOn() ? HOLIDAY_LOGO : "/logo.png"}
               alt="GatherOS"
               className="mx-auto size-10 rounded-xl"
             />
