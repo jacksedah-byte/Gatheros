@@ -12,17 +12,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/convex/_generated/api";
 import { date, num } from "@/lib/format";
 import { opt } from "@/lib/options";
-import { useMutation, useQuery } from "convex/react";
-import { Eye, Megaphone, MousePointerClick, PenLine } from "lucide-react";
-import { toast } from "sonner";
+import { useQuery } from "convex/react";
+import { ExternalLink, Eye, Megaphone, MousePointerClick, PenLine } from "lucide-react";
+
+const SOCIAL_STUDIO = "https://studio.thegatheringandco.online";
 
 export default function Marketing() {
   const campaigns = useQuery(api.records.list, { entity: "campaigns" });
   const content = useQuery(api.records.list, { entity: "marketingContent" });
   const events = useQuery(api.records.list, { entity: "events" });
-  const access = useQuery(api.admin.myAccess);
-  const canWrite = Boolean(access?.modules.marketing.write);
-  const update = useMutation(api.records.update);
 
   const eventOptions = (events ?? []).map((e) => ({
     value: e._id as string,
@@ -129,10 +127,24 @@ export default function Marketing() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Module 13 · Marketing & Communications"
-        title="Marketing operations"
-        description="Campaigns, content approvals and performance. Nothing publishes without review, and metrics come from the platform that recorded them."
+        eyebrow="Module 13 · Social & communications"
+        title="Social & communications"
+        description="Social Studio is the company's social media system. Posts and campaigns are planned, approved and published there; this page shows what Social Studio sends to GatherOS, so departments can see it next to events and projects."
+        actions={
+          <Button asChild size="sm">
+            <a href={SOCIAL_STUDIO} target="_blank" rel="noreferrer">
+              Open Social Studio <ExternalLink className="ml-1 size-3.5" />
+            </a>
+          </Button>
+        }
       />
+      <Panel title="How this works">
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
+          Social Studio runs on its own at studio.thegatheringandco.online. When a post goes live, a post is scheduled or a
+          campaign changes, Social Studio sends the update here and it appears below. To write, change, approve or publish
+          anything, open Social Studio. Events from GatherOS are sent the other way, so the social team can plan coverage.
+        </p>
+      </Panel>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MetricTile
@@ -180,6 +192,9 @@ export default function Marketing() {
         <TabsContent value="content" className="mt-3">
           <EntityManager
             entity="marketingContent"
+            readOnly
+            emptyTitle="Nothing from Social Studio yet"
+            emptyDescription="Posts appear here when Social Studio schedules or publishes them."
             singular="Content item"
             plural="Content"
             rows={content}
@@ -232,79 +247,14 @@ export default function Marketing() {
             ]}
             detailExtra={(row) => (
               <div className="flex flex-wrap gap-2">
-                {canWrite && row.approvalStatus === "draft" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={async () => {
-                      try {
-                        await update({
-                          entity: "marketingContent",
-                          id: row._id,
-                          values: { approvalStatus: "review" },
-                        });
-                        toast.success("Sent for review");
-                      } catch (err) {
-                        toast.error(
-                          err instanceof Error
-                            ? err.message
-                            : "Could not update content",
-                        );
-                      }
-                    }}
-                  >
-                    Submit for review
+                {row.link ? (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={String(row.link)} target="_blank" rel="noreferrer">View the post <ExternalLink className="ml-1 size-3.5" /></a>
                   </Button>
-                )}
-                {canWrite && row.approvalStatus === "review" && (
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      try {
-                        await update({
-                          entity: "marketingContent",
-                          id: row._id,
-                          values: { approvalStatus: "approved" },
-                        });
-                        toast.success("Content approved");
-                      } catch (err) {
-                        toast.error(
-                          err instanceof Error
-                            ? err.message
-                            : "Could not approve content",
-                        );
-                      }
-                    }}
-                  >
-                    Approve content
-                  </Button>
-                )}
-                {canWrite && row.approvalStatus === "approved" && (
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      try {
-                        await update({
-                          entity: "marketingContent",
-                          id: row._id,
-                          values: {
-                            approvalStatus: "published",
-                            publishAt: Date.now(),
-                          },
-                        });
-                        toast.success("Marked published");
-                      } catch (err) {
-                        toast.error(
-                          err instanceof Error
-                            ? err.message
-                            : "Could not publish content",
-                        );
-                      }
-                    }}
-                  >
-                    Mark published
-                  </Button>
-                )}
+                ) : null}
+                <Button asChild size="sm" variant="outline">
+                  <a href={`${SOCIAL_STUDIO}/content`} target="_blank" rel="noreferrer">Open in Social Studio <ExternalLink className="ml-1 size-3.5" /></a>
+                </Button>
               </div>
             )}
           />
@@ -313,6 +263,9 @@ export default function Marketing() {
         <TabsContent value="campaigns" className="mt-3 space-y-3">
           <EntityManager
             entity="campaigns"
+            readOnly
+            emptyTitle="No campaigns from Social Studio yet"
+            emptyDescription="Campaigns appear here when they are created or change status in Social Studio."
             singular="Campaign"
             plural="Campaigns"
             rows={campaigns}

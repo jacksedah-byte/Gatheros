@@ -172,7 +172,7 @@ export const MODULE_TABLE = [
   ["Procurement", "Purchase requests, quotes and purchase orders.", "Operations, Finance"],
   ["Suppliers & Venues", "Supplier records, rates, compliance and venue details.", "Operations, Production"],
   ["Guests & Registration", "Guest lists, tickets, approvals and check-in.", "Production, Marketing, Crew"],
-  ["Marketing & Comms", "Campaigns, content approvals and performance.", "Marketing, Creative"],
+  ["Social & comms", "What Social Studio sends: published and scheduled posts, and campaigns.", "Marketing, Creative"],
   ["Stakeholder portals", "Private links for clients and suppliers to see agreed updates.", "BD, Operations"],
   ["People & Workforce", "Team profiles, contractors, availability and timesheets.", "Personnel, Operations"],
   ["Assets & Inventory", "Equipment, locations, maintenance and availability.", "Operations, Production"],
@@ -185,7 +185,7 @@ export const MODULE_TABLE = [
   ["Intelligence", "Decision support and scenario planning.", "Leadership"],
   ["GatherOS Assistant", "Ask questions about the records you can already see.", "Everyone with access"],
   ["CMS & Departments", "Website content, departments and access approvals.", "Marketing, Super Administrator"],
-  ["Studio", "Brand, public pages, theme and organisation-wide wording.", "Super Administrator"],
+  ["Page builder", "Brand, public pages, theme and organisation-wide wording.", "Super Administrator"],
 ];
 
 export const FAQ_ITEMS = [

@@ -137,7 +137,7 @@ export const TOURS: Tour[] = [
     minutes: 1,
     module: "studio",
     steps: [
-      { route: "/app/studio", target: HEADER, title: "Studio", body: "The control room for the brand, public pages, theme, organisation wording and the public face of GatherOS." },
+      { route: "/app/studio", target: HEADER, title: "Page builder", body: "The control room for the brand, public pages, theme, organisation wording and the public face of GatherOS." },
       { target: MAIN, title: "Edit the welcome", body: "The welcome title and introduction at the start of the Welcome tour, and the \"What is this page?\" texts, are edited here." },
     ],
   },

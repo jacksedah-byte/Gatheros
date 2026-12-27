@@ -211,7 +211,7 @@ export const NAV_GROUPS: NavGroup[] = [
         module: "guests",
       },
       {
-        label: "Marketing & Comms",
+        label: "Social & comms",
         to: "/marketing",
         icon: Megaphone,
         module: "marketing",
@@ -291,10 +291,10 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Studio",
+    label: "Pages",
     items: [
       {
-        label: "Studio",
+        label: "Page builder",
         to: "/app/studio",
         icon: Palette,
         module: "studio",

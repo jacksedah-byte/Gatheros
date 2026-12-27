@@ -78,6 +78,55 @@ export const handle = internalMutation({
         return;
       }
 
+      /* ---------- from Social Studio (its own system; GatherOS only mirrors what it sends) ---------- */
+      case "post.published":
+      case "post.scheduled": {
+        if (from !== "social") return;
+        const ref = str(p.ref).slice(0, 120);
+        const title = str(p.title).slice(0, 300);
+        if (!ref || !title) return;
+        const link = /^https:\/\//.test(str(p.url)) ? str(p.url).slice(0, 500) : undefined;
+        const channel = lower(p.channel).slice(0, 40) || "social";
+        const at = Number(p.at) || now;
+        const rows = await ctx.db.query("marketingContent").take(5000);
+        const existing = rows.find((r) => r.externalRef === ref && r.channel === channel);
+        const values = {
+          title,
+          channel,
+          approvalStatus: type === "post.published" ? "published" : "approved",
+          publishAt: at,
+          ...(link ? { link } : {}),
+          source: "social",
+          externalRef: ref,
+        };
+        if (existing) await ctx.db.patch(existing._id, values);
+        else await ctx.db.insert("marketingContent", { ...values, createdAt: now });
+        return;
+      }
+      case "campaign.updated": {
+        if (from !== "social") return;
+        const ref = str(p.ref).slice(0, 120);
+        const name = str(p.name).slice(0, 200);
+        if (!ref || !name) return;
+        const day = (x: unknown) => { const t = Date.parse(str(x)); return Number.isFinite(t) ? t : undefined; };
+        const rows = await ctx.db.query("campaigns").take(5000);
+        const existing = rows.find((r) => r.externalRef === ref);
+        const values = {
+          name,
+          status: str(p.status).slice(0, 40) || "planning",
+          channel: "social",
+          startDate: day(p.startsOn),
+          endDate: day(p.endsOn),
+          objective: str(p.client) ? `For ${str(p.client)}` : undefined,
+          source: "social",
+          externalRef: ref,
+          ...(/^https:\/\//.test(str(p.url)) ? { link: str(p.url).slice(0, 500) } : {}),
+        };
+        if (existing) await ctx.db.patch(existing._id, values);
+        else await ctx.db.insert("campaigns", { ...values, createdAt: now });
+        return;
+      }
+
       /* ---------- from the People system ---------- */
       case "person.upserted": {
         if (from !== "people") return;

@@ -752,6 +752,9 @@ const schema = defineSchema(
       conversions: optionalNumber,
       status: v.string(),
       eventId: v.optional(v.id("events")),
+      source: optionalText,
+      externalRef: optionalText,
+      link: optionalText,
       createdAt: v.number(),
     }),
 
@@ -770,6 +773,8 @@ const schema = defineSchema(
       engagement: optionalNumber,
       clicks: optionalNumber,
       registrations: optionalNumber,
+      source: optionalText,
+      externalRef: optionalText,
       createdAt: v.number(),
     }).index("by_status", ["approvalStatus"]),
 

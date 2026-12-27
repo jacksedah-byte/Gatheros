@@ -127,6 +127,7 @@ export const PLATFORMS: Platform[] = [
     ],
     receives: [
       "post.published — a post went live, with its link",
+      "post.scheduled — a post was scheduled, per channel",
       "campaign.updated — a campaign was created or changed status",
       "activity.logged — publishing, campaigns, reports and channel problems",
     ],
