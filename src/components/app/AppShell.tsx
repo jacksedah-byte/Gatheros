@@ -1,4 +1,5 @@
 import { AppErrorBoundary } from "@/components/app/AppErrorBoundary";
+import { NavIcon } from "./nav-icon";
 import { BrandMark } from "@/components/BrandMark";
 import { useBranding } from "@/hooks/use-branding";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -478,7 +479,9 @@ function NavItemRow({
           active ? "opacity-100" : "opacity-0",
         )}
       />
-      <Icon
+      <NavIcon
+        label={item.label}
+        fallback={Icon}
         className={cn(
           "size-4 shrink-0 transition-colors",
           active
@@ -822,7 +825,7 @@ function CommandPalette({
                   value={`go ${item.label}`}
                   onSelect={() => go(item.to)}
                 >
-                  <Icon className="size-4" />
+                  <NavIcon label={item.label} fallback={Icon} className="size-4" />
                   {item.label}
                   <ChevronRight className="ml-auto size-3 opacity-40" />
                 </CommandItem>
