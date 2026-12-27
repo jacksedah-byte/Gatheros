@@ -1207,6 +1207,8 @@ export type EntityManagerProps = {
   emptyDescription?: string;
   headerActions?: ReactNode;
   hideCreate?: boolean;
+  /** Shows the records without create, edit, archive or delete (for records another system owns). */
+  readOnly?: boolean;
   allowArchive?: boolean;
   onRowClick?: (row: Row) => void;
   extraToolbar?: ReactNode;
@@ -1233,6 +1235,7 @@ export function EntityManager({
   emptyDescription,
   headerActions,
   hideCreate,
+  readOnly,
   allowArchive = true,
   onRowClick,
   extraToolbar,
@@ -1246,7 +1249,7 @@ export function EntityManager({
   const archive = useMutation(api.records.archive);
   const softDelete = useMutation(api.records.softDelete);
   const permissions = useQuery(api.records.entityAccess, { entity });
-  const canWrite = Boolean(permissions?.write);
+  const canWrite = !readOnly && Boolean(permissions?.write);
   const [createOpen, setCreateOpen] = useState(Boolean(initialCreateOpen));
   const [selected, setSelected] = useState<Row | null>(null);
   const [editing, setEditing] = useState<Row | null>(null);

@@ -90,7 +90,7 @@ const HELP_KEYS = [
   ["procurement", "Procurement"],
   ["suppliers", "Suppliers & Venues"],
   ["guests", "Guests & Registration"],
-  ["marketing", "Marketing & Comms"],
+  ["marketing", "Social & comms"],
   ["portals", "Stakeholder portals"],
   ["people", "People & Workforce"],
   ["assets", "Assets & Inventory"],
@@ -104,7 +104,7 @@ const HELP_KEYS = [
   ["assistant", "Assistant"],
   ["notifications", "Notifications"],
   ["admin", "Administration"],
-  ["studio", "Studio"],
+  ["studio", "Page builder"],
 ] as const;
 
 function parseItems(value: string): Array<Record<string, string>> {
@@ -179,7 +179,7 @@ export default function Studio() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Studio"
+        title="Page builder"
         description="The Super Administrator's control room for the brand, public pages, theme, organisation wording and the public face of GatherOS."
         actions={
           <>
